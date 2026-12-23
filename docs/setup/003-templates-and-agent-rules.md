@@ -69,4 +69,4 @@ setting changes this file too.
 
 ## Next
 
-The next step, Sourcery, is written when it is stood up.
+→ [004 — Sourcery](004-sourcery-setup.md)

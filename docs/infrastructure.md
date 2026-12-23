@@ -22,6 +22,17 @@ file in the same pull request.
 The organisation's base permission is admin, so its members have access
 without an invitation.
 
+## Sourcery
+
+On the organisation's **Team** plan: at most 10,000 changed lines per pull
+request, and 40,000 lines per seat per month, pooled. **Being set up:** it has
+not yet reviewed a pull request here (setup 004).
+The repository is meant to have settings of its own, not the organisation's,
+though the dashboard has been seen to switch it back to the organisation's;
+it does not apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
+`REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
+approve pull requests.
+
 ## Labels
 
 | Label | For |
