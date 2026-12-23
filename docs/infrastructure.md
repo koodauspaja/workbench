@@ -17,7 +17,7 @@ file in the same pull request.
 | Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
 | Merge methods | GitHub's defaults: merge, squash and rebase all allowed | setup 005 decides |
 | Branch protection | None yet | setup 005 |
-| Issue templates | Feature, Chore and Bug; blank issues off | setup 003 |
+| Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
 The organisation's base permission is admin, so its members have access
 without an invitation.
