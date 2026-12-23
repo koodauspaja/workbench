@@ -26,9 +26,10 @@ without an invitation.
 
 Installed on the repository, on the organisation's **Pro** plan: 300,000 diff
 characters per pull request, 1,500,000 per seat over a rolling seven days.
-The repository has settings of its own, not the organisation's; its six rule
-blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
-`REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out.
+The repository has settings of its own, not the organisation's, and does not
+apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
+`REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
+approve pull requests.
 
 ## Labels
 

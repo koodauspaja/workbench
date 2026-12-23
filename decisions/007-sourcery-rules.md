@@ -8,12 +8,13 @@ alongside `REVIEW_RULES.md`, which explains each block.
 | Decision | Why |
 |---|---|
 | The organisation's Pro plan; the doc states Pro's limits | Miikka, 2026-12-23: the plan is the whole organisation's, and it is Pro. Treenivihko's setup 004 names Team, which is stale; that is to be fixed in treenivihko, with an issue of its own |
-| Repository settings of its own, not the organisation's | The organisation's settings carry footy-trends' rules, about Finnish UI text, specs and data providers this repository does not have. Treenivihko has settings of its own for the same reason |
+| Repository settings of its own, and the organisation's rules not applied | The organisation's settings and rules are footy-trends', about Finnish UI text, specs and data providers this repository does not have. Treenivihko has settings of its own for the same reason. The dashboard's **Also apply organization rules** could add organisation rules to the repository's; it is off because those rules are one app's. If the shared blocks ever move to the organisation, this is the switch that brings them in |
 | Where the apps' rules differ, the stricter is kept | As in `decisions/003-working-agreements.md`. The table below has each rule |
 | A new block: nothing in `plugin/`, `checks/` or `presets/` hard-codes one project | The drift workbench exists to end starts when a shared script names one app's paths or terms |
 | The context block says two people have write access, and that a fork's pull request is possible | Miikka, 2026-12-23: Kalle may open pull requests here too. Treenivihko's context block says one writer, which would be false here. The repository is public, so anyone can open a pull request from a fork (setup 001); its workflows wait for approval, and its risks are still reported |
 | No rule that a skill's text and its check change together | A rule sees only changed lines, so it cannot see the half that did not change. A script does it later |
-| `**` blocks also name `.*` and `.github/**` | A glob's `**` often skips dot-names, and nothing has shown whether Sourcery's does |
+| Plain `**`, as both apps use, with its reach to dot-names written down as unmeasured | Miikka, 2026-12-23. The review of this pull request added longer patterns round after round, each for a case nobody had seen; it was stopped and asked, as `CLAUDE.md` says to. Secret scanning and push protection check every file whatever its name |
+| **Let Sourcery approve pull requests** is off | Miikka, 2026-12-23. Once branch protection requires an approving review, Sourcery's approval, including its two-line quick check after a push, could pass for that review, and merging is a person's. Its comments still arrive; its verdict is read from the review's body, as `CLAUDE.md` says |
 | The comment block covers code files and `plugin/hooks/**` only, for now | Markdown is prose, and YAML here so far is configuration. Setup 007's workflows widen it |
 
 ## Where each rule came from

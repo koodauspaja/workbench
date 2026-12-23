@@ -26,26 +26,36 @@ repository's own rules live in the dashboard, not in this file.
 Organization Settings** off; the repository's settings then start as a copy of
 the organisation's. That is a one-time copy: a later change to the
 organisation's settings does not reach the repository, and turning the toggle
-back on discards the repository's settings, with no undo. The repository's
-settings replace the organisation's rather than adding to them, rules
-included, so a rule every project shares is entered in each repository that
-has settings of its own.
+back on puts the organisation's settings back in place of the repository's.
+After turning it on and off again, check every tab against this page.
+
+The review rules are a layer of their own (Step 4): the copy does not include
+them, so the repository's **Review rules** tab starts with none of its own, and
+its rules can run alone or alongside the organisation's.
 
 In `koodauspaja` the organisation's settings carry footy-trends' rules, which
 ask about Finnish UI text, specs and data providers that this repository does
 not have; hence settings of its own.
 
-| Setting | This project |
-|---|---|
-| AI review comments | On |
-| Review profile | Balanced, the default |
-| Pull request summary | On |
-| Review guide | On, with sequence diagrams |
-| Tips and commands | On |
-| Review draft pull requests | Off, the default |
-| Base branches | `^main$` |
-| Path filters | `package-lock.json` |
-| Language | English |
+| Tab | Setting | This project |
+|---|---|---|
+| General | Enable Sourcery on pull requests | On |
+| General | Select language | English |
+| General | Enable pull request summary | On |
+| General | Enable review guide | On |
+| General | Enable tips and commands | On |
+| General | Enable AI review comments | On |
+| General | Include prompts for AI agents | Off |
+| General | Learn from replies to review comments | On |
+| General | Review profile | Balanced |
+| General | Let Sourcery approve pull requests | **Off**: merging is a person's, and an approval could pass for a review |
+| General | Path Filters | `package-lock.json` |
+| Auto-review | Ignore title keywords, Labels | None |
+| Auto-review | Base branches | `^main$` |
+| Auto-review | Review draft pull requests | Off |
+| Security | All | As they come |
+
+Click **Apply changes**, top right, when the tabs match.
 
 The path filter keeps a lockfile out of the reviewed diff, where its large
 changes would spend the size limits below. A dependency change still shows in
@@ -53,14 +63,14 @@ changes would spend the size limits below. A dependency change still shows in
 
 ## Step 4 — Add the review rules
 
-Same page, **Review rules** tab. Add each block below as a rule block: the
-path patterns, then the rule text, copied exactly. The patterns are written
-comma-separated, as both apps' dashboards took them; if the form asks for one
-pattern per entry, enter each separately.
+Same page, **Review rules** tab.
 
-`**` is written with `.*` and `.github/**` beside it, because a glob's `**`
-often leaves out names that start with a dot, and nothing has shown whether
-Sourcery's does.
+1. Turn **Also apply organization rules** off. In `koodauspaja` the
+   organisation's rules are footy-trends' and would otherwise run here too.
+2. For each block below: **Add rule**, then paste its patterns into **Path
+   patterns**, comma-separated in the one field, and its text into **Rule**,
+   copied exactly.
+3. **Apply changes**.
 
 **A block's paths must include every file its rule asks about.** Sourcery
 judges a rule from the matching files only, and a rule scoped away from its
@@ -69,13 +79,13 @@ so no block audits files a pull request leaves alone. Sourcery recommends
 fewer than three rules per block. [`REVIEW_RULES.md`](../../REVIEW_RULES.md)
 says why each block exists and why its paths are what they are.
 
-**Block 1**: `**,.*,.github/**`
+**Block 1**: `**`
 ```
 - No API key, secret, token or credential may be introduced or modified. Clearly marked placeholders are not secrets: a .env.example with empty or obviously fake values, and example values in documentation. Real values come from environment variables or CI secrets.
 - No real email address, and nothing about a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
 ```
 
-**Block 2**: `**,.*,.github/**`
+**Block 2**: `**`
 ```
 - Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks, is not a finding. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
 ```
@@ -95,7 +105,7 @@ says why each block exists and why its paths are what they are.
 - Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values, whether footy-trends', treenivihko's or any other's. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding.
 ```
 
-**Block 6**: `**,.*,.github/**`
+**Block 6**: `**`
 ```
 This repository holds tools that several projects share. Two people have write access; their pull requests come from branches of this repository, and a person merges each one. Anyone can open a pull request from a fork, and its workflows wait for a maintainer's approval before they run: risks such a pull request brings are still findings. There is no database, no server and no end user: the code runs in a developer's terminal, a git hook or CI, against that developer's own repository. Do not report scaling, concurrent users or request handling. A script that changes or deletes a developer's files, pushes, or writes to GitHub without being asked to is still a finding, and so is one that fails without saying so.
 ```
@@ -117,11 +127,13 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 
 - **A green check is not a review.** When Sourcery skips, its check still goes
   green: its documentation says a rate limit never blocks a merge.
-- **A push after the first review gets a quick check**, not a full review. It
-  is a review in state `APPROVED` on the new head, the same state as a full
-  review that found nothing, but its whole body is `### Sourcery assessment`
-  and `**Approved.**`. Only the first line of the body tells the two apart. A
-  push can also get a green check and no review at all.
+- **A push after the first review gets a quick check**, not a full review. In
+  both apps, where Sourcery may approve, it is a review in state `APPROVED` on
+  the new head, the same state as a full review that found nothing, and its
+  whole body is `### Sourcery assessment` and `**Approved.**`. Here Sourcery
+  may not approve, so what state its reviews take is not yet observed. Either
+  way, only the first line of the body tells a quick check from a full review.
+  A push can also get a green check and no review at all.
   `@sourcery-ai review`, alone in a comment, asks for a full one.
 - **A rule never sees the pull request title or description**, only changed
   lines in files. Asked about one anyway, it answers rather than falling
@@ -130,6 +142,10 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 - **Whether a rule reads an unchanged file is not established.** Its
   documentation says it looks at changed lines; these rules assume nothing
   more.
+- **Whether `**` matches names that start with a dot is not established**,
+  such as `.github/` or a `.env`. Both apps use plain `**`, and neither has
+  been seen to miss one. GitHub's secret scanning and push protection check
+  every file for known keys whatever its name.
 - **Sourcery skips for three reasons**, and each has its own remedy:
 
   | Cause | Remedy |
@@ -167,7 +183,8 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 
 - [ ] Sourcery is installed on the repository
 - [ ] The repository has its own settings, as in Step 3
-- [ ] The six blocks are in the dashboard, each with its paths
+- [ ] **Also apply organization rules** is off, and the repository's own rules
+      are only the six blocks, each with its paths
 - [ ] Sourcery posted a full review on a pull request
 
 ## Next
