@@ -44,6 +44,7 @@ merges it. Every change that decides something writes a decision record in
 - What exists now, and how it is set: [`docs/infrastructure.md`](docs/infrastructure.md)
 - Standing the infrastructure up from zero: [`docs/setup/README.md`](docs/setup/README.md)
 - Why things are the way they are: [`decisions/`](decisions/)
+- What Sourcery checks on every pull request: [`REVIEW_RULES.md`](REVIEW_RULES.md)
 
 ## Licence
 

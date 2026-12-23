@@ -150,10 +150,15 @@ to the others. There are no spec files: the issue is the specification.
 - Standing the infrastructure up from zero: `docs/setup/`, in the order its
   README gives. It is a procedure, not a description of the running system.
 - Decision records: `decisions/`.
+- What Sourcery checks, and why: `REVIEW_RULES.md`. A change to a rule
+  changes `docs/setup/004-sourcery-setup.md` and `REVIEW_RULES.md` in one pull
+  request, and the dashboard by hand once it merges.
 - The board: <https://github.com/orgs/koodauspaja/projects/4>.
 - The two apps: <https://github.com/koodauspaja/footy-trends> (its rules in
   `CLAUDE.md`, its skills in `skills/`) and
   <https://github.com/koodauspaja/treenivihko> (`CLAUDE.md`,
   `.claude/skills/`).
 - Skills, the verify script and CI arrive with their own setup steps, and this
-  file names them when they do.
+  file names them when they do. Until a script reads Sourcery's verdict, a
+  green Sourcery check is not taken as a review: the review's body is
+  (`docs/setup/004-sourcery-setup.md`, *What is easy to misread*).

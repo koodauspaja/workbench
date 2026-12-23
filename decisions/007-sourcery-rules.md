@@ -1,0 +1,31 @@
+# 007 — Sourcery: settings of its own, and the stricter of both apps' rules
+
+Setup 004, issue #7. How Sourcery reviews workbench's pull requests. Read
+alongside `REVIEW_RULES.md`, which explains each block.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| The organisation's Pro plan; the doc states Pro's limits | Miikka, 2026-12-23: the plan is the whole organisation's, and it is Pro. Treenivihko's setup 004 names Team, which is stale; that is to be fixed in treenivihko, with an issue of its own |
+| Repository settings of its own, not the organisation's | The organisation's settings carry footy-trends' rules, about Finnish UI text, specs and data providers this repository does not have. Treenivihko has settings of its own for the same reason |
+| Where the apps' rules differ, the stricter is kept | As in `decisions/003-working-agreements.md`. The table below has each rule |
+| A new block: nothing in `plugin/`, `checks/` or `presets/` hard-codes one project | The drift workbench exists to end starts when a shared script names one app's paths or terms |
+| The context block says two people have write access, and that a fork's pull request is possible | Miikka, 2026-12-23: Kalle may open pull requests here too. Treenivihko's context block says one writer, which would be false here. The repository is public, so anyone can open a pull request from a fork (setup 001); its workflows wait for approval, and its risks are still reported |
+| No rule that a skill's text and its check change together | A rule sees only changed lines, so it cannot see the half that did not change. A script does it later |
+| `**` blocks also name `.*` and `.github/**` | A glob's `**` often skips dot-names, and nothing has shown whether Sourcery's does |
+| The comment block covers code files and `plugin/hooks/**` only, for now | Markdown is prose, and YAML here so far is configuration. Setup 007's workflows widen it |
+
+## Where each rule came from
+
+| Rule | footy-trends | treenivihko | Workbench |
+|---|---|---|---|
+| No secrets | Block 4, `**` | Block 1, `**` | Block 1 |
+| No personal data | No | Block 1: a real person's data, a child user | Block 1: no email address, nothing about a project's users |
+| English in every changed file | Block 6, `**` | Convention only | Block 2 |
+| Comments say what code is for, and cite records | Block 7, code paths | Convention only | Block 3, to `CLAUDE.md`'s stricter wording |
+| New behaviour has a test | Block 3 | Convention, and coverage | Block 4 |
+| Nothing hard-codes one project | — | — | Block 5, new |
+| Context: how the repository is run | No | Block 4 | Block 6, two writers, no database or users |
+| Finnish UI, spec-to-record drift, caching, AI output | Blocks 1, 2, 5 | Blocks 2, 3 | Left out: one app's own, or no specs here |
+| What is easy to misread | Every pitfall, with dated evidence | A shorter list | Every pitfall from both, including footy-trends' "read the check at the commit" |
