@@ -173,4 +173,4 @@ A setup step touches no part, so it carries only `chore`.
 
 ## Next
 
-The next step, templates and agent rules, is written when it is stood up.
+→ [003 — Templates and working agreements](003-templates-and-agent-rules.md)
