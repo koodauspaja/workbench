@@ -94,4 +94,4 @@ repository contents and packages permissions**, the default.
 
 ## Next
 
-→ `002-github-project-board.md`
+→ [002 — GitHub Project board](002-github-project-board.md)

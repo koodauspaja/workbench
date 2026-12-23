@@ -17,9 +17,10 @@ between two others.
 | Step | File | What it does |
 |---|---|---|
 | 1 | [001-github-repo-setup.md](001-github-repo-setup.md) | The public repository, its secret checks, and who may run its workflows |
+| 2 | [002-github-project-board.md](002-github-project-board.md) | The public project board, its columns and workflows, and the kind and part labels |
 
-The steps after these are written as the infrastructure is stood up: the
-project board, templates and agent rules, Sourcery, branch protection, project
+The steps after these are written as the infrastructure is stood up:
+templates and agent rules, Sourcery, branch protection, project
 init, CI and SonarCloud, Renovate, and how the projects install what this one
 publishes.
 
