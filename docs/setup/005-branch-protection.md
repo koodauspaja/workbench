@@ -178,4 +178,4 @@ would be read as a modifier and mangle the ref.
 
 ## Next
 
-The next step, project init, is written when it is stood up.
+→ [006 — Project init](006-project-init.md)

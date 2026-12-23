@@ -22,6 +22,14 @@ file in the same pull request.
 The organisation's base permission is admin, so its members have access
 without an invitation.
 
+## Tooling
+
+Node 26 or later and npm 12 or later, refused otherwise (`engine-strict`); npm
+pinned in `packageManager`. Biome and TypeScript run on the presets in
+`presets/`, which the root files extend. Vitest holds coverage at 100% over
+`plugin/`, `checks/` and `presets/`. `npm run verify` runs lint, types, the
+unit tests and a shuffled run (setup 006).
+
 ## Sourcery
 
 On the organisation's **Team** plan: at most 10,000 changed lines per pull

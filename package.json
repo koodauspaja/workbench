@@ -1,0 +1,29 @@
+{
+  "name": "workbench",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26",
+    "npm": ">=12"
+  },
+  "packageManager": "npm@12.2.3",
+  "scripts": {
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --coverage",
+    "test:shuffle": "vitest run --sequence.shuffle",
+    "test:watch": "vitest",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:shuffle"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true
+  }
+}
