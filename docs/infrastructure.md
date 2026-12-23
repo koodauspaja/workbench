@@ -1,0 +1,46 @@
+# Infrastructure
+
+What exists, and how it is set. It describes the live system; `docs/setup/` is
+the procedure that builds it from zero. A change to any of it updates this
+file in the same pull request.
+
+## Repository
+
+`koodauspaja/workbench`, public, default branch `main`.
+
+| Setting | Value | Set in |
+|---|---|---|
+| Wiki | Off: the documents live in the repository | setup 001 |
+| Secret scanning and push protection | On | setup 001 |
+| Repository variables | `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, the two people whose pull requests run the workflows | setup 001 |
+| Fork pull request workflows | Need approval for every outside contributor | setup 001 |
+| Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
+| Merge methods | GitHub's defaults: merge, squash and rebase all allowed | setup 005 decides |
+| Branch protection | None yet | setup 005 |
+| Issue templates | Feature, Chore and Bug; blank issues off | setup 003 |
+
+The organisation's base permission is admin, so its members have access
+without an invitation.
+
+## Labels
+
+| Label | For |
+|---|---|
+| `enhancement`, `chore`, `bug` | The kind of work, paired with the Issue Types Feature, Task and Bug |
+| `plugin`, `checks`, `presets` | The part an issue touches, when it touches one |
+
+## Board
+
+Organisation project `Workbench`, number 4, public:
+<https://github.com/orgs/koodauspaja/projects/4>. Linked to this repository.
+
+| Column | Moved into by |
+|---|---|
+| `Backlog` | GitHub, when an issue is opened (**Auto-add to project**, then **Item added to project**) |
+| `Ready` | A human, or Claude quoting the human who said to start |
+| `In Progress` | Claude, when it starts |
+| `In Review` | GitHub, when a pull request names the issue (**Pull request linked to issue**) |
+| `Done` | GitHub, when the issue closes or its pull request merges (**Item closed**, **Pull request merged**) |
+
+**Auto-close issue** and **Auto-add sub-issues to project** are on, as on a new
+project. The one view is `Board`, in the board layout.

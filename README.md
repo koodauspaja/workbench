@@ -40,7 +40,10 @@ merges it. Every change that decides something writes a decision record in
 
 ## Documentation
 
+- How we work, in full: [`CLAUDE.md`](CLAUDE.md)
+- What exists now, and how it is set: [`docs/infrastructure.md`](docs/infrastructure.md)
 - Standing the infrastructure up from zero: [`docs/setup/README.md`](docs/setup/README.md)
+- Why things are the way they are: [`decisions/`](decisions/)
 
 ## Licence
 

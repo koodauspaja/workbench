@@ -18,9 +18,10 @@ between two others.
 |---|---|---|
 | 1 | [001-github-repo-setup.md](001-github-repo-setup.md) | The public repository, its secret checks, and who may run its workflows |
 | 2 | [002-github-project-board.md](002-github-project-board.md) | The public project board, its columns and workflows, and the kind and part labels |
+| 3 | [003-templates-and-agent-rules.md](003-templates-and-agent-rules.md) | The issue and pull request templates, `CLAUDE.md`, and the description of what exists |
 
 The steps after these are written as the infrastructure is stood up:
-templates and agent rules, Sourcery, branch protection, project
+Sourcery, branch protection, project
 init, CI and SonarCloud, Renovate, and how the projects install what this one
 publishes.
 
