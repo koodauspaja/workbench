@@ -20,9 +20,10 @@ between two others.
 | 2 | [002-github-project-board.md](002-github-project-board.md) | The public project board, its columns and workflows, and the kind and part labels |
 | 3 | [003-templates-and-agent-rules.md](003-templates-and-agent-rules.md) | The issue and pull request templates, `CLAUDE.md`, and the description of what exists |
 | 4 | [004-sourcery-setup.md](004-sourcery-setup.md) | Sourcery's review of every pull request, against this repository's own rules |
+| 5 | [005-branch-protection.md](005-branch-protection.md) | The ruleset on `main`, and how pull requests are merged |
 
 The steps after these are written as the infrastructure is stood up:
-branch protection, project
+project
 init, CI and SonarCloud, Renovate, and how the projects install what this one
 publishes.
 
