@@ -24,10 +24,12 @@ without an invitation.
 
 ## Sourcery
 
-Installed on the repository, on the organisation's **Pro** plan: 300,000 diff
-characters per pull request, 1,500,000 per seat over a rolling seven days.
-The repository has settings of its own, not the organisation's, and does not
-apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
+On the organisation's **Team** plan: at most 10,000 changed lines per pull
+request, and 40,000 lines per seat per month, pooled. **Being set up:** it has
+not yet reviewed a pull request here (setup 004).
+The repository is meant to have settings of its own, not the organisation's,
+though the dashboard has been seen to switch it back to the organisation's;
+it does not apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
 `REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
 approve pull requests.
 

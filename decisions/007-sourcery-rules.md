@@ -7,7 +7,7 @@ alongside `REVIEW_RULES.md`, which explains each block.
 
 | Decision | Why |
 |---|---|
-| The organisation's Pro plan; the doc states Pro's limits | Miikka, 2026-12-23: the plan is the whole organisation's, and it is Pro. Treenivihko's setup 004 names Team, which is stale; that is to be fixed in treenivihko, with an issue of its own |
+| The organisation's Team plan; the limits are read from Sourcery's plans page, not from either app | Miikka, 2026-12-23: the plan is the whole organisation's, and it is Team. Both apps' docs give limits in diff characters over a rolling seven days: footy-trends' names the Pro plan, treenivihko's the Team plan with numbers that do not match it; Sourcery's page on 2026-12-23 gives changed lines per pull request and lines per developer per month, and says Pro is no longer sold. Both apps' docs are to be fixed, each with an issue of its own |
 | Repository settings of its own, and the organisation's rules not applied | The organisation's settings and rules are footy-trends', about Finnish UI text, specs and data providers this repository does not have. Treenivihko has settings of its own for the same reason. The dashboard's **Also apply organization rules** could add organisation rules to the repository's; it is off because those rules are one app's. If the shared blocks ever move to the organisation, this is the switch that brings them in |
 | Where the apps' rules differ, the stricter is kept | As in `decisions/003-working-agreements.md`. The table below has each rule |
 | A new block: nothing in `plugin/`, `checks/` or `presets/` hard-codes one project | The drift workbench exists to end starts when a shared script names one app's paths or terms |

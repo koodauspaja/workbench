@@ -5,7 +5,7 @@
 Sourcery reviews every pull request against this repository's own rules.
 
 This project: repository `koodauspaja/workbench`, on the organisation's
-Sourcery **Pro** plan, with repository settings of its own.
+Sourcery **Team** plan, with repository settings of its own.
 
 ---
 
@@ -55,7 +55,10 @@ not have; hence settings of its own.
 | Auto-review | Review draft pull requests | Off |
 | Security | All | As they come |
 
-Click **Apply changes**, top right, when the tabs match.
+Click **Apply changes**, top right, when the tabs match. Then reload the page
+and check that **Use Organization Settings** is still off: on this repository
+it has been seen to turn itself back on, bringing the organisation's settings
+back, and why is not yet known.
 
 The path filter keeps a lockfile out of the reviewed diff, where its large
 changes would spend the size limits below. A dependency change still shows in
@@ -115,9 +118,16 @@ say how that repository is run.
 
 ## Step 5 — Test with a pull request
 
-Open a pull request. Within a few minutes Sourcery posts a review whose body
-starts `Hey - I've reviewed your changes` or `Hey - I've found N issues`. This
-project's test was the pull request that added this document.
+Open a pull request after Steps 1–4: not a draft, against `main`, from an
+author with a seat. Sourcery should post a review whose body starts `Hey -
+I've reviewed your changes` or `Hey - I've found N issues`. If nothing comes,
+not even a check on the commit:
+
+1. Comment `@sourcery-ai review`, alone, on the pull request.
+2. Check that **Use Organization Settings** is still off (Step 3).
+3. Check that Sourcery's GitHub App includes the repository: Organisation →
+   **Settings** → **GitHub Apps** → **Sourcery** → **Repository access**. This
+project's test is the pull request that adds this document.
 
 ---
 
@@ -150,23 +160,29 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 
   | Cause | Remedy |
   |---|---|
-  | The per-PR size cap | Split the work; waiting never shrinks a diff |
-  | The rolling seven-day budget | Wait; splitting spends it faster |
-  | Five automatic re-reviews on one PR | `@sourcery-ai review` resets the count; it creates no budget |
+  | The per-PR size limit | Split the work; waiting never shrinks a diff |
+  | The monthly allowance is spent | Wait for the billing period to reset; splitting spends it no slower |
+  | Five automatic re-reviews on one PR | `@sourcery-ai review` asks for another; it adds no allowance |
 
 - **The limits depend on the plan**, which is the organisation's, not the
-  repository's. A public repository starts on Open Source; *This project*,
-  under *Goal*, names the plan this one is on:
+  repository's. *This project*, under *Goal*, names the plan this one is on.
+  Sourcery's plans page, read on 2026-12-23
+  (<https://docs.sourcery.ai/admin/plans/>):
 
-  | Plan | Per PR | Rolling 7 days |
+  | Plan | Changed lines per PR | Lines reviewed per developer per month |
   |---|---|---|
-  | Open Source | 150,000 diff characters | 250,000 per developer |
-  | **Pro** | **300,000** | **1,500,000** per seat |
-  | Team | 500,000 | 2,500,000 per seat |
+  | Open Source | 2,500 | 10,000, each developer their own |
+  | **Team** | **10,000** | **40,000**, pooled across seats |
+  | Scale | 10,000 | 80,000, pooled |
+  | Max | 10,000 | 160,000, pooled |
 
-  Source: <https://docs.sourcery.ai/admin/plans/>. The seven-day budget is a
-  sliding window, with no reset to wait for. A skip message states the cap it
-  applied, so check that before assuming the diff was miscounted.
+  Changed lines are lines added plus lines removed. A paid plan's allowance is
+  the lines per developer times the most seats held in the billing period,
+  shared by everyone, and resets with the period. **A pull request counts
+  against it only when its author has a seat**; an author without one, a
+  fork's contributor included, has their own 10,000 lines a month. Pro is no
+  longer sold. A skip message states the limit it applied, so check that
+  before assuming the diff was miscounted.
 - **Read the check at the commit, not the pull request.** `gh pr checks`
   reports the latest state, so a skip on an earlier commit vanishes once a
   later one succeeds:
@@ -182,7 +198,8 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 ## Done when
 
 - [ ] Sourcery is installed on the repository
-- [ ] The repository has its own settings, as in Step 3
+- [ ] The repository has its own settings, as in Step 3, and **Use
+      Organization Settings** is still off after a reload
 - [ ] **Also apply organization rules** is off, and the repository's own rules
       are only the six blocks, each with its paths
 - [ ] Sourcery posted a full review on a pull request
