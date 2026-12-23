@@ -23,8 +23,12 @@ repository then uses its own plugin, as the projects it serves do; until then
 
 ## Step 1 — The issue templates
 
-Repository → **Issues** → **New issue**. It offers Feature, Chore and Bug, and
-no blank issue: `config.yml` turns that off, so every issue starts with a kind.
+Repository → **Issues** → **New issue**. It offers Feature, Chore and Bug.
+`config.yml` turns blank issues off, so an issue from anyone with Read or
+Triage access starts with a kind. Anyone with Write access or above, which in
+`koodauspaja` is every member, still sees a **Blank issue** option marked
+"Maintainers only": GitHub keeps it for them, and no setting removes it. A
+maintainer picks a template instead.
 
 Each template sets its label and Issue Type, which pair as `enhancement` →
 Feature, `chore` → Task and `bug` → Bug. An issue made with `gh issue create`
@@ -55,8 +59,10 @@ setting changes this file too.
 
 ## Done when
 
-- [ ] **New issue** offers the three templates and no blank issue, and each
-      sets its label and Issue Type
+- [ ] **New issue** offers the three templates, and each sets its label and
+      Issue Type
+- [ ] `config.yml` on `main` has `blank_issues_enabled: false`; the only blank
+      issue offered is the one marked "Maintainers only"
 - [ ] A new pull request opens with the template
 - [ ] `/memory` in Claude Code lists the project's `CLAUDE.md`
 - [ ] `docs/infrastructure.md` matches your repository and board
