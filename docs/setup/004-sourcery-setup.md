@@ -206,4 +206,4 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 
 ## Next
 
-The next step, branch protection, is written when it is stood up.
+→ [005 — Branch protection](005-branch-protection.md)

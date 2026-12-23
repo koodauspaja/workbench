@@ -61,7 +61,9 @@ These are written so they can move into the plugin unchanged, once it exists.
   `main`'s log understands without opening the pull request; never which
   review round, finding or reviewer it answers, which goes in a pull request
   comment. Good: `feat: check that an applied migration is never edited`. Bad:
-  `fix: answer the second Sourcery round`.
+  `fix: answer the second Sourcery round`. A pull request is usually merged by
+  squash, which makes its title the commit's subject, so the title follows the
+  same rule.
 - **No email address and no one's personal details go on GitHub.** The
   repositories are public, and files and history are copied into every clone:
   no real email address in files, issues, pull requests, comments or commit
