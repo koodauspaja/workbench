@@ -234,6 +234,7 @@ describe("verdict", () => {
     });
     expect(judged.passed).toBe(false);
     expect(judged.lines[1]).toContain("latest analysis is of bbbbbbb, not aaaaaaa");
+    expect(judged.lines[1]).toContain("a later push's analysis replaced it");
     expect(
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
     ).toBe(true);
