@@ -44,6 +44,17 @@ code with that run's coverage and installs nothing. SonarCloud project
 days, every language on Sonar way comprehensive, Automatic Analysis off
 (setup 007).
 
+## Renovate
+
+The Renovate app is on the organisation for selected repositories; this one
+is added to them once `renovate.json` is on `main` (setup 008, Step 2).
+`renovate.json` extends the shared preset
+`presets/renovate-base.json`: Monday before 07:00 Helsinki, 10 open and 2 an
+hour, label `dependencies`, releases 14 days old, lockfile maintenance, no
+automerge; GitHub Actions updates and a Node major wait for approval in the
+Dependency Dashboard issue, labelled `chore` and typed Task. `@types/node` is
+held to `.nvmrc`'s Node line (setup 008).
+
 ## Sourcery
 
 On the organisation's **Team** plan: at most 10,000 changed lines per pull

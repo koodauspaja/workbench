@@ -23,9 +23,10 @@ between two others.
 | 5 | [005-branch-protection.md](005-branch-protection.md) | The ruleset on `main`, and how pull requests are merged |
 | 6 | [006-project-init.md](006-project-init.md) | Node, npm and the tooling, on the shared presets, and `npm run verify` |
 | 7 | [007-ci-and-sonarcloud.md](007-ci-and-sonarcloud.md) | CI running `npm run verify`, SonarCloud's analysis, and the checks a merge requires |
+| 8 | [008-renovate.md](008-renovate.md) | Renovate's weekly updates, on the shared preset |
 
-The steps after these are written as the infrastructure is stood up: Renovate,
-and how the projects install what this one publishes.
+The step after these is written as the infrastructure is stood up: how the
+projects install what this one publishes.
 
 ## Keeping these true
 

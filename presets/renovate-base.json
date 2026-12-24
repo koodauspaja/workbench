@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "koodauspaja's shared Renovate settings, which a project's renovate.json extends. decisions/022-renovate.md",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Helsinki",
+  "schedule": ["before 7am on Monday"],
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 2,
+  "labels": ["dependencies"],
+  "dependencyDashboard": {
+    "enabled": true,
+    "labels": ["chore"]
+  },
+  "minimumReleaseAge": "14 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": [
+        "Every GitHub Actions update waits for approval in the Dependency Dashboard, after its release has been read.",
+        "A job runs its actions on the runner that holds its secrets, so a compromised release could reach them; the 14-day age alone does not stop a compromise found late."
+      ],
+      "matchManagers": ["github-actions"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": [
+        "A new Node major in .nvmrc waits for approval in the Dependency Dashboard: a project's engines and its @types/node hold move with it, by hand."
+      ],
+      "matchManagers": ["nvm"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": [
+        "Only even-numbered Node lines are proposed for .nvmrc: the odd ones are never long-term supported."
+      ],
+      "matchManagers": ["nvm"],
+      "allowedVersions": "/^\\d*[02468]\\./"
+    }
+  ]
+}
