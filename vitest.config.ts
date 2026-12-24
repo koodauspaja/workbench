@@ -18,7 +18,7 @@ export default defineConfig({
     include: [testFiles],
     coverage: {
       provider: "v8",
-      // `lcov` for SonarCloud (setup 007).
+      // `lcov` for SonarCloud's analysis in CI.
       reporter: ["text", "json", "lcov"],
       include: [`${parts}/**/*.${extensions}`],
       // Only the tests themselves; a helper beside them is covered like source,

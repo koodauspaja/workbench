@@ -91,32 +91,10 @@ pull request rule by itself. It is inert at 0 approvals.
 
 None are required yet. A check can be required only by its name, which exists
 once it has run on a pull request here, and a required check that never reports
-blocks every merge. Sourcery has not reported on this repository yet, and CI
-arrives in setup 007.
-
-When the first check has reported, add a `required_status_checks` rule to the
-ruleset, with **Require branches to be up to date before merging** on: GitHub
-offers that setting only as part of this rule, so it waits for the first check.
-Name each check with its app's id, so a check of the same name from anything
-else does not count:
-
-```json
-{ "type": "required_status_checks", "parameters": {
-    "strict_required_status_checks_policy": true,
-    "do_not_enforce_on_create": false,
-    "required_status_checks": [ { "context": "Sourcery review", "integration_id": 48477 } ] } }
-```
-
-`Sourcery review` and `48477` are the name and app id of Sourcery's check as
-it reports in treenivihko, read on 2026-12-23. Read them again from the first
-check it reports here before adding the rule:
-
-```bash
-gh api "repos/<your-org>/<your-repo>/commits/<sha>/check-runs" \
-  --jq '.check_runs[] | {name, app_id: .app.id}'
-```
-
-Setup 007 adds CI's checks beside it.
+blocks every merge. So the rule waits for CI: setup 007, Step 5, adds it once
+CI's checks and Sourcery's have reported, each named with its app's id and
+with **Require branches to be up to date before merging** on, which GitHub
+offers only as part of this rule.
 
 **A satisfied check is not a passed one.** GitHub accepts `success`, `skipped`
 and `neutral` alike, and Sourcery reports `skipped` when it declines a review:
@@ -178,7 +156,7 @@ would be read as a modifier and mangle the ref.
       deleted on merge
 - [ ] The ruleset `main` is active, with the rules in Step 2
 - [ ] A direct push to `main` is rejected
-- [ ] Each required check is added once it has reported (Step 3)
+- [ ] No check is required yet; setup 007 adds them (Step 3)
 
 ## Next
 

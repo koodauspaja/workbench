@@ -95,7 +95,7 @@ says why each block exists and why its paths are what they are.
 - Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks, is not a finding. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
 ```
 
-**Block 3**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**`
+**Block 3**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
 ```
 - A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show, followed by the paths of the decision records behind it, oldest first. The paths go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in. Flag a doc comment stacked on another, and a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number. Do not flag the order of the paths.
 ```

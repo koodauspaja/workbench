@@ -20,7 +20,7 @@ what is left.
 |---|---|---|---|
 | 1 | No secrets, email addresses or users' personal details | `**` | A secret arrives in a workflow or a config file as often as in code, and an email address in a document as often as in source |
 | 2 | English in every changed file | `**` | `docs/`, `plugin/`, `.github/` and any folder added later fall through a list of directories |
-| 3 | Comments say what code is for, and cite records; no test name cites an issue | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, and `plugin/hooks/**` | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. Markdown and YAML are left out until a workflow arrives (setup 007), which widens it |
+| 3 | Comments say what code is for, and cite records; no test name cites an issue | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, `plugin/hooks/**`, and the workflows in `.github/workflows/**` | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. A workflow's comments explain its jobs and cite records like code's (setup 007). Markdown and other YAML are left out: prose, and configuration |
 | 4 | New behaviour has a test | `plugin/**`, `checks/**`, `presets/**` | The parts hold their own tests, so one path covers both the code and the test it asks about |
 | 5 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared; documents and decision records name the projects on purpose |
 | 6 | How the repository is run, and the risks it does not have | `**` | Context for every file, since such findings land on scripts, workflows and documents alike |

@@ -1,0 +1,103 @@
+# What npm run verify runs, then SonarCloud's analysis with its unit coverage,
+# on every pull request to main and every push to it. They pass only for the
+# people named in setup 001, and Renovate; for anyone else they fail.
+#
+# decisions/016-ci-and-sonarcloud.md
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A newer run of a pull request replaces the older one; every push to main runs.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A skipped required check counts as passed, so anyone else gets a
+      # failure, before any of their code is checked out.
+      - name: Only the people named in setup 001, and Renovate
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          case "$ACTOR" in
+            "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+            *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $ACTOR is neither"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          cache: npm
+      # npm does not read packageManager itself, so the exact npm it records is
+      # installed here; locally any npm 12 is accepted.
+      - name: The npm in packageManager
+        run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
+      # A dependency's install script is how a compromised package runs code on
+      # a runner holding the repository's tokens.
+      - run: npm ci --ignore-scripts
+      - run: npm run verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-coverage
+          path: coverage/lcov.info
+          retention-days: 1
+          if-no-files-found: error
+
+  sonarcloud:
+    name: SonarCloud scan
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # SonarCloud reads the pull request to decorate it.
+      pull-requests: read
+    steps:
+      - name: Only the people named in setup 001, and Renovate
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          case "$ACTOR" in
+            "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+            *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $ACTOR is neither"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Blame data for "new code" needs the whole history.
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-coverage
+          path: coverage
+      # Node for the JavaScript analyser, so the scanner downloads no runtime of
+      # its own. Nothing is installed: no package's code runs beside SONAR_TOKEN.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        with:
+          args: >-
+            -Dsonar.scanner.skipNodeProvisioning=true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
