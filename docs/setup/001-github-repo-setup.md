@@ -20,11 +20,13 @@ and only then push, so the first push is checked too.
 git clone https://github.com/koodauspaja/workbench.git
 cd workbench
 git remote rename origin source
-gh repo create <your-org>/<your-repo> --public --source . --remote origin
+gh repo create <your-org>/<your-repo> --public --source . --remote origin \
+  --disable-wiki
 ```
 
 **Starting from nothing**, which is how this one began: create the local
-repository with its first files, then the empty repository.
+repository with this step's files, then the empty repository. Each later step
+adds its own files in its own pull request.
 
 ```bash
 git init -b main

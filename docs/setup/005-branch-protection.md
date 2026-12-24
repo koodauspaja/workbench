@@ -138,15 +138,19 @@ nothing about whether `main` is protected:
 ```bash
 gh api repos/<your-org>/<your-repo>/rules/branches/main \
   --jq '.[] | .type + " " + ((.parameters // {}) | tostring)'
-gh api repos/<your-org>/<your-repo>/rulesets \
-  --jq '.[] | select(.name == "main") | {enforcement, target}'
+ruleset_id=$(gh api repos/<your-org>/<your-repo>/rulesets \
+  --jq '.[] | select(.name == "main") | .id')
+gh api "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" \
+  --jq '{enforcement, target, bypass_actors, current_user_can_bypass}'
 ```
 
 The first lists `deletion`, `non_fast_forward`, `required_linear_history` and
 `pull_request`, with its settings as in Step 2, and later
-`required_status_checks`. The second says `active` on `branch`.
+`required_status_checks`. The second says `active` on `branch`, with
+`bypass_actors` empty and `current_user_can_bypass` `never`: someone the
+ruleset lets bypass it would not be refused, and their test push would land.
 
-**Only if the read-back lists all of them**, try a direct push. If the ruleset
+**Only if the read-back shows all of this**, try a direct push. If the ruleset
 were not in force, this push would land on `main` and could only be taken back
 with a pull request, so the read-back comes first. The test commit is built on
 the remote's latest `main`, so a rejection cannot come from a stale base, and

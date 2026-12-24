@@ -2,7 +2,8 @@
 
 ## Goal
 
-Sourcery reviews every pull request against this repository's own rules.
+Sourcery reviews every pull request into `main` that is not a draft, against
+this repository's own rules.
 
 This project: repository `koodauspaja/workbench`, on the organisation's
 Sourcery **Team** plan, with repository settings of its own.
