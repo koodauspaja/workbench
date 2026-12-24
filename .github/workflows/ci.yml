@@ -31,8 +31,8 @@ jobs:
     steps:
       # A skipped required check counts as passed, so anyone else gets a
       # failure, before any of their code is checked out. Both who started the
-      # run and, on a pull request, who opened it: one of the two people can
-      # push to a branch someone else's pull request comes from.
+      # run and, on a pull request, who opened it. Not a boundary against anyone
+      # with write access, who can change what a run executes.
       - name: Only the people named in setup 001, and Renovate
         env:
           ACTOR: ${{ github.actor }}
