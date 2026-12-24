@@ -3,7 +3,8 @@
 ## Goal
 
 Sourcery reviews every pull request into `main` that is not a draft, against
-this repository's own rules.
+this repository's own rules, within its plan's limits: past them it skips the
+review, and *What is easy to misread* says how to tell.
 
 This project: repository `koodauspaja/workbench`, on the organisation's
 Sourcery **Team** plan, with repository settings of its own.

@@ -40,7 +40,7 @@ in this order:
 | `Ready` | The work is agreed and a human has authorised the start | **A human**, or Claude Code when a human has said to start |
 | `In Progress` | Being implemented on a branch | Claude Code, when it starts |
 | `In Review` | Pull request open, being reviewed | Claude Code, when it opens the pull request, and GitHub when the pull request names the issue (Step 4) |
-| `Done` | Merged to `main`; an issue closed without a merge lands here too, and its closing comment says why | GitHub, when the issue closes or its pull request merges (Step 4) |
+| `Done` | Merged to `main`, or closed without a merge; an issue closed without one is closed with a comment saying why | GitHub, when the issue closes or its pull request merges (Step 4) |
 
 **The names are exact, capitals included.** Tooling finds a column by its
 name, so `In progress` is not `In Progress`.
@@ -67,7 +67,7 @@ gh api graphql -f query='mutation { updateProjectV2Field(input: {
     {name: "Ready", color: BLUE, description: "Agreed, and a human has authorised the start"},
     {id: "<in-progress-id>", name: "In Progress", color: YELLOW, description: "Being implemented on a branch"},
     {name: "In Review", color: PURPLE, description: "Pull request open, under review"},
-    {id: "<done-id>", name: "Done", color: GREEN, description: "Merged to main"}
+    {id: "<done-id>", name: "Done", color: GREEN, description: "Merged to main, or closed without a merge"}
   ] }) { projectV2Field { ... on ProjectV2SingleSelectField { options { id name } } } } }'
 ```
 
