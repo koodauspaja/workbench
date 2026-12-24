@@ -28,5 +28,3 @@ export default defineConfig({
     },
   },
 });
-
-console.log("deliberate lint error, reverted next");
