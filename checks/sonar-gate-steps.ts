@@ -6,6 +6,7 @@
  * decisions/019-strict-sonar-gate.md
  */
 
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import {
   conclude,
@@ -53,6 +54,15 @@ export function sonarReader(token: string | undefined): ReadJson {
 }
 
 /**
+ * Whether `earlier` is an ancestor of `later` in this checkout's history.
+ *
+ * decisions/019-strict-sonar-gate.md
+ */
+export function isAncestor(earlier: string, later: string): boolean {
+  return spawnSync("git", ["merge-base", "--is-ancestor", earlier, later]).status === 0;
+}
+
+/**
  * Reads a scope's issues, its hotspots in both review statuses and its
  * duplication, and judges them. For `main` at a commit, the analysed commit is
  * read before and after, so a newer analysis's findings are never judged as its.
@@ -62,9 +72,11 @@ export function sonarReader(token: string | undefined): ReadJson {
 export async function checkGate(
   scope: SonarScope,
   project: string,
-  read: ReadJson
+  read: ReadJson,
+  ancestry: (earlier: string, later: string) => boolean = isAncestor
 ): Promise<Verdict> {
-  const atCommit = "branch" in scope && scope.revision !== undefined;
+  const revision = "branch" in scope ? scope.revision : undefined;
+  const atCommit = revision !== undefined;
   const analysed = atCommit ? analysedRevision(await read(paths.analysis(project))) : undefined;
   const issues = issueFindings(await read(paths.issues(project, scope)));
   const hotspots: Findings = { total: 0, lines: [] };
@@ -77,7 +89,11 @@ export async function checkGate(
   if (atCommit && analysedRevision(await read(paths.analysis(project))) !== analysed) {
     throw new Error("SonarCloud analysed main again while this read it; run it again");
   }
-  return verdict(scope, { issues, hotspots, duplicated, analysed });
+  const analysedLater =
+    revision !== undefined && analysed !== undefined && analysed !== revision
+      ? ancestry(revision, analysed)
+      : undefined;
+  return verdict(scope, { issues, hotspots, duplicated, analysed, analysedLater });
 }
 
 /**

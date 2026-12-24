@@ -233,8 +233,18 @@ describe("verdict", () => {
       analysed: "b".repeat(40),
     });
     expect(judged.passed).toBe(false);
-    expect(judged.lines[1]).toContain("latest analysis is of bbbbbbb, not aaaaaaa");
-    expect(judged.lines[1]).toContain("a later push's analysis replaced it");
+    expect(judged.lines[1]).toContain("of bbbbbbb, not aaaaaaa or a later commit: rerun this job");
+    const later = verdict(scope, {
+      issues: none,
+      hotspots: none,
+      duplicated: 0,
+      analysed: "b".repeat(40),
+      analysedLater: true,
+    });
+    expect(later.passed).toBe(false);
+    expect(later.lines[1]).toContain(
+      "of bbbbbbb, a later commit than aaaaaaa: that push's gate judges main, and this run can be left"
+    );
     expect(
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
     ).toBe(true);

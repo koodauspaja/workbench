@@ -234,6 +234,8 @@ export interface Report {
   hotspots: Findings;
   duplicated: number;
   analysed?: string | undefined;
+  /** Whether the analysed commit came after the one judged, when they differ. */
+  analysedLater?: boolean | undefined;
 }
 
 /**
@@ -248,7 +250,9 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
     lines.push(
-      `  Its latest analysis is of ${String(report.analysed).slice(0, 7)}, not ${scope.revision.slice(0, 7)}. If a later push's analysis replaced it, that push's gate judges main and this run can be left; otherwise rerun this job once SonarCloud has analysed ${scope.revision.slice(0, 7)}.`
+      report.analysedLater
+        ? `  Its latest analysis is of ${String(report.analysed).slice(0, 7)}, a later commit than ${scope.revision.slice(0, 7)}: that push's gate judges main, and this run can be left.`
+        : `  Its latest analysis is of ${String(report.analysed).slice(0, 7)}, not ${scope.revision.slice(0, 7)} or a later commit: rerun this job, which analyses ${scope.revision.slice(0, 7)} again.`
     );
   }
   for (const [name, findings] of [
