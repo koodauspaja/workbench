@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Workbench's own Renovate configuration: the shared preset, and what is this repository's. decisions/022-renovate.md",
+  "extends": ["local>koodauspaja/workbench//presets/renovate-base"],
+  "packageRules": [
+    {
+      "description": [
+        "Node's types follow the Node line .nvmrc names.",
+        "Raise this with .nvmrc when workbench moves to the next even-numbered Node; presets/tests/renovate.test.ts ties the two."
+      ],
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "<27"
+    }
+  ]
+}

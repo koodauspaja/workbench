@@ -32,6 +32,8 @@ These are written so they can move into the plugin unchanged, once it exists.
     start, in any words. One message can do both: "sounds good, go ahead" is a
     go and a start. **Never start without having asked whether the issue is
     good and been answered**; a card a human put in `Ready` is that answer.
+  - **A fix on a Renovate pull request** has no issue to say go on: a human
+    asking Claude to fix that pull request agrees the work and starts it.
   - **Engagement is not agreement.** None of these is a go or a start, and
     Claude has treated each as one: "#119 next, right? you got all you need?"
     (a question about order); "if you see value splitting this, it's ok too"
@@ -42,7 +44,10 @@ These are written so they can move into the plugin unchanged, once it exists.
   sentence it is acting on, in the same message. The quote is evidence, not a
   password: it has to read plainly as an instruction.
 - **Every change goes through an issue, a branch and a pull request.** Nothing
-  is committed to `main` directly, documentation included.
+  is committed to `main` directly, documentation included. The exception is
+  Renovate's dependency pull requests, which have no issue: they pass the same
+  checks, and a human merges them. A fix that one needs in order to pass is a
+  commit on that pull request's own branch, with no issue either.
 - **Every issue has its kind label and the Issue Type that pairs with it**:
   `enhancement` → Feature, `chore` → Task, `bug` → Bug. `gh issue create`
   cannot set the type, so it is set right after:
@@ -53,10 +58,10 @@ These are written so they can move into the plugin unchanged, once it exists.
   cannot be ticked honestly says so on the box:
   `- [ ] The criterion — **not ticked: why**`. Boxes are ticked before the
   pull request opens, because nothing fails when they are skipped.
-- **A pull request links its issue with a closing keyword**: `Closes #N`,
-  never a bare `#N`. GitHub also reads the keyword in a squash commit body, so
-  a merge that must not close the issue does not contain the phrase in any
-  form.
+- **A pull request links its issue with a closing keyword**: `Closes #N`, never
+  a bare `#N`; Renovate's pull requests have no issue to link. GitHub also
+  reads the keyword in a squash commit body, so a merge that must not close the
+  issue does not contain the phrase in any form.
 - **A commit's subject says what the commit changes**, in words a reader of
   `main`'s log understands without opening the pull request; never which
   review round, finding or reviewer it answers, which goes in a pull request
@@ -129,6 +134,13 @@ One path for features, chores and bugs. The differences:
    issue's boxes ticked. Opening it moves the card to `In Review`.
 6. **A human merges**, or tells Claude to. However green it is.
 
+A fix that a Renovate pull request needs in order to pass skips steps 1 to 3,
+and gets no card. Once a human has asked for it, Claude makes it as in step 4,
+with the update as its scope in place of an issue: only what the update needs,
+and anything more is a chore with its own issue. It is pushed to Renovate's
+branch after the author's review, as in step 5, and a human merges, as in
+step 6.
+
 A chore or a bug that turns out to need design decisions stops and becomes a
 feature.
 
@@ -142,6 +154,7 @@ to the others. There are no spec files: the issue is the specification.
 | A feature, issue 42 | a plain sentence saying what it adds | `decisions/042-…` | `feature/42-…` |
 | A chore or a bug, issue 42 | a plain imperative sentence | `decisions/042-…` | `chore/42-…`, `bug/42-…` |
 | A setup step | `Setup 004: <what>` | `decisions/` with its issue's number | `chore/<issue>-…` |
+| A fix on Renovate's pull request 88 | — | `decisions/088-…`, when it decides something | Renovate's own |
 
 ## Reference
 

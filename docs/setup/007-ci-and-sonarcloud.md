@@ -126,4 +126,4 @@ merge, so a rename updates the ruleset in the same pull request.
 
 ## Next
 
-The next step, Renovate, is written when it is stood up.
+→ [008 — Renovate](008-renovate.md)
