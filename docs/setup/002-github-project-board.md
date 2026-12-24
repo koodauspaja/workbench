@@ -40,7 +40,7 @@ in this order:
 | `Ready` | The work is agreed and a human has authorised the start | **A human**, or Claude Code when a human has said to start |
 | `In Progress` | Being implemented on a branch | Claude Code, when it starts |
 | `In Review` | Pull request open, being reviewed | Claude Code, when it opens the pull request, and GitHub when the pull request names the issue (Step 4) |
-| `Done` | Merged to `main` | GitHub, on the merge (Step 4) |
+| `Done` | Merged to `main`, or closed without a merge; an issue closed without one is closed with a comment saying why | GitHub, when the issue closes or its pull request merges (Step 4) |
 
 **The names are exact, capitals included.** Tooling finds a column by its
 name, so `In progress` is not `In Progress`.
@@ -67,7 +67,7 @@ gh api graphql -f query='mutation { updateProjectV2Field(input: {
     {name: "Ready", color: BLUE, description: "Agreed, and a human has authorised the start"},
     {id: "<in-progress-id>", name: "In Progress", color: YELLOW, description: "Being implemented on a branch"},
     {name: "In Review", color: PURPLE, description: "Pull request open, under review"},
-    {id: "<done-id>", name: "Done", color: GREEN, description: "Merged to main"}
+    {id: "<done-id>", name: "Done", color: GREEN, description: "Merged to main, or closed without a merge"}
   ] }) { projectV2Field { ... on ProjectV2SingleSelectField { options { id name } } } } }'
 ```
 
@@ -104,6 +104,10 @@ change them, so this step is done in the browser.
 | **Item closed** | Sets `Status` to `Done` |
 | **Pull request merged** | Sets `Status` to `Done` |
 
+No workflow moves a card back when its pull request is closed without a merge
+and the issue stays open: move it by hand, to `In Progress` if the work goes on,
+or to `Backlog`.
+
 `Auto-add to project` is the one that needs creating; the others exist on a
 new project and need only their target status checked. Renaming `Todo` to
 `Backlog` in Step 2 kept its id, so `Item added to project` already points at
@@ -133,9 +137,12 @@ gh label create chore --repo <your-org>/<your-repo> --color c5def5 \
 
 The Issue Types are the organisation's: Organisation → **Settings** → **Issue
 types**. `Feature`, `Task` and `Bug` exist by default; confirm they are
-enabled. `gh issue create` cannot set the type, so it is set right after:
+enabled. `gh issue create` cannot set the type, so it is set right after, to the type
+that pairs with the issue's kind label (`enhancement` → `Feature`, `chore` →
+`Task`, `bug` → `Bug`):
 
 ```bash
+gh issue create --label chore ...
 gh api -X PATCH repos/<your-org>/<your-repo>/issues/<issue> -f type=Task
 ```
 
