@@ -40,7 +40,9 @@ a shuffled run (setup 006).
 the two people in the repository variables and Renovate; anyone else's run
 fails at its first step. `Lint, types and unit tests` installs the npm in
 `packageManager` and runs `npm run verify`; `SonarCloud scan` analyses the
-code with that run's coverage and installs nothing. SonarCloud project
+code with that run's coverage and installs nothing, then the strict gate
+(`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
+request, or for `main` at the commit. SonarCloud project
 `koodauspaja_workbench`: the built-in Sonar way gate, new code the last 30
 days, every language on Sonar way comprehensive, Automatic Analysis off
 (setup 007).

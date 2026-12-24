@@ -3,6 +3,7 @@
 # people named in setup 001, and Renovate; for anyone else they fail.
 #
 # decisions/016-ci-and-sonarcloud.md
+# decisions/019-strict-sonar-gate.md
 
 name: CI
 
@@ -67,8 +68,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # SonarCloud's analysis with the first job's coverage; the built-in gate.
+  # SonarCloud's analysis with the first job's coverage, then the strict gate.
   # decisions/016-ci-and-sonarcloud.md
+  # decisions/019-strict-sonar-gate.md
   sonarcloud:
     name: SonarCloud scan
     needs: verify
@@ -113,3 +115,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Stricter than SonarCloud's built-in gate: nothing at all held for this
+      # pull request, or for main at this commit, waived in its interface or not.
+      # No token: the project is public, and this runs the pull request's code.
+      # decisions/019-strict-sonar-gate.md
+      - name: Nothing in SonarCloud
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PULL_REQUEST" ]; then
+            node checks/sonar-gate.ts "$PULL_REQUEST"
+          else
+            node checks/sonar-gate.ts main "$GITHUB_SHA"
+          fi
