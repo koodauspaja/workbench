@@ -118,10 +118,11 @@ deleting one is refused, for everyone.
 - Release a part one version bump at a time. GitHub keeps one waiting release
   run and cancels an older waiting one, so a second bump of the same part
   merged while the first still waits would leave the first unreleased.
-- Rerun a failed release before the part's next bump. A rerun after a newer
-  version is out is refused by npm, which will not publish below `latest`
-  without a dist-tag, but would still tag the older version and give it a
-  GitHub release.
+- Rerun a failed release before the part's next bump. Rerun after a newer
+  version is out, an npm part that never reached npm is refused there, below
+  `latest`, and the run stops with nothing tagged and the later parts not
+  reached; one already on npm, or the plugin, which has no npm step, is tagged
+  and given a GitHub release as an older version.
 - No pre-release versions (`1.0.0-rc.1`): the workflow orders tags with
   `sort -V`, which puts `1.0.0` before them.
 - Never create a `<name>--v…` tag by hand. The ruleset lets nobody delete one,
