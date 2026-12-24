@@ -1,0 +1,51 @@
+# Workbench
+
+The tools every koodauspaja project uses, kept in one place: the Claude Code
+skills and hooks that carry our way of working, the check scripts that enforce
+it, and the shared presets for Renovate, Biome, TypeScript and CI.
+
+Its first users are [footy-trends](https://github.com/koodauspaja/footy-trends)
+and [treenivihko](https://github.com/koodauspaja/treenivihko). Both solved the
+same problems separately, and their copies drifted apart; this repository is
+where the shared version lives, and each project keeps only what is its own.
+
+**Status:** being set up. `docs/setup/` is written step by step; nothing is
+published yet.
+
+---
+
+## Planned contents
+
+| Folder | What it holds | How a project uses it |
+|---|---|---|
+| `plugin/` | Skills and hooks: specs, issues, starting work, self-review, pull requests | Installed as a Claude Code plugin |
+| `checks/` | Check scripts: migration names and history, coverage gaps, the Sonar gate, commit subjects, comment rules, issue boxes | An npm package; the plugin's hooks call it |
+| `presets/` | Renovate, Biome and TypeScript presets, and the reusable CI workflow | Extended or referenced by path |
+
+Each part carries its own version, so a change to a skill's wording does not
+make a project update its checks.
+
+---
+
+## How we work
+
+The same way as the projects it serves. Every piece of work passes three
+points that belong to a human: agreeing the work, authorising the start, and
+merging. Work is tracked as issues on a GitHub Project board, arrives as a
+pull request, and is checked by CI, SonarCloud and Sourcery before a human
+merges it. Every change that decides something writes a decision record in
+`decisions/`.
+
+---
+
+## Documentation
+
+- How we work, in full: [`CLAUDE.md`](CLAUDE.md)
+- What exists now, and how it is set: [`docs/infrastructure.md`](docs/infrastructure.md)
+- Standing the infrastructure up from zero: [`docs/setup/README.md`](docs/setup/README.md)
+- Why things are the way they are: [`decisions/`](decisions/)
+- What Sourcery checks on every pull request: [`REVIEW_RULES.md`](REVIEW_RULES.md)
+
+## Licence
+
+[MIT](LICENSE)

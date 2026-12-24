@@ -1,0 +1,67 @@
+# Infrastructure
+
+What exists, and how it is set. It describes the live system; `docs/setup/` is
+the procedure that builds it from zero. A change to any of it updates this
+file in the same pull request.
+
+## Repository
+
+`koodauspaja/workbench`, public, default branch `main`.
+
+| Setting | Value | Set in |
+|---|---|---|
+| Wiki | Off: the documents live in the repository | setup 001 |
+| Secret scanning and push protection | On | setup 001 |
+| Repository variables | `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, the two people whose pull requests run the workflows | setup 001 |
+| Fork pull request workflows | Need approval for every outside contributor | setup 001 |
+| Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
+| Merge methods | Squash, the usual one, titled by the pull request, and rebase; no merge commits; head branches deleted on merge | setup 005 |
+| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved. No required status checks yet | setup 005 |
+| Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
+
+The organisation's base permission is admin, so its members have access
+without an invitation.
+
+## Tooling
+
+Node 26 or later and npm 12 or later, refused otherwise (`engine-strict`); the
+exact npm recorded in `packageManager`, which npm does not enforce; CI is to
+install it (setup 007). Biome and TypeScript run on the presets in `presets/`,
+which the root files extend, and a test runs both with the presets to prove
+they catch what they promise. Vitest holds coverage at 100% over `plugin/`,
+`checks/` and `presets/`. `npm run verify` runs lint, types, the unit tests and
+a shuffled run (setup 006).
+
+## Sourcery
+
+On the organisation's **Team** plan: at most 10,000 changed lines per pull
+request, and 40,000 lines per seat per month, pooled. **Being set up:** it has
+not yet reviewed a pull request here (setup 004).
+The repository is meant to have settings of its own, not the organisation's,
+though the dashboard has been seen to switch it back to the organisation's;
+it does not apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in
+`REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
+approve pull requests.
+
+## Labels
+
+| Label | For |
+|---|---|
+| `enhancement`, `chore`, `bug` | The kind of work, paired with the Issue Types Feature, Task and Bug |
+| `plugin`, `checks`, `presets` | The part an issue touches, when it touches one |
+
+## Board
+
+Organisation project `Workbench`, number 4, public:
+<https://github.com/orgs/koodauspaja/projects/4>. Linked to this repository.
+
+| Column | Moved into by |
+|---|---|
+| `Backlog` | GitHub, when an issue is opened (**Auto-add to project**, then **Item added to project**) |
+| `Ready` | A human, or Claude quoting the human who said to start |
+| `In Progress` | Claude, when it starts |
+| `In Review` | GitHub, when a pull request names the issue (**Pull request linked to issue**) |
+| `Done` | GitHub, when the issue closes or its pull request merges (**Item closed**, **Pull request merged**) |
+
+**Auto-close issue** and **Auto-add sub-issues to project** are on, as on a new
+project. The one view is `Board`, in the board layout.
