@@ -248,7 +248,7 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   let passed = true;
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
-    lines.push(anotherCommit(String(report.analysed).slice(0, 7), scope.revision.slice(0, 7)));
+    lines.push(anotherCommit(String(report.analysed), scope.revision));
   }
   for (const [name, findings] of [
     ["Issues", report.issues],
@@ -274,7 +274,7 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
  */
 function anotherCommit(analysed: string, judged: string): string {
   const check = `git merge-base --is-ancestor ${judged} ${analysed}`;
-  return `  Its latest analysis is of ${analysed}, not ${judged}. If \`${check}\` succeeds after a fetch, a later push's gate judges main and this run can be left; if not, rerun it.`;
+  return `  Its latest analysis is of ${analysed.slice(0, 7)}, not ${judged.slice(0, 7)}. After a fetch, \`${check}\` tells which came first: exit 0, a later push's gate judges main and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`;
 }
 
 /**

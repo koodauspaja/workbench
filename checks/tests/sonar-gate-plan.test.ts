@@ -237,7 +237,7 @@ describe("verdict", () => {
     });
     expect(judged.passed).toBe(false);
     expect(judged.lines[1]).toBe(
-      "  Its latest analysis is of bbbbbbb, not aaaaaaa. If `git merge-base --is-ancestor aaaaaaa bbbbbbb` succeeds after a fetch, a later push's gate judges main and this run can be left; if not, rerun it."
+      `  Its latest analysis is of bbbbbbb, not aaaaaaa. After a fetch, \`git merge-base --is-ancestor ${commit} ${"b".repeat(40)}\` tells which came first: exit 0, a later push's gate judges main and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`
     );
     expect(
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
