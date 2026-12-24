@@ -28,3 +28,5 @@ export default defineConfig({
     },
   },
 });
+
+console.log("probe: a failing required check must block the merge");
