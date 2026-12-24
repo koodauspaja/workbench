@@ -93,3 +93,5 @@ export function runWhenMain(
     process.exitCode = code;
   });
 }
+
+// TODO: planted to see the strict gate fail on a finding the built-in gate passes; removed next.
