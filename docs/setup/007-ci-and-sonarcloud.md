@@ -76,8 +76,9 @@ SonarCloud measures coverage over the same files as Vitest, the three parts,
 so the two cannot disagree.
 
 **Both checks run only for the people named in setup 001's
-`OWNER_USERNAME` and `COLLABORATOR_USERNAME`, and for Renovate.** For anyone
-else each job's first step fails, before their code is checked out, since a
+`OWNER_USERNAME` and `COLLABORATOR_USERNAME`, and for Renovate**: both the
+person who started the run and, on a pull request, the one who opened it. For
+anyone else each job's first step fails, before their code is checked out, since a
 skipped required check would count as passed. The SonarCloud job installs no
 dependency, so no package's code runs beside `SONAR_TOKEN`.
 
@@ -90,7 +91,8 @@ to the app that reports it, and branches required to be up to date:
 ```bash
 ruleset_id=$(gh api repos/<your-org>/<your-repo>/rulesets \
   --jq '.[] | select(.name == "main") | .id')
-gh api "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" > ruleset.json
+ruleset_file=$(mktemp)
+gh api "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" > "$ruleset_file"
 jq '.rules += [{ "type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": true,
       "do_not_enforce_on_create": false,
@@ -98,10 +100,10 @@ jq '.rules += [{ "type": "required_status_checks", "parameters": {
         { "context": "Lint, types and unit tests", "integration_id": 15368 },
         { "context": "SonarCloud scan", "integration_id": 15368 },
         { "context": "Sourcery review", "integration_id": 48477 } ] } }]
-    | {name, target, enforcement, conditions, rules, bypass_actors}' ruleset.json \
+    | {name, target, enforcement, conditions, rules, bypass_actors}' "$ruleset_file" \
   | gh api -X PUT "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" --input - \
   --jq '[.rules[].type]'
-rm ruleset.json
+rm "$ruleset_file"
 ```
 
 `15368` is the GitHub Actions app, and `48477` Sourcery's. Tying a check to its

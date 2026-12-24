@@ -22,23 +22,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What npm run verify runs, as before every push, on the exact npm recorded.
+  # decisions/016-ci-and-sonarcloud.md
   verify:
     name: Lint, types and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       # A skipped required check counts as passed, so anyone else gets a
-      # failure, before any of their code is checked out.
+      # failure, before any of their code is checked out. Both who started the
+      # run and, on a pull request, who opened it: one of the two people can
+      # push to a branch someone else's pull request comes from.
       - name: Only the people named in setup 001, and Renovate
         env:
           ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
           OWNER: ${{ vars.OWNER_USERNAME }}
           COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
         run: |
-          case "$ACTOR" in
-            "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
-            *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $ACTOR is neither"; exit 1 ;;
-          esac
+          for person in "$ACTOR" "$AUTHOR"; do
+            case "$person" in
+              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
+            esac
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -60,6 +67,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # SonarCloud's analysis with the first job's coverage; the built-in gate.
+  # decisions/016-ci-and-sonarcloud.md
   sonarcloud:
     name: SonarCloud scan
     needs: verify
@@ -73,13 +82,16 @@ jobs:
       - name: Only the people named in setup 001, and Renovate
         env:
           ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
           OWNER: ${{ vars.OWNER_USERNAME }}
           COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
         run: |
-          case "$ACTOR" in
-            "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
-            *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $ACTOR is neither"; exit 1 ;;
-          esac
+          for person in "$ACTOR" "$AUTHOR"; do
+            case "$person" in
+              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
+            esac
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Blame data for "new code" needs the whole history.
