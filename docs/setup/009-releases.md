@@ -66,10 +66,12 @@ For each package, on npmjs.com:
 
 1. The package → **Settings** → **Trusted Publisher** → **GitHub Actions**:
    organisation `koodauspaja`, repository `workbench`, workflow filename
-   `release.yml`, environment empty. Allowed actions: tick **Publish**, though
-   npm marks it not recommended: its staged publishing would hold each version
-   for an approval on npm, where here the merge of the version bump is the
-   approval (`decisions/025-releases.md`). Save.
+   `release.yml`, environment empty. Under **Allowed actions**, `npm stage
+   publish` is always allowed: tick **Allow `npm publish`**, though npm marks it
+   not recommended, and leave **Allow `npm dist-tag`** unticked. Staged
+   publishing would hold each version for an approval on npm, where here the
+   merge of the version bump is the approval (`decisions/025-releases.md`).
+   Save, and check the publisher's **Permissions** list `npm publish`.
 2. Same page, **Publishing access**: **Require two-factor authentication and
    disallow tokens** → **Update Package Settings**. Only the workflow can
    publish the package from now on.
@@ -125,8 +127,9 @@ deleting one is refused, for everyone.
   and given a GitHub release as an older version.
 - No pre-release versions (`1.0.0-rc.1`): the workflow orders tags with
   `sort -V`, which puts `1.0.0` before them.
-- Never create a `<name>--v…` tag by hand. The ruleset lets nobody delete one,
-  so a stray tag stays for good.
+- Never create a `<name>--v…` tag by hand. The workflow takes an existing tag
+  as the release's, whatever commit it points at, and the ruleset lets nobody
+  delete one, so a stray tag stays for good.
 
 Check it:
 

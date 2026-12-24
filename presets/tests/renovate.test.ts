@@ -125,7 +125,7 @@ describe("renovate-base.json", () => {
   it("proposes workbench's own releases without the 14-day wait", () => {
     expect(rules).toContainEqual(
       expect.objectContaining({
-        matchPackageNames: ["@koodauspaja/**", "koodauspaja/workbench"],
+        matchPackageNames: ["@koodauspaja/presets", "@koodauspaja/checks", "koodauspaja/workbench"],
         minimumReleaseAge: null,
       })
     );
