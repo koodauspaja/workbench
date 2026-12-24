@@ -138,10 +138,10 @@ npm install --save-dev --save-exact @koodauspaja/presets
 { "extends": ["github>koodauspaja/workbench//presets/renovate-base#presets--v0.1.0"] }
 ```
 
-The TypeScript preset needs `"type": "module"` in the project's
-`package.json` (setup 006). Renovate proposes new versions of the package and,
-reading the version out of `presets--v…`, of the preset's tag, and the preset proposes workbench's own releases without
-its 14-day wait, since each was reviewed here.
+The TypeScript preset needs `"type": "module"` in the project's `package.json`
+(setup 006). Renovate proposes new versions of the package and, reading the
+version out of `presets--v…`, of the preset's tag, and the preset proposes
+workbench's own releases without its 14-day wait, since each was reviewed here.
 
 **The plugin**, once released: the project's `.claude/settings.json` names
 the marketplace at a release tag and enables the plugin, and the shared
