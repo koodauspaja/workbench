@@ -78,8 +78,10 @@ so the two cannot disagree.
 **Both checks run only for the people named in setup 001's
 `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, and for Renovate**: both the
 person who started the run and, on a pull request, the one who opened it. For
-anyone else each job's first step fails, before their code is checked out, since a
-skipped required check would count as passed. The SonarCloud job installs no
+anyone else the first check's first step fails, before their code is checked
+out, since a skipped required check would count as passed. The scan needs the
+first check, so it is skipped then; the failed first check, required too,
+blocks the merge. The SonarCloud job installs no
 dependency, so no package's code runs beside `SONAR_TOKEN`.
 
 ## Step 5 — Require the checks
