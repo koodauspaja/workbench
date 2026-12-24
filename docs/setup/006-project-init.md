@@ -10,8 +10,9 @@ is three commands.
 
 ## Step 1 — Node and npm
 
-Node 26 or later, and npm 12 or later. `.nvmrc` names 26, and
-`packageManager` in `package.json` pins the exact npm. With nvm:
+Node 26 or later, and npm 12 or later. `.nvmrc` names 26, and `packageManager`
+in `package.json` records the exact npm for CI to install (setup 007); npm
+itself does not read it, and locally any npm 12 is accepted. With nvm:
 
 ```bash
 nvm install    # reads .nvmrc
@@ -47,8 +48,9 @@ npm run verify
 | Unit tests | `npm run test:unit` | A test fails, or coverage is under 100% on any metric. A source file in `plugin/`, `checks/` or `presets/` counts even when no test imports it |
 | Shuffled run | `npm run test:shuffle` | A test passes only in its usual order |
 
-It stops at the first failure. Until the first test exists, the test stages
-pass with none.
+It stops at the first failure. The tests in `presets/tests/presets.test.ts` run Biome
+and TypeScript with the presets on small files, so a preset that stops
+catching what it promises fails here.
 
 ---
 
@@ -58,8 +60,8 @@ pass with none.
 |---|---|
 | Node and npm | `.nvmrc`, `.npmrc`, `package.json` (`engines`, `packageManager`) |
 | Lint and format | `presets/biome-base.json`, which the root `biome.json` extends |
-| TypeScript | `presets/tsconfig-base.json`, which the root `tsconfig.json` extends |
-| Tests and coverage | `vitest.config.ts` |
+| TypeScript | `presets/tsconfig-base.json`, which the root `tsconfig.json` extends. It resolves imports as Node does, so a relative import names its file's extension |
+| Tests and coverage | `vitest.config.ts`; tests in each part's `tests/` folder, mirroring the part's own folders, as the presets' tests in `presets/tests/presets.test.ts` |
 | Scripts | `package.json` |
 
 **Workbench's own settings are the shared presets.** The root files only

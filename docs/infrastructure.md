@@ -24,11 +24,13 @@ without an invitation.
 
 ## Tooling
 
-Node 26 or later and npm 12 or later, refused otherwise (`engine-strict`); npm
-pinned in `packageManager`. Biome and TypeScript run on the presets in
-`presets/`, which the root files extend. Vitest holds coverage at 100% over
-`plugin/`, `checks/` and `presets/`. `npm run verify` runs lint, types, the
-unit tests and a shuffled run (setup 006).
+Node 26 or later and npm 12 or later, refused otherwise (`engine-strict`); the
+exact npm recorded in `packageManager`, which npm does not enforce; CI is to
+install it (setup 007). Biome and TypeScript run on the presets in `presets/`,
+which the root files extend, and a test runs both with the presets to prove
+they catch what they promise. Vitest holds coverage at 100% over `plugin/`,
+`checks/` and `presets/`. `npm run verify` runs lint, types, the unit tests and
+a shuffled run (setup 006).
 
 ## Sourcery
 
