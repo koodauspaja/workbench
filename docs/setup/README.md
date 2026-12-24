@@ -24,9 +24,7 @@ between two others.
 | 6 | [006-project-init.md](006-project-init.md) | Node, npm and the tooling, on the shared presets, and `npm run verify` |
 | 7 | [007-ci-and-sonarcloud.md](007-ci-and-sonarcloud.md) | CI running `npm run verify`, SonarCloud's analysis, and the checks a merge requires |
 | 8 | [008-renovate.md](008-renovate.md) | Renovate's weekly updates, on the shared preset |
-
-The step after these is written as the infrastructure is stood up: how the
-projects install what this one publishes.
+| 9 | [009-releases.md](009-releases.md) | Releasing each part with its own version, and how a project installs it |
 
 ## Keeping these true
 

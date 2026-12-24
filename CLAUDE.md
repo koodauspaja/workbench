@@ -182,6 +182,9 @@ to the others. There are no spec files: the issue is the specification.
   `main`; a merge needs both and `Sourcery review`
   (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
   step, and this file names them when they do.
+- **A release** is a version bump in a part's manifest, in a normal pull
+  request; merging it publishes the part, tags it `<name>--v<version>` and
+  writes its GitHub release (`docs/setup/009-releases.md`).
 - **A green check is not a review.** Until a script reads Sourcery's verdict,
   the review's body is (`docs/setup/004-sourcery-setup.md`, *What is easy to
   misread*). Until the checks package's strict gate exists, SonarCloud's

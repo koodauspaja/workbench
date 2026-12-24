@@ -1,0 +1,26 @@
+{
+  "name": "@koodauspaja/presets",
+  "version": "0.1.0",
+  "description": "Shared Biome, TypeScript and Renovate presets.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koodauspaja/workbench.git",
+    "directory": "presets"
+  },
+  "homepage": "https://github.com/koodauspaja/workbench/tree/main/presets",
+  "files": [
+    "biome-base.json",
+    "tsconfig-base.json",
+    "renovate-base.json"
+  ],
+  "exports": {
+    "./biome": "./biome-base.json",
+    "./tsconfig-base.json": "./tsconfig-base.json",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
