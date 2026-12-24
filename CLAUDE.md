@@ -160,7 +160,12 @@ to the others. There are no spec files: the issue is the specification.
   `CLAUDE.md`, its skills in `skills/`) and
   <https://github.com/koodauspaja/treenivihko> (`CLAUDE.md`,
   `.claude/skills/`).
-- Skills, the verify script and CI arrive with their own setup steps, and this
-  file names them when they do. Until a script reads Sourcery's verdict, a
+- **`npm run verify` before every push**: lint, types, unit tests at 100%
+  coverage, and a shuffled run, stopping at the first failure
+  (`docs/setup/006-project-init.md`).
+- **Workbench's own settings are the shared presets.** The root `biome.json`
+  and `tsconfig.json` only extend `presets/`; a setting changes in the preset.
+- Skills and CI arrive with their own setup steps, and this file names them
+  when they do. Until a script reads Sourcery's verdict, a
   green Sourcery check is not taken as a review: the review's body is
   (`docs/setup/004-sourcery-setup.md`, *What is easy to misread*).

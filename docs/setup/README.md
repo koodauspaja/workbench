@@ -21,10 +21,9 @@ between two others.
 | 3 | [003-templates-and-agent-rules.md](003-templates-and-agent-rules.md) | The issue and pull request templates, `CLAUDE.md`, and the description of what exists |
 | 4 | [004-sourcery-setup.md](004-sourcery-setup.md) | Sourcery's review of every pull request, against this repository's own rules |
 | 5 | [005-branch-protection.md](005-branch-protection.md) | The ruleset on `main`, and how pull requests are merged |
+| 6 | [006-project-init.md](006-project-init.md) | Node, npm and the tooling, on the shared presets, and `npm run verify` |
 
-The steps after these are written as the infrastructure is stood up:
-project
-init, CI and SonarCloud, Renovate, and how the projects install what this one
+The steps after these are written as the infrastructure is stood up: CI and SonarCloud, Renovate, and how the projects install what this one
 publishes.
 
 ## Keeping these true
