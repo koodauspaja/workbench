@@ -16,6 +16,20 @@
   "lockFileMaintenance": {
     "enabled": true
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": [
+        "A project pins workbench's Claude Code plugin by its release tag in .claude/settings.json; this proposes the next tag. decisions/025-releases.md"
+      ],
+      "managerFilePatterns": ["/(^|/)\\.claude/settings\\.json$/"],
+      "matchStrings": ["\"ref\"\\s*:\\s*\"workbench--v(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "koodauspaja/workbench",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^workbench--v(?<version>.+)$",
+      "versioningTemplate": "semver"
+    }
+  ],
   "packageRules": [
     {
       "description": [
@@ -39,6 +53,21 @@
       ],
       "matchManagers": ["nvm"],
       "allowedVersions": "/^\\d*[02468]\\./"
+    },
+    {
+      "description": [
+        "workbench's own releases are proposed as soon as they exist: each was reviewed and merged in workbench, and the 14-day age is for releases nobody here has read. decisions/025-releases.md"
+      ],
+      "matchPackageNames": ["@koodauspaja/presets", "@koodauspaja/checks", "koodauspaja/workbench"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": [
+        "A project extends this preset at a release tag, presets--v<version>; the version is read from the tag, and the other parts' tags are not versions of it. decisions/025-releases.md"
+      ],
+      "matchManagers": ["renovate-config"],
+      "matchPackageNames": ["koodauspaja/workbench"],
+      "versioning": "regex:^presets--v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     }
   ]
 }

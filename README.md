@@ -9,8 +9,10 @@ and [treenivihko](https://github.com/koodauspaja/treenivihko). Both solved the
 same problems separately, and their copies drifted apart; this repository is
 where the shared version lives, and each project keeps only what is its own.
 
-**Status:** being set up. `docs/setup/` is written step by step; nothing is
-published yet.
+**Status:** set up. The presets are published as
+[`@koodauspaja/presets`](https://www.npmjs.com/package/@koodauspaja/presets);
+the checks and the plugin are released with their first features. How a
+project uses each part: [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6.
 
 ---
 
@@ -18,9 +20,9 @@ published yet.
 
 | Folder | What it holds | How a project uses it |
 |---|---|---|
-| `plugin/` | Skills and hooks: specs, issues, starting work, self-review, pull requests | Installed as a Claude Code plugin |
-| `checks/` | Check scripts: migration names and history, coverage gaps, the Sonar gate, commit subjects, comment rules, issue boxes | An npm package; the plugin's hooks call it |
-| `presets/` | Renovate, Biome and TypeScript presets, and the reusable CI workflow | Extended or referenced by path |
+| `plugin/` | Skills and hooks: specs, issues, starting work, self-review, pull requests | The Claude Code plugin `workbench`, pinned by release tag in `.claude/settings.json` |
+| `checks/` | Check scripts: migration names and history, coverage gaps, the Sonar gate, commit subjects, comment rules, issue boxes | The npm package `@koodauspaja/checks`; the plugin's hooks call it |
+| `presets/` | Renovate, Biome and TypeScript presets, and the reusable CI workflow | The npm package `@koodauspaja/presets`, which Biome and TypeScript extend; the Renovate preset by release tag |
 
 Each part carries its own version, so a change to a skill's wording does not
 make a project update its checks.

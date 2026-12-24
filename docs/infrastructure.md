@@ -18,6 +18,7 @@ file in the same pull request.
 | Repository secrets | `SONAR_TOKEN`, for the SonarCloud scan | setup 007 |
 | Merge methods | Squash, the usual one, titled by the pull request, and rebase; no merge commits; head branches deleted on merge | setup 005 |
 | Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `Lint, types and unit tests`, `SonarCloud scan` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
+| Tag protection | Ruleset `release tags` on tags matching `*--v*`, no bypass: a release tag cannot be moved or deleted; creating one stays open | setup 009 |
 | Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
 The organisation's base permission is admin, so its members have access
@@ -53,7 +54,19 @@ is added to them once `renovate.json` is on `main` (setup 008, Step 2).
 hour, label `dependencies`, releases 14 days old, lockfile maintenance, no
 automerge; GitHub Actions updates and a Node major wait for approval in the
 Dependency Dashboard issue, labelled `chore` and typed Task. `@types/node` is
-held to `.nvmrc`'s Node line (setup 008).
+held to `.nvmrc`'s Node line (setup 008). The preset also proposes a newer
+`workbench--v…` tag for a project's plugin pin, and workbench's own releases
+without the 14-day wait (setup 009).
+
+## Releases
+
+`.github/workflows/release.yml`, on every push to `main`: each part whose
+manifest names a version not yet tagged is published, tagged
+`<name>--v<version>` and given a GitHub release. npm organisation
+`koodauspaja`, free public plan; `@koodauspaja/presets` is published by
+trusted publishing from that workflow, with publishing by token disallowed.
+`@koodauspaja/checks` and the plugin `workbench`, in the marketplace
+`koodauspaja`, are released from their first features (setup 009).
 
 ## Sourcery
 

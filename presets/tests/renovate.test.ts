@@ -21,12 +21,20 @@ interface RenovateConfig {
   extends?: string[];
   minimumReleaseAge?: string;
   minimumReleaseAgeBehaviour?: string;
+  customManagers?: {
+    managerFilePatterns?: string[];
+    matchStrings?: string[];
+    depNameTemplate?: string;
+    extractVersionTemplate?: string;
+  }[];
   packageRules?: {
     matchManagers?: string[];
     matchPackageNames?: string[];
     matchUpdateTypes?: string[];
     allowedVersions?: string;
     dependencyDashboardApproval?: boolean;
+    minimumReleaseAge?: string | null;
+    versioning?: string;
   }[];
 }
 
@@ -71,6 +79,56 @@ describe("renovate-base.json", () => {
     )?.allowedVersions;
     expect(pattern).toMatch(/^\/.*\/$/);
     expect(new RegExp(String(pattern).slice(1, -1)).test(version)).toBe(proposed);
+  });
+
+  // decisions/025-releases.md
+  it("finds the plugin's release tag in a project's .claude/settings.json", () => {
+    const manager = preset.customManagers?.find(
+      (custom) => custom.depNameTemplate === "koodauspaja/workbench"
+    );
+    const settings = JSON.stringify(
+      {
+        extraKnownMarketplaces: {
+          koodauspaja: {
+            source: { source: "github", repo: "koodauspaja/workbench", ref: "workbench--v0.3.1" },
+          },
+        },
+      },
+      null,
+      2
+    );
+    const file = String(manager?.managerFilePatterns?.[0]).slice(1, -1);
+    expect(new RegExp(file).test(".claude/settings.json")).toBe(true);
+    expect(new RegExp(file).test(".claude/settings.local.json")).toBe(false);
+    const found = new RegExp(String(manager?.matchStrings?.[0])).exec(settings);
+    expect(found?.groups?.currentValue).toBe("0.3.1");
+    const version = new RegExp(String(manager?.extractVersionTemplate)).exec("workbench--v0.4.0");
+    expect(version?.groups?.version).toBe("0.4.0");
+  });
+
+  // decisions/025-releases.md
+  it.each([
+    ["presets--v0.1.0", true],
+    ["presets--v12.3.40", true],
+    ["workbench--v0.1.0", false],
+    ["checks--v1.0.0", false],
+    ["presets--v0.1", false],
+  ])("reads %s as a version of the preset: %s", (tag, read) => {
+    const versioning = rules.find((rule) =>
+      rule.matchManagers?.includes("renovate-config")
+    )?.versioning;
+    expect(versioning).toMatch(/^regex:/);
+    expect(new RegExp(String(versioning).slice("regex:".length)).test(tag)).toBe(read);
+  });
+
+  // decisions/025-releases.md
+  it("proposes workbench's own releases without the 14-day wait", () => {
+    expect(rules).toContainEqual(
+      expect.objectContaining({
+        matchPackageNames: ["@koodauspaja/presets", "@koodauspaja/checks", "koodauspaja/workbench"],
+        minimumReleaseAge: null,
+      })
+    );
   });
 });
 

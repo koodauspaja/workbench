@@ -1,0 +1,93 @@
+# Releases each part whose manifest names a version not yet released: tags it
+# <name>--v<version>, publishes an npm part, and writes its GitHub release. A
+# release is a version bump merged to main like any other change.
+#
+# decisions/025-releases.md
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Releases run one at a time. GitHub keeps one waiting run and cancels an older
+# waiting one, so a part is released one version bump at a time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Each part, one after another; a part already released is left as it is, so
+  # a rerun finishes what a failed run started. npm's trusted publishing names
+  # this file, so it keeps its name.
+  # decisions/025-releases.md
+  release:
+    name: Release changed parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Tags and GitHub releases.
+      contents: write
+      # npm's trusted publishing: an identity token instead of a stored one.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every earlier tag, to find each part's previous release.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later; the one CI runs is the
+      # npm in packageManager.
+      - name: The npm in packageManager
+        run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
+      - name: Release each part not yet released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Releases one part from its manifest: npm, then the tag, then the
+          # GitHub release, each skipped when it already exists.
+          # decisions/025-releases.md
+          release() {
+            local manifest="$1" npm_part="$2"
+            [ -f "$manifest" ] || { echo "$manifest: no manifest yet"; return 0; }
+            local name version tag previous
+            name=$(node -p "require('./$manifest').name.replace(/^@[^/]+\//, '')")
+            version=$(node -p "require('./$manifest').version")
+            tag="${name}--v${version}"
+            # The part's newest tag below this version, wherever this run's tag is.
+            previous=$( (git tag --list "${name}--v*" | grep -vxF "${tag}"; echo "${tag}") \
+              | sort -V | grep -B 1 -xF "${tag}" | grep -vxF "${tag}" || true)
+            if [ "$npm_part" = npm ]; then
+              local package
+              package=$(node -p "require('./$manifest').name")
+              if [ -n "$(npm view "${package}@${version}" version 2>/dev/null)" ]; then
+                echo "${package}@${version} is already on npm"
+              else
+                (cd "$(dirname "$manifest")" && npm publish --ignore-scripts)
+              fi
+            fi
+            if git rev-parse --quiet --verify "refs/tags/${tag}" > /dev/null; then
+              echo "${tag} is already tagged"
+            else
+              git tag "${tag}" "${GITHUB_SHA}"
+              git push origin "refs/tags/${tag}"
+            fi
+            if gh release view "${tag}" > /dev/null 2>&1; then
+              echo "${tag} already has its release"
+            elif [ -n "${previous}" ]; then
+              gh release create "${tag}" --verify-tag --title "${tag}" --generate-notes --notes-start-tag "${previous}"
+            else
+              # Left to itself, GitHub would start from another part's release.
+              gh release create "${tag}" --verify-tag --title "${tag}" --notes "The first release of ${name}."
+            fi
+          }
+          release presets/package.json npm
+          release checks/package.json npm
+          release plugin/.claude-plugin/plugin.json plugin

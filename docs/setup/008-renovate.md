@@ -101,5 +101,4 @@ tick its box. Renovate opens the pull request on its next run.
 
 ## Next
 
-The next step, how the projects install what this one publishes, is written
-when it is stood up.
+→ [009 — Releases and distribution](009-releases.md)
