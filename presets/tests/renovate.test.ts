@@ -34,6 +34,7 @@ interface RenovateConfig {
     allowedVersions?: string;
     dependencyDashboardApproval?: boolean;
     minimumReleaseAge?: string | null;
+    versioning?: string;
   }[];
 }
 
@@ -103,6 +104,21 @@ describe("renovate-base.json", () => {
     expect(found?.groups?.currentValue).toBe("0.3.1");
     const version = new RegExp(String(manager?.extractVersionTemplate)).exec("workbench--v0.4.0");
     expect(version?.groups?.version).toBe("0.4.0");
+  });
+
+  // decisions/025-releases.md
+  it.each([
+    ["presets--v0.1.0", true],
+    ["presets--v12.3.40", true],
+    ["workbench--v0.1.0", false],
+    ["checks--v1.0.0", false],
+    ["presets--v0.1", false],
+  ])("reads %s as a version of the preset: %s", (tag, read) => {
+    const versioning = rules.find((rule) =>
+      rule.matchManagers?.includes("renovate-config")
+    )?.versioning;
+    expect(versioning).toMatch(/^regex:/);
+    expect(new RegExp(String(versioning).slice("regex:".length)).test(tag)).toBe(read);
   });
 
   // decisions/025-releases.md

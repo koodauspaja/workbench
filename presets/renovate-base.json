@@ -60,6 +60,14 @@
       ],
       "matchPackageNames": ["@koodauspaja/**", "koodauspaja/workbench"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": [
+        "A project extends this preset at a release tag, presets--v<version>; the version is read from the tag, and the other parts' tags are not versions of it. decisions/025-releases.md"
+      ],
+      "matchManagers": ["renovate-config"],
+      "matchPackageNames": ["koodauspaja/workbench"],
+      "versioning": "regex:^presets--v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     }
   ]
 }

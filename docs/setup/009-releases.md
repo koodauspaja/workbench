@@ -106,8 +106,13 @@ deleting one is refused, for everyone.
 3. `Release` runs on the push to `main`. For each part whose version has no tag
    yet, it publishes an npm part, tags the merge `<name>--v<version>`, and
    creates the GitHub release with notes GitHub writes from the pull requests
-   merged since the part's previous release. A part already released is
-   skipped, so a rerun finishes what a failed run started.
+   merged since the part's previous release (a part's first release says only
+   that). A part already released is skipped, so a rerun finishes what a
+   failed run started.
+
+Release a part one version bump at a time: GitHub keeps one waiting release
+run and cancels an older waiting one, so a second bump of the same part merged
+while the first still waits would leave the first unreleased.
 
 Check it:
 
@@ -134,8 +139,8 @@ npm install --save-dev --save-exact @koodauspaja/presets
 ```
 
 The TypeScript preset needs `"type": "module"` in the project's
-`package.json` (setup 006). Renovate proposes new versions of the package and
-of the preset's tag, and the preset proposes workbench's own releases without
+`package.json` (setup 006). Renovate proposes new versions of the package and,
+reading the version out of `presets--v…`, of the preset's tag, and the preset proposes workbench's own releases without
 its 14-day wait, since each was reviewed here.
 
 **The plugin**, once released: the project's `.claude/settings.json` names

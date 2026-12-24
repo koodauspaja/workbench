@@ -13,7 +13,8 @@ on:
 permissions:
   contents: read
 
-# Releases run one at a time, in the order main received them.
+# Releases run one at a time. GitHub keeps one waiting run and cancels an older
+# waiting one, so a part is released one version bump at a time.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -57,7 +58,9 @@ jobs:
             name=$(node -p "require('./$manifest').name.replace(/^@[^/]+\//, '')")
             version=$(node -p "require('./$manifest').version")
             tag="${name}--v${version}"
-            previous=$(git tag --list "${name}--v*" --sort=-v:refname | head -n 1)
+            # The part's newest tag below this version, wherever this run's tag is.
+            previous=$( (git tag --list "${name}--v*" | grep -vxF "${tag}"; echo "${tag}") \
+              | sort -V | grep -B 1 -xF "${tag}" | grep -vxF "${tag}" || true)
             if [ "$npm_part" = npm ]; then
               local package
               package=$(node -p "require('./$manifest').name")
@@ -75,10 +78,11 @@ jobs:
             fi
             if gh release view "${tag}" > /dev/null 2>&1; then
               echo "${tag} already has its release"
-            elif [ -n "${previous}" ] && [ "${previous}" != "${tag}" ]; then
+            elif [ -n "${previous}" ]; then
               gh release create "${tag}" --verify-tag --title "${tag}" --generate-notes --notes-start-tag "${previous}"
             else
-              gh release create "${tag}" --verify-tag --title "${tag}" --generate-notes
+              # Left to itself, GitHub would start from another part's release.
+              gh release create "${tag}" --verify-tag --title "${tag}" --notes "The first release of ${name}."
             fi
           }
           release presets/package.json npm
