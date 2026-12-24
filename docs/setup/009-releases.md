@@ -66,9 +66,10 @@ For each package, on npmjs.com:
 
 1. The package → **Settings** → **Trusted Publisher** → **GitHub Actions**:
    organisation `koodauspaja`, repository `workbench`, workflow filename
-   `release.yml`, environment empty. Allowed actions: **Publish** only; staged
-   publishing would hold each version for an approval on npm, and the merge of
-   the version bump is the approval here. Save.
+   `release.yml`, environment empty. Allowed actions: tick **Publish**, though
+   npm marks it not recommended: its staged publishing would hold each version
+   for an approval on npm, where here the merge of the version bump is the
+   approval (`decisions/025-releases.md`). Save.
 2. Same page, **Publishing access**: **Require two-factor authentication and
    disallow tokens** → **Update Package Settings**. Only the workflow can
    publish the package from now on.
