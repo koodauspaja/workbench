@@ -19,6 +19,8 @@ const folders: string[] = [];
 /**
  * Writes `files` to a new folder that extends the tool's preset, and runs the
  * tool there. A file in `files` replaces the folder's own of the same name.
+ *
+ * decisions/011-project-init.md
  */
 function run(tool: "biome" | "tsc", files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "preset-"));

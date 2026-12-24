@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
 
-/** The parts of a Renovate configuration these tests read. */
+/**
+ * The parts of a Renovate configuration these tests read.
+ *
+ * decisions/022-renovate.md
+ */
 interface RenovateConfig {
   extends?: string[];
   minimumReleaseAge?: string;
@@ -26,7 +30,11 @@ interface RenovateConfig {
   }[];
 }
 
-/** Reads a JSON file from the repository's root. */
+/**
+ * Reads a JSON file from the repository's root.
+ *
+ * decisions/022-renovate.md
+ */
 function read(path: string): RenovateConfig {
   return JSON.parse(readFileSync(join(root, path), "utf8")) as RenovateConfig;
 }
