@@ -110,9 +110,19 @@ deleting one is refused, for everyone.
    that). A part already released is skipped, so a rerun finishes what a
    failed run started.
 
-Release a part one version bump at a time: GitHub keeps one waiting release
-run and cancels an older waiting one, so a second bump of the same part merged
-while the first still waits would leave the first unreleased.
+**The workflow's limits**, until the release tool handles them with tests:
+
+- Release a part one version bump at a time. GitHub keeps one waiting release
+  run and cancels an older waiting one, so a second bump of the same part
+  merged while the first still waits would leave the first unreleased.
+- Rerun a failed release before the part's next bump. A rerun after a newer
+  version is out is refused by npm, which will not publish below `latest`
+  without a dist-tag, but would still tag the older version and give it a
+  GitHub release.
+- No pre-release versions (`1.0.0-rc.1`): the workflow orders tags with
+  `sort -V`, which puts `1.0.0` before them.
+- Never create a `<name>--v…` tag by hand. The ruleset lets nobody delete one,
+  so a stray tag stays for good.
 
 Check it:
 
