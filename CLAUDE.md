@@ -165,7 +165,12 @@ to the others. There are no spec files: the issue is the specification.
   (`docs/setup/006-project-init.md`).
 - **Workbench's own settings are the shared presets.** The root `biome.json`
   and `tsconfig.json` only extend `presets/`; a setting changes in the preset.
-- Skills and CI arrive with their own setup steps, and this file names them
-  when they do. Until a script reads Sourcery's verdict, a
-  green Sourcery check is not taken as a review: the review's body is
-  (`docs/setup/004-sourcery-setup.md`, *What is easy to misread*).
+- **CI** runs `npm run verify` and SonarCloud's scan on every pull request to
+  `main`; a merge needs both and `Sourcery review`
+  (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
+  step, and this file names them when they do.
+- **A green check is not a review.** Until a script reads Sourcery's verdict,
+  the review's body is (`docs/setup/004-sourcery-setup.md`, *What is easy to
+  misread*). Until the checks package's strict gate exists, SonarCloud's
+  built-in gate passes some findings, so its findings on the pull request are
+  read too.

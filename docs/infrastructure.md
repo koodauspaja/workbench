@@ -15,8 +15,9 @@ file in the same pull request.
 | Repository variables | `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, the two people whose pull requests run the workflows | setup 001 |
 | Fork pull request workflows | Need approval for every outside contributor | setup 001 |
 | Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
+| Repository secrets | `SONAR_TOKEN`, for the SonarCloud scan | setup 007 |
 | Merge methods | Squash, the usual one, titled by the pull request, and rebase; no merge commits; head branches deleted on merge | setup 005 |
-| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved. No required status checks yet | setup 005 |
+| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `Lint, types and unit tests`, `SonarCloud scan` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
 | Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
 The organisation's base permission is admin, so its members have access
@@ -25,18 +26,28 @@ without an invitation.
 ## Tooling
 
 Node 26 or later and npm 12 or later, refused otherwise (`engine-strict`); the
-exact npm recorded in `packageManager`, which npm does not enforce; CI is to
-install it (setup 007). Biome and TypeScript run on the presets in `presets/`,
+exact npm recorded in `packageManager`, which npm does not enforce; CI
+installs it (setup 007). Biome and TypeScript run on the presets in `presets/`,
 which the root files extend, and a test runs both with the presets to prove
 they catch what they promise. Vitest holds coverage at 100% over `plugin/`,
 `checks/` and `presets/`. `npm run verify` runs lint, types, the unit tests and
 a shuffled run (setup 006).
 
+## CI and SonarCloud
+
+`.github/workflows/ci.yml`, on pull requests to `main` and pushes to it, for
+the two people in the repository variables and Renovate; anyone else's run
+fails at its first step. `Lint, types and unit tests` installs the npm in
+`packageManager` and runs `npm run verify`; `SonarCloud scan` analyses the
+code with that run's coverage and installs nothing. SonarCloud project
+`koodauspaja_workbench`: the built-in Sonar way gate, new code the last 30
+days, every language on Sonar way comprehensive, Automatic Analysis off
+(setup 007).
+
 ## Sourcery
 
 On the organisation's **Team** plan: at most 10,000 changed lines per pull
-request, and 40,000 lines per seat per month, pooled. **Being set up:** it has
-not yet reviewed a pull request here (setup 004).
+request, and 40,000 lines per seat per month, pooled. It has reviewed pull requests here since #12; it stayed silent on #8 and #10, unexplained, and `@sourcery-ai review` starts a review that does not come by itself (#14).
 The repository is meant to have settings of its own, not the organisation's,
 though the dashboard has been seen to switch it back to the organisation's;
 it does not apply the organisation's rules, which are footy-trends'; its six rule blocks are the text in `docs/setup/004-sourcery-setup.md`, explained in

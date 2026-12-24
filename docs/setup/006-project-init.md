@@ -11,7 +11,7 @@ is three commands.
 ## Step 1 — Node and npm
 
 Node 26 or later, and npm 12 or later. `.nvmrc` names 26, and `packageManager`
-in `package.json` records the exact npm for CI to install (setup 007); npm
+in `package.json` records the exact npm, which CI installs (setup 007); npm
 itself does not read it, and locally any npm 12 is accepted. With nvm:
 
 ```bash
@@ -84,4 +84,4 @@ The TypeScript preset is for type checking: it sets `noEmit` and
 
 ## Next
 
-The next step, CI and SonarCloud, is written when it is stood up.
+→ [007 — CI and SonarCloud](007-ci-and-sonarcloud.md)
