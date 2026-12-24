@@ -163,7 +163,8 @@ describe("checkGate", () => {
 
   it.each([
     [true, "a later commit than"],
-    [false, "or a later commit: rerun this job"],
+    [false, "an earlier commit than"],
+    [undefined, "cannot tell which came first"],
   ])("says whether a different analysed commit is later (%s)", async (later, says) => {
     const read = answering({
       project_analyses: { analyses: [{ revision: "d".repeat(40) }] },
@@ -211,6 +212,7 @@ describe("isAncestor", () => {
       try {
         expect(isAncestor(first, second)).toBe(true);
         expect(isAncestor(second, first)).toBe(false);
+        expect(isAncestor(first, "f".repeat(40))).toBeUndefined();
       } finally {
         process.chdir(cwd);
       }

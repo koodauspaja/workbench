@@ -54,12 +54,21 @@ export function sonarReader(token: string | undefined): ReadJson {
 }
 
 /**
- * Whether `earlier` is an ancestor of `later` in this checkout's history.
+ * Whether `earlier` is an ancestor of `later` in this checkout's history;
+ * undefined when git cannot tell, as for a commit pushed after the checkout.
  *
  * decisions/019-strict-sonar-gate.md
  */
-export function isAncestor(earlier: string, later: string): boolean {
-  return spawnSync("git", ["merge-base", "--is-ancestor", earlier, later]).status === 0;
+export function isAncestor(earlier: string, later: string): boolean | undefined {
+  const { status } = spawnSync("git", [
+    "merge-base",
+    "--is-ancestor",
+    "--end-of-options",
+    earlier,
+    later,
+  ]);
+  if (status === 0) return true;
+  return status === 1 ? false : undefined;
 }
 
 /**
@@ -73,7 +82,7 @@ export async function checkGate(
   scope: SonarScope,
   project: string,
   read: ReadJson,
-  ancestry: (earlier: string, later: string) => boolean = isAncestor
+  ancestry: (earlier: string, later: string) => boolean | undefined = isAncestor
 ): Promise<Verdict> {
   const revision = "branch" in scope ? scope.revision : undefined;
   const atCommit = revision !== undefined;

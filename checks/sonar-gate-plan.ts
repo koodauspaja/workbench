@@ -219,8 +219,9 @@ export function duplicatedLines(answer: unknown, scope: SonarScope): number {
 export function analysedRevision(answer: unknown): string {
   const analyses = (answer as { analyses?: unknown } | null)?.analyses;
   const revision = Array.isArray(analyses) ? (analyses[0] as Row | undefined)?.revision : undefined;
-  if (typeof revision !== "string")
+  if (typeof revision !== "string" || !COMMIT.test(revision)) {
     throw new TypeError("SonarCloud names no analysed commit of main");
+  }
   return revision;
 }
 
@@ -234,7 +235,7 @@ export interface Report {
   hotspots: Findings;
   duplicated: number;
   analysed?: string | undefined;
-  /** Whether the analysed commit came after the one judged, when they differ. */
+  /** Whether the analysed commit came after the one judged, when they differ; undefined when git cannot tell. */
   analysedLater?: boolean | undefined;
 }
 
@@ -250,9 +251,11 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
     lines.push(
-      report.analysedLater
-        ? `  Its latest analysis is of ${String(report.analysed).slice(0, 7)}, a later commit than ${scope.revision.slice(0, 7)}: that push's gate judges main, and this run can be left.`
-        : `  Its latest analysis is of ${String(report.analysed).slice(0, 7)}, not ${scope.revision.slice(0, 7)} or a later commit: rerun this job, which analyses ${scope.revision.slice(0, 7)} again.`
+      laterOrNot(
+        report.analysedLater,
+        String(report.analysed).slice(0, 7),
+        scope.revision.slice(0, 7)
+      )
     );
   }
   for (const [name, findings] of [
@@ -275,6 +278,22 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
  *
  * decisions/019-strict-sonar-gate.md
  */
+/**
+ * What to do when main's latest analysis is of another commit, by whether git
+ * found that commit later, earlier, or could not tell.
+ *
+ * decisions/019-strict-sonar-gate.md
+ */
+function laterOrNot(later: boolean | undefined, analysed: string, judged: string): string {
+  if (later === true) {
+    return `  Its latest analysis is of ${analysed}, a later commit than ${judged}: that push's gate judges main, and this run can be left.`;
+  }
+  if (later === false) {
+    return `  Its latest analysis is of ${analysed}, an earlier commit than ${judged}: rerun this job, which analyses ${judged} again.`;
+  }
+  return `  Its latest analysis is of ${analysed}, not ${judged}, and this checkout cannot tell which came first. If \`git merge-base --is-ancestor ${judged} ${analysed}\` succeeds after a fetch, leave this run; if not, rerun it.`;
+}
+
 const PULL_REQUEST = /^[1-9]\d*$/;
 
 /**

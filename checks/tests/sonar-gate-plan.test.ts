@@ -175,9 +175,12 @@ describe("analysedRevision", () => {
     expect(analysedRevision({ analyses: [{ revision: commit }] })).toBe(commit);
   });
 
-  it.each([[{ analyses: [] }], [{}], [null]])("throws on %j", (answer) => {
-    expect(() => analysedRevision(answer)).toThrow("names no analysed commit");
-  });
+  it.each([[{ analyses: [] }], [{}], [null], [{ analyses: [{ revision: "--all" }] }]])(
+    "throws on %j",
+    (answer) => {
+      expect(() => analysedRevision(answer)).toThrow("names no analysed commit");
+    }
+  );
 });
 
 describe("verdict", () => {
@@ -233,7 +236,19 @@ describe("verdict", () => {
       analysed: "b".repeat(40),
     });
     expect(judged.passed).toBe(false);
-    expect(judged.lines[1]).toContain("of bbbbbbb, not aaaaaaa or a later commit: rerun this job");
+    expect(judged.lines[1]).toContain(
+      "of bbbbbbb, not aaaaaaa, and this checkout cannot tell which came first"
+    );
+    const earlier = verdict(scope, {
+      issues: none,
+      hotspots: none,
+      duplicated: 0,
+      analysed: "b".repeat(40),
+      analysedLater: false,
+    });
+    expect(earlier.lines[1]).toContain(
+      "of bbbbbbb, an earlier commit than aaaaaaa: rerun this job"
+    );
     const later = verdict(scope, {
       issues: none,
       hotspots: none,
