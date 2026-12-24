@@ -5,20 +5,9 @@
  * decisions/019-strict-sonar-gate.md
  */
 
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Output, ReadJson } from "../lib/command.ts";
-import {
-  checkGate,
-  isAncestor,
-  runGate,
-  SONARCLOUD,
-  sonarReader,
-  startGate,
-} from "../sonar-gate-steps.ts";
+import { checkGate, runGate, SONARCLOUD, sonarReader, startGate } from "../sonar-gate-steps.ts";
 
 const commit = "c".repeat(40);
 const empty = {
@@ -161,24 +150,6 @@ describe("checkGate", () => {
     );
   });
 
-  it.each([
-    [true, "a later commit than"],
-    [false, "an earlier commit than"],
-    [undefined, "cannot tell which came first"],
-  ])("says whether a different analysed commit is later (%s)", async (later, says) => {
-    const read = answering({
-      project_analyses: { analyses: [{ revision: "d".repeat(40) }] },
-      "issues/search": empty.issues,
-      "hotspots/search": empty.hotspots,
-      measures: noDuplication,
-    });
-    const ancestry = vi.fn(() => later);
-    const judged = await checkGate({ branch: "main", revision: commit }, "p", read, ancestry);
-    expect(ancestry).toHaveBeenCalledWith(commit, "d".repeat(40));
-    expect(judged.passed).toBe(false);
-    expect(judged.lines[1]).toContain(says);
-  });
-
   it("reads no analysis for main without a commit", async () => {
     const read = answering({
       "issues/search": empty.issues,
@@ -187,38 +158,6 @@ describe("checkGate", () => {
     });
     await checkGate({ branch: "main" }, "p", read);
     expect(read.asked.some((path) => path.includes("project_analyses"))).toBe(false);
-  });
-});
-
-describe("isAncestor", () => {
-  it("tells an earlier commit from a later one in a repository's history", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ancestry-"));
-    const git = (...args: string[]) =>
-      spawnSync(
-        "git",
-        ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
-        {
-          encoding: "utf8",
-        }
-      ).stdout.trim();
-    try {
-      git("init", "-q");
-      git("commit", "-q", "--allow-empty", "-m", "one");
-      const first = git("rev-parse", "HEAD");
-      git("commit", "-q", "--allow-empty", "-m", "two");
-      const second = git("rev-parse", "HEAD");
-      const cwd = process.cwd();
-      process.chdir(dir);
-      try {
-        expect(isAncestor(first, second)).toBe(true);
-        expect(isAncestor(second, first)).toBe(false);
-        expect(isAncestor(first, "f".repeat(40))).toBeUndefined();
-      } finally {
-        process.chdir(cwd);
-      }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

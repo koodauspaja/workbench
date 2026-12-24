@@ -64,7 +64,7 @@ export const paths = {
   // New duplicated lines for a pull request, all of them for main; new_lines and
   // new_violations tell a count Sonar left out from one that is missing.
   duplication: (project: string, scope: SonarScope) =>
-    `/api/measures/component?${scoped({ component: project, metricKeys: `${duplicationMetric(scope)},new_lines,new_violations` }, scope)}`,
+    `/api/measures/component?${scoped({ component: project, metricKeys: [duplicationMetric(scope), "new_lines", "new_violations"].join(",") }, scope)}`,
   analysis: (project: string) =>
     `/api/project_analyses/search?${new URLSearchParams({ project, branch: "main", ps: "1" }).toString()}`,
 };
@@ -235,8 +235,6 @@ export interface Report {
   hotspots: Findings;
   duplicated: number;
   analysed?: string | undefined;
-  /** Whether the analysed commit came after the one judged, when they differ; undefined when git cannot tell. */
-  analysedLater?: boolean | undefined;
 }
 
 /**
@@ -250,13 +248,7 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   let passed = true;
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
-    lines.push(
-      laterOrNot(
-        report.analysedLater,
-        String(report.analysed).slice(0, 7),
-        scope.revision.slice(0, 7)
-      )
-    );
+    lines.push(anotherCommit(String(report.analysed).slice(0, 7), scope.revision.slice(0, 7)));
   }
   for (const [name, findings] of [
     ["Issues", report.issues],
@@ -274,26 +266,22 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
 }
 
 /**
+ * What to say when main's latest analysis is of another commit: which came
+ * first decides whether this run can be left or must be run again, and git
+ * tells it.
+ *
+ * decisions/019-strict-sonar-gate.md
+ */
+function anotherCommit(analysed: string, judged: string): string {
+  const check = `git merge-base --is-ancestor ${judged} ${analysed}`;
+  return `  Its latest analysis is of ${analysed}, not ${judged}. If \`${check}\` succeeds after a fetch, a later push's gate judges main and this run can be left; if not, rerun it.`;
+}
+
+/**
  * A pull request number: decimal digits only, since `Number` also reads `0x10`.
  *
  * decisions/019-strict-sonar-gate.md
  */
-/**
- * What to do when main's latest analysis is of another commit, by whether git
- * found that commit later, earlier, or could not tell.
- *
- * decisions/019-strict-sonar-gate.md
- */
-function laterOrNot(later: boolean | undefined, analysed: string, judged: string): string {
-  if (later === true) {
-    return `  Its latest analysis is of ${analysed}, a later commit than ${judged}: that push's gate judges main, and this run can be left.`;
-  }
-  if (later === false) {
-    return `  Its latest analysis is of ${analysed}, an earlier commit than ${judged}: rerun this job, which analyses ${judged} again.`;
-  }
-  return `  Its latest analysis is of ${analysed}, not ${judged}, and this checkout cannot tell which came first. If \`git merge-base --is-ancestor ${judged} ${analysed}\` succeeds after a fetch, leave this run; if not, rerun it.`;
-}
-
 const PULL_REQUEST = /^[1-9]\d*$/;
 
 /**

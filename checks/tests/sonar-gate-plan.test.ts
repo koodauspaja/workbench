@@ -227,7 +227,7 @@ describe("verdict", () => {
     ]);
   });
 
-  it("fails main at a commit whose latest analysis is of another", () => {
+  it("fails main at a commit whose latest analysis is of another, saying how to tell which came first", () => {
     const scope: SonarScope = { branch: "main", revision: commit };
     const judged = verdict(scope, {
       issues: none,
@@ -236,29 +236,8 @@ describe("verdict", () => {
       analysed: "b".repeat(40),
     });
     expect(judged.passed).toBe(false);
-    expect(judged.lines[1]).toContain(
-      "of bbbbbbb, not aaaaaaa, and this checkout cannot tell which came first"
-    );
-    const earlier = verdict(scope, {
-      issues: none,
-      hotspots: none,
-      duplicated: 0,
-      analysed: "b".repeat(40),
-      analysedLater: false,
-    });
-    expect(earlier.lines[1]).toContain(
-      "of bbbbbbb, an earlier commit than aaaaaaa: rerun this job"
-    );
-    const later = verdict(scope, {
-      issues: none,
-      hotspots: none,
-      duplicated: 0,
-      analysed: "b".repeat(40),
-      analysedLater: true,
-    });
-    expect(later.passed).toBe(false);
-    expect(later.lines[1]).toContain(
-      "of bbbbbbb, a later commit than aaaaaaa: that push's gate judges main, and this run can be left"
+    expect(judged.lines[1]).toBe(
+      "  Its latest analysis is of bbbbbbb, not aaaaaaa. If `git merge-base --is-ancestor aaaaaaa bbbbbbb` succeeds after a fetch, a later push's gate judges main and this run can be left; if not, rerun it."
     );
     expect(
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
