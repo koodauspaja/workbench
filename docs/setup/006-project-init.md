@@ -60,7 +60,7 @@ catching what it promises fails here.
 |---|---|
 | Node and npm | `.nvmrc`, `.npmrc`, `package.json` (`engines`, `packageManager`) |
 | Lint and format | `presets/biome-base.json`, which the root `biome.json` extends |
-| TypeScript | `presets/tsconfig-base.json`, which the root `tsconfig.json` extends. It resolves imports as Node does, so a relative import names its file's extension |
+| TypeScript | `presets/tsconfig-base.json`, which the root `tsconfig.json` extends. It resolves imports as Node does, so a relative import names its file's extension, and needs `"type": "module"` in `package.json` |
 | Tests and coverage | `vitest.config.ts`; tests in each part's `tests/` folder, mirroring the part's own folders, as the presets' tests in `presets/tests/presets.test.ts` |
 | Scripts | `package.json` |
 

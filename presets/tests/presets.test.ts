@@ -16,12 +16,14 @@ import { afterEach, describe, expect, it } from "vitest";
 const root = resolve(import.meta.dirname, "../..");
 const folders: string[] = [];
 
-/** Writes `files` to a new folder that extends the tool's preset, and runs the tool there. */
+/**
+ * Writes `files` to a new folder that extends the tool's preset, and runs the
+ * tool there. A file in `files` replaces the folder's own of the same name.
+ */
 function run(tool: "biome" | "tsc", files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "preset-"));
   folders.push(dir);
   symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   let args: string[];
   if (tool === "biome") {
     // The preset reads .gitignore through git, so the folder is a repository.
@@ -35,6 +37,7 @@ function run(tool: "biome" | "tsc", files: Record<string, string>) {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
     args = ["--noEmit", "-p", "."];
   }
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   const result = spawnSync(join(root, "node_modules/.bin", tool), args, { cwd: dir });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
@@ -108,5 +111,11 @@ describe("tsconfig-base.json", () => {
     const result = run("tsc", { "a.ts": text, "b.ts": helper });
     expect(result.status).not.toBe(0);
     expect(result.output).toContain(code);
+  });
+
+  it('needs `"type": "module"`, since without it every import is refused', () => {
+    const result = run("tsc", { "a.ts": clean, "b.ts": helper, "package.json": "{}" });
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("TS1295");
   });
 });
