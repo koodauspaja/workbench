@@ -85,10 +85,11 @@ On the organisation's **Team** plan: at most 10,000 changed lines per pull
 request, and 40,000 lines per seat per month, pooled. It has reviewed pull requests here since #12; it stayed silent on #8 and #10, unexplained, and `@sourcery-ai review` starts a review that does not come by itself (#14).
 The repository is meant to have settings of its own, not the organisation's,
 though the dashboard has been seen to switch it back to the organisation's;
-it applies the organisation's rules, blocks 1 (secrets), 2 and 3, which every
-`koodauspaja` repository shares, beside its own, blocks 1 (privacy), 3 (a comment's record paths),
-4, 5 and 6; all of them are the text in `docs/setup/004-sourcery-setup.md`, explained in
-`REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
+it applies the organisation's rules, its rules 1 (secrets), 2 (English) and 3
+(what a comment is), which every `koodauspaja` repository shares, beside its
+own five: privacy, a comment's record paths, tests, nothing hard-coding one
+project, and how it is run. All of them are the text in
+`docs/setup/004-sourcery-setup.md`, explained in `REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
 approve pull requests.
 
 ## Labels
