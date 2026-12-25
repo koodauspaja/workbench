@@ -37,12 +37,13 @@ what is left.
 | Repository 4 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared, so only they are checked. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset or the plugin's configuration takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
 | Repository 5 | How the repository is run, and the risks it does not have | `**` | Context for every file, since such findings land on scripts, workflows and documents alike |
 
-**A rule is kept for what review can catch and a convention alone does not.**
-Secrets, English, what a comment is, where it cites its records, and that new
-behaviour is tested are each written in `CLAUDE.md` as well, and each has been
-broken by work that followed the convention in good faith, so each is also
-checked on every pull request. Privacy is narrowed to what applies to a
-repository of tools: no email addresses, nothing about a project's users.
+**The organisation's rules and this repository's rules 1 to 3 check, on every
+pull request, what a reader would otherwise have to notice**: a secret or
+personal detail, which cannot be taken back once it
+is public; the language; what a comment says and cites; and that new
+behaviour is tested. Where `CLAUDE.md` holds the same convention, the rule is
+its check. Privacy is narrowed to what applies to a repository of tools: no
+email addresses, nothing about a project's users.
 
 **The comment rules are `CLAUDE.md`'s**: a declaration's doc comment cites a
 record of its own, whatever the file's header cites. Citing records, and

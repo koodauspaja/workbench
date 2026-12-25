@@ -7,7 +7,7 @@ decisions on 2026-12-23.
 
 | Decision | Why |
 |---|---|
-| Node 26 or later, npm 12 or later | Miikka first chose to support Node 24 as well, then the current line only: Node 26 runs TypeScript directly, and supporting an older line would hold back what the presets may require |
+| Node 26 or later, npm 12 or later | Miikka first chose to support Node 24 as well, then the current line only ("we can use 26 only"). One supported line keeps CI, `engines` and the presets on the Node the code is tested on |
 | No setup script; the setup is commands in setup 006 | Miikka: "commands in the doc", "aiming for a simplest possible setup". The setup is three commands, with no database, container or keys. A script and an install guide pay off for a project with many services, not for three commands |
 | Workbench's own lint and TypeScript settings are the presets in `presets/` | Miikka: "presets from day one". Workbench is to give new projects an easy start, and the presets are what they start from; running on them every day tests them, and private copies would drift from them |
 | The presets are `presets/biome-base.json` and `presets/tsconfig-base.json`, not `biome.json` and `tsconfig.json` | Biome reads any `biome.json` below the root as a nested root configuration and refuses to run. `-base` on both keeps the pair alike |

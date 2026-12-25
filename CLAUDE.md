@@ -10,7 +10,8 @@ change here changes how every project that takes it works.
 Two things hold for every piece of work:
 
 - **Read any existing version first.** Before writing anything a project
-  already has, read every version that exists. They are references, not
+  already has, read every version that exists: the organisation's other
+  repositories keep their rules in `CLAUDE.md` and their skills beside it. They are references, not
   templates: list what each does that another lacks, keep the stricter rule
   where they differ, and build the union or something better. The issue says
   how the result differs from them, describing each by what it does: workbench

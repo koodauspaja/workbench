@@ -68,6 +68,13 @@ describe("processPhrase", () => {
     ["fix: reply to the reviewer", "reply to the reviewer"],
     ["fix: fix the SonarCloud review comments", "fix the SonarCloud review comments"],
     ["chore: review round two", "review round two"],
+    [
+      "refactor: extract the page context, addressing Sourcery review",
+      "addressing Sourcery review",
+    ],
+    ["refactor: address Sourcery review on PR #12", "address Sourcery review"],
+    ["fix: address Sourcery review findings on PR #5", "address Sourcery review"],
+    ["chore: address review feedback for CI, logging, and tests", "address review"],
   ])("refuses the variant %j, naming %j", (subject, phrase) => {
     expect(processPhrase(subject)).toBe(phrase);
   });
