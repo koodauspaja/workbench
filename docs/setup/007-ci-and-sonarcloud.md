@@ -63,7 +63,7 @@ Open a pull request. Two checks run, and Sourcery's beside them:
 | Check | Runs | Fails when |
 |---|---|---|
 | `Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify` | as `npm run verify` would |
-| `SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts` | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
+| `SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| main <commit>>`, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
 
 **SonarCloud's built-in Sonar way gate**, the only one the free plan has,
 judges new code by ratings, so a single minor finding can pass it. So after the
