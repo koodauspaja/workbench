@@ -92,12 +92,13 @@ its paths are what they are.
 
 <https://app.sourcery.ai> → **Review Settings** → **Review rules**: the
 organisation's own, which every repository with **Also apply organization
-rules** on runs as well. In a new organisation the page is empty. If it
-already holds rules, they are replaced, so **first** move any repository's
-own rules among them into that repository, with its **Use
-Organization Settings** (its settings start as a copy of the organisation's,
-Step 3) and **Also apply organization rules** off, and check
-which repositories have either toggle on: they take the new rules at once. Then replace it with these three blocks:
+rules** on runs as well. Check which repositories have **Use Organization
+Settings** or **Also apply organization rules** on: they take these rules at
+once. In a new organisation the page is empty. If it already holds rules,
+they are replaced, so **first** move any repository's own rules among them
+into that repository, with both its toggles off (its settings start as a copy
+of the organisation's, Step 3). Then add these three blocks, in place of
+anything there:
 **Add rule**, paste the patterns into **Path patterns**, comma-separated in the
 one field, and the text into **Rule**, copied exactly; then **Apply changes**.
 A repository's own rules, where its comments' record paths go among them, stay
