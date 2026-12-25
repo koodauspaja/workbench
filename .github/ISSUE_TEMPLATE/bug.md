@@ -6,7 +6,7 @@ type: Bug
 ---
 
 ## What happened
-<!-- Which skill, check or preset, in which project, and what it did. -->
+<!-- Which skill, check or preset, at which version, and what it did. -->
 
 ## What should happen
 <!-- What its documentation or decision record says it does. -->

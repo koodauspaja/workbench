@@ -30,29 +30,32 @@ what is left.
 
 | Rule | Asks | Paths | Why the paths are these |
 |---|---|---|---|
-| Organisation 1, repository 1 | No secrets (the organisation's), no email addresses or users' personal details (this repository's) | `**` | A secret arrives in a workflow or a config file as often as in code, and an email address in a document as often as in source |
+| Organisation 1, repository 1 | No secrets (the organisation's), no email addresses, no real person's details and nothing about a project's actual users (this repository's) | `**` | A secret arrives in a workflow or a config file as often as in code, and an email address in a document as often as in source |
 | Organisation 2 | English in every changed file | `**` | `docs/`, `plugin/`, `.github/` and any folder added later fall through a list of directories |
 | Organisation 3, repository 2 | Comments say what code is for, narrate no history and cite no issue; no test name cites one (the organisation's). Each comment's record paths, and where they go (this repository's) | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, `plugin/hooks/**`, and the workflows in `.github/workflows/**`; the organisation's adds `.husky/**`, where a project using husky keeps its extensionless git hooks | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. A workflow's comments explain its jobs and cite records like code's (setup 007). Markdown and other YAML are left out: prose, and configuration |
 | Repository 3 | New behaviour has a test | `plugin/**`, `checks/**`, `presets/**` | The parts hold their own tests, so one path covers both the code and the test it asks about |
-| Repository 4 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared; documents and decision records name the projects on purpose. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset or the plugin's configuration takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
+| Repository 4 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared, so only they are checked. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset or the plugin's configuration takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
 | Repository 5 | How the repository is run, and the risks it does not have | `**` | Context for every file, since such findings land on scripts, workflows and documents alike |
 
-**Where the two apps differ, the stricter is kept.** Blocks 2, 3 and 4 (the organisation's rules 2 and 3, this repository's rules 2 and 3) are
-footy-trends' rules; treenivihko leaves the same three as conventions in its
-`CLAUDE.md`. Block 1 takes footy-trends' secrets rule and adds treenivihko's
-privacy rule, narrowed to what applies here: no email addresses, nothing about
-a project's users. `decisions/007-sourcery-rules.md` has the full comparison.
+**The organisation's rules and this repository's rules 1 to 3 check, on every
+pull request, what a reader would otherwise have to notice**: a secret or
+personal detail, which cannot be taken back once it
+is public; the language; what a comment says and cites; and that new
+behaviour is tested. Where `CLAUDE.md` holds the same convention, the rule is
+its check. Privacy is narrowed to what applies to a repository of tools: no
+email addresses, no real person's details, nothing about a project's actual
+users; text about users as a category is not one.
 
-**The comment rules are `CLAUDE.md`'s**, which footy-trends' comment check
-also enforces in that repository: a declaration's doc comment cites a record
-of its own, whatever the file's header cites. Citing records, and
+**The comment rules are `CLAUDE.md`'s**: a declaration's doc comment cites a
+record of its own, whatever the file's header cites. Citing records, and
 where, is this repository's half of the block. Repositories place their paths
 differently, on each declaration or once in a file's header, and both serve a
 reader, so the organisation's half says only what a comment is and is not. Whether a cited record exists is
 for a script, not this rule, which cannot see an unchanged file.
 
-**Repository rule 4 is new.** Workbench exists because the apps' copies drifted, and a
-shared script that names one app's paths or terms is how a copy starts again.
+**Repository rule 4 keeps the parts shared.** Copies kept in each project
+drift apart, and a shared script that names one project's paths or terms is
+how a copy starts again.
 The organisation's own names, and workbench's own where a part names its home
 or a preset or the plugin's configuration takes workbench's releases, are what
 every project shares, not one project's, so the rule says they are not findings:
@@ -60,17 +63,17 @@ Sourcery had raised them, and each was answered as by design
 (`decisions/029-block-5-own-names.md`). A check's target repository still
 comes from configuration: a check falling back to workbench's is a finding.
 
-**Repository rule 5 is context, not a check.** In treenivihko, 13 of the first 25
-findings answered without a change assumed a second writer, a fork's pull
-request or overlapping merges, none of which it had. Workbench has two writers,
+**Repository rule 5 is context, not a check.** Without it, a reviewer that
+assumes a typical service raises findings about a second writer, a fork's pull
+request, overlapping merges, concurrent users or scale, which a repository
+without them answers one by one. Workbench has two writers,
 so it says so, and that a fork's pull request is possible, its workflows
 waiting for approval; and it has no database, server or users. A
 script that touches a developer's files, pushes or writes to GitHub unasked is
 still reported.
 
-**`**` is plain, as in both apps.** Whether it matches names that start with a
-dot, such as `.github/` or a `.env`, is not established; neither app has been
-seen to miss one. Secrets in any file are also checked by GitHub's secret
+**`**` is plain.** Whether it matches names that start with a dot, such as
+`.github/` or a `.env`, is not established; it has not been seen to miss one. Secrets in any file are also checked by GitHub's secret
 scanning and push protection, which are on (setup 001).
 
 ## What a rule sees
@@ -86,9 +89,9 @@ scanning and push protection, which are on (setup 001).
 | Requirement | Carried by |
 |---|---|
 | A skill's text and the check that enforces it change together | A script, later: a rule sees only the half that changed |
-| A cited decision record exists | A script, later, as footy-trends' comment check does |
+| A cited decision record exists | A script, later: it can read every file, which a rule cannot |
 | The issue linked with `Closes #N`, the decision record named | The pull request template; a rule cannot see the description |
 | No secrets or personal data in a commit message, PR title or description | The author, before sending them |
-| A commit's subject says what the commit changes | `CLAUDE.md`, and later a hook; a rule never sees the commit log |
+| A commit's subject says what the commit changes | CI's `Commit messages` check (`checks/commit-subject.ts`), and later a hook; a rule never sees the commit log |
 | English commit messages | Convention: a rule never sees the commit log |
 | 100% coverage | The coverage threshold, once the project is initialised (setup 006) |

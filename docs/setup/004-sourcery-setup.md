@@ -111,7 +111,7 @@ in the repository.
 
 **Organisation rule 2, English**: `**`
 ```
-- Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: text an app's users see, in its source whether quoted or not, is not a finding, and neither is Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
+- Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: text an app's users see, in its source whether quoted or not, is not a finding, and neither is Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks. Project, organisation and repository names, such as koodauspaja, are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
 ```
 
 **Organisation rule 3, comments**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,.husky/**,plugin/hooks/**,.github/workflows/**`
@@ -138,7 +138,7 @@ The repository's page from Step 3, **Review rules** tab:
 
 **Repository rule 1, privacy**: `**`
 ```
-- No real email address, and nothing about a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
+- No real email address, no personal detail about a real person, and nothing about a project's actual users, such as who they are, how many or what they do, may be introduced or modified; text about users as a category, not about any project's actual users, is not a finding. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
 ```
 
 **Repository rule 2, record paths**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
@@ -153,7 +153,7 @@ The repository's page from Step 3, **Review rules** tab:
 
 **Repository rule 4, shared, not one project's**: `plugin/**,checks/**,presets/**`
 ```
-- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values, whether footy-trends', treenivihko's or any other's. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
+- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
 ```
 
 **Repository rule 5, how the repository is run**: `**`
@@ -197,8 +197,8 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 
 - **A green check is not a review.** When Sourcery skips, its check still goes
   green: its documentation says a rate limit never blocks a merge.
-- **A push after the first review gets a quick check**, not a full review. In
-  both apps, where Sourcery may approve, it is a review in state `APPROVED` on
+- **A push after the first review gets a quick check**, not a full review. Where
+  Sourcery may approve, it is a review in state `APPROVED` on
   the new head, the same state as a full review that found nothing, and its
   whole body is `### Sourcery assessment` and `**Approved.**`. Here Sourcery
   may not approve, so what state its reviews take is not yet observed. Either
@@ -213,8 +213,8 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
   documentation says it looks at changed lines; these rules assume nothing
   more.
 - **Whether `**` matches names that start with a dot is not established**,
-  such as `.github/` or a `.env`. Both apps use plain `**`, and neither has
-  been seen to miss one. GitHub's secret scanning and push protection check
+  such as `.github/` or a `.env`. Plain `**` has not been seen to miss
+  one. GitHub's secret scanning and push protection check
   every file for known keys whatever its name.
 - **Sourcery skips for three reasons**, and each has its own remedy:
 

@@ -3,17 +3,20 @@
 ## What this is
 
 The shared tools of koodauspaja's projects: Claude Code skills and hooks in
-`plugin/`, check scripts in `checks/`, and presets in `presets/`. Its users are
-footy-trends and treenivihko, which built the same things separately until
-their copies drifted apart. A change here changes how both of them work.
+`plugin/`, check scripts in `checks/`, and presets in `presets/`. Projects take
+them as released versions instead of keeping copies, which drift apart. A
+change here changes how every project that takes it works.
 
 Two things hold for every piece of work:
 
-- **Read both apps' versions first.** Before writing anything that one of them
-  already has, read footy-trends' version and treenivihko's. They are
-  references, not templates: list what each does that the other lacks, keep the
-  stricter rule where they differ, and build the union or something better.
-  The issue says how the result differs from each.
+- **Read any existing version first.** Before writing anything a project
+  already has, read every version that exists: the organisation's other
+  repositories keep their rules in `CLAUDE.md` and their skills beside it. They are references, not
+  templates: list what each does that another lacks, keep the stricter rule
+  where they differ, and build the union or something better. The issue says
+  how the result differs from them, describing each by what it does: workbench
+  is public, and names no other project anywhere, so that whoever takes it up
+  needs to know nothing about where it came from.
 - **Agree the size before building.** A check, hook or skill starts as the
   smallest thing that does its job, and its issue says how big that is ("a
   hook, about 10 lines" is not "a hook, a CI job and a required check"). When
@@ -75,7 +78,7 @@ These are written so they can move into the plugin unchanged, once it exists.
   no real email address in files, issues, pull requests, comments or commit
   messages, and nothing about a project's users. Examples use `example.com`,
   and commits use the GitHub noreply address. A maintainer who decided
-  something is named in its decision record, as both apps' records do.
+  something is named in its decision record.
 - **Decision records are added, never edited.** A later record names the one
   it overrides, and the earlier one stays as it was. The one addition a record
   takes is a reason cut from a comment: it goes to the record of the change
@@ -115,7 +118,7 @@ One path for features, chores and bugs. The differences:
 | | Feature | Chore | Bug |
 |---|---|---|---|
 | Is | A new skill, check or preset, or a new behaviour in one | Setup, tooling, dependencies, documentation | Something that does not do what it says |
-| The issue also states | Its size, and how it differs from each app's copy | Its scope | How to reproduce it |
+| The issue also states | Its size, and how it differs from any existing version | Its scope | How to reproduce it |
 | Decision record | always | when it changes something meaningful | when it changes something meaningful |
 | Branch | `feature/42-short-name` | `chore/42-short-name` | `bug/42-short-name` |
 
@@ -170,10 +173,6 @@ to the others. There are no spec files: the issue is the specification.
   changes `docs/setup/004-sourcery-setup.md` and `REVIEW_RULES.md` in one pull
   request, and the dashboard by hand once it merges.
 - The board: <https://github.com/orgs/koodauspaja/projects/4>.
-- The two apps: <https://github.com/koodauspaja/footy-trends> (its rules in
-  `CLAUDE.md`, its skills in `skills/`) and
-  <https://github.com/koodauspaja/treenivihko> (`CLAUDE.md`,
-  `.claude/skills/`).
 - **`npm run verify` before every push**: lint, types, unit tests at 100%
   coverage, and a shuffled run, stopping at the first failure
   (`docs/setup/006-project-init.md`).
