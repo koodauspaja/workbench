@@ -14,6 +14,7 @@ import {
   type ReadJson,
   type Verdict,
 } from "./lib/command.ts";
+import { fetchJson } from "./lib/http.ts";
 import { readProperty } from "./lib/sonar-properties.ts";
 import {
   analysedRevision,
@@ -38,18 +39,20 @@ export const SONARCLOUD = "https://sonarcloud.io";
 
 /**
  * Reads one JSON answer from SonarCloud, sending the token only when one is
- * set: a public project needs none. A status other than success throws.
+ * set: a public project needs none. A status other than success throws, and
+ * so does an answer that takes too long.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/039-api-timeout.md
  */
 export function sonarReader(token: string | undefined): ReadJson {
-  return async (path) => {
-    const response = await fetch(`${SONARCLOUD}${path}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!response.ok) throw new Error(`SonarCloud answered ${response.status} for ${path}`);
-    return response.json();
-  };
+  return (path) =>
+    fetchJson(
+      "SonarCloud",
+      `${SONARCLOUD}${path}`,
+      path,
+      token ? { Authorization: `Bearer ${token}` } : {}
+    );
 }
 
 /**

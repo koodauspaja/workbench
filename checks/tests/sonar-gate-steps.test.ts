@@ -69,6 +69,7 @@ describe("sonarReader", () => {
     expect(await sonarReader("t")("/api/x")).toEqual({ ok: 1 });
     expect(fetch).toHaveBeenCalledWith(`${SONARCLOUD}/api/x`, {
       headers: { Authorization: "Bearer t" },
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -76,7 +77,10 @@ describe("sonarReader", () => {
     const fetch = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     await sonarReader(undefined)("/api/x");
-    expect(fetch).toHaveBeenCalledWith(`${SONARCLOUD}/api/x`, { headers: {} });
+    expect(fetch).toHaveBeenCalledWith(`${SONARCLOUD}/api/x`, {
+      headers: {},
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("throws on an answer that is not a success", async () => {

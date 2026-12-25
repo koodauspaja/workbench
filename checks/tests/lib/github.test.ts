@@ -20,6 +20,7 @@ describe("githubReader", () => {
     expect(await githubReader("t")("/repos/a/b")).toEqual({ ok: 1 });
     expect(fetch).toHaveBeenCalledWith(`${GITHUB_API}/repos/a/b`, {
       headers: { ...HEADERS, Authorization: "Bearer t" },
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -27,7 +28,10 @@ describe("githubReader", () => {
     const fetch = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     await githubReader(undefined)("/repos/a/b");
-    expect(fetch).toHaveBeenCalledWith(`${GITHUB_API}/repos/a/b`, { headers: HEADERS });
+    expect(fetch).toHaveBeenCalledWith(`${GITHUB_API}/repos/a/b`, {
+      headers: HEADERS,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("throws on an answer that is not a success", async () => {
