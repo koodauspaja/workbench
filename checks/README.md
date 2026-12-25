@@ -30,14 +30,24 @@ the project's lockfile records, and runs the check's file from it:
     entry=node_modules/@koodauspaja/checks
     version=$(node -p "require('./package-lock.json').packages['$entry'].version")
     locked=$(node -p "require('./package-lock.json').packages['$entry'].integrity")
-    npm pack "@koodauspaja/checks@$version" --ignore-scripts --pack-destination "$RUNNER_TEMP" > /dev/null
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::package-lock.json names @koodauspaja/checks at $version"; exit 1; }
+    project=$PWD
+    cd "$RUNNER_TEMP"
+    npm pack "@koodauspaja/checks@$version" --ignore-scripts \
+      --registry=https://registry.npmjs.org/ --@koodauspaja:registry=https://registry.npmjs.org/ > /dev/null
     tarball="$RUNNER_TEMP/koodauspaja-checks-$version.tgz"
     fetched=$(node -e 'const { createHash } = require("node:crypto"); console.log("sha512-" + createHash("sha512").update(require("node:fs").readFileSync(process.argv[1])).digest("base64"))' "$tarball")
     [ "$fetched" = "$locked" ] || { echo "::error::@koodauspaja/checks@$version is not the one package-lock.json records"; exit 1; }
     tar -xzf "$tarball" -C "$RUNNER_TEMP"
+    cd "$project"
     node "$RUNNER_TEMP/package/dist/sonar-gate.js" "$PULL_REQUEST"
 ```
 
+The version must be a release's, and npm runs outside the checkout with npm's
+registry named, reading no `.npmrc` of the project's, so a change to the
+lockfile or an `.npmrc` that got past review can point the job at no code but
+a release of the package on npm, if an older one. It is no guard against the author of a pull request the job runs for,
+who can change the workflow itself.
 Renovate updates the version in the lockfile, and the job follows it. The
 issue-box check reads Markdown with a parser, so it runs where the package is
 installed.

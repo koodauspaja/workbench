@@ -119,6 +119,7 @@ export function runGate(
  * and streams.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/033-publish-checks.md
  */
 export function startGate(): Promise<number> {
   const file = "sonar-project.properties";
