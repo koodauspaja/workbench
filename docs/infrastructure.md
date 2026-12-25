@@ -46,7 +46,8 @@ request, or for `main` at the commit. On a pull request,
 `.github/workflows/pull-request-text.yml`, run again when the pull request is
 edited, holds two more: `Commit messages` (`checks/commit-subject.ts`) refuses
 a commit subject or title that names the review instead of the change, and
-`Issue checkboxes` (`checks/issue-boxes.ts`, with a read-only token) fails
+`Issue checkboxes` (`checks/issue-boxes.ts`, with a read-only token, installing
+only the Markdown parser it runs on) fails
 while a box on an issue the pull request closes is neither ticked nor
 explained; an edit to the issue does not run it again. SonarCloud project
 `koodauspaja_workbench`: the built-in Sonar way gate, new code the last 30

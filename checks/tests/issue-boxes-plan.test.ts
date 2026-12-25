@@ -37,6 +37,28 @@ describe("closedIssues", () => {
     ]);
   });
 
+  it("reads a keyword after a `<!--` written as text, which opens no comment", () => {
+    const body = "Explains `<!--` handling\n\nCloses #21\n<!-- or nothing found -->";
+    expect(closedIssues(body, HERE)).toEqual([{ repository: HERE, number: 21 }]);
+  });
+
+  it("reads a keyword below raw HTML, leaving out only a comment inside it", () => {
+    const body = [
+      '<img width="600" src="https://example.com/a.png">',
+      "Closes #44",
+      "",
+      "<details>",
+      "<summary>More</summary> <!-- fixes #45 -->",
+      "Fixes #46",
+      "</details>",
+    ].join("\n");
+    expect(closedIssues(body, HERE).map((ref) => ref.number)).toEqual([44, 46]);
+    expect(closedIssues("<!--> Closes #10\n\n<div>\n<!--->\nCloses #12\n</div>", HERE)).toEqual([
+      { repository: HERE, number: 10 },
+      { repository: HERE, number: 12 },
+    ]);
+  });
+
   it("reads another repository's issue with its repository", () => {
     expect(closedIssues("Fixes koodauspaja/other.repo#100", HERE)).toEqual([
       { repository: "koodauspaja/other.repo", number: 100 },
@@ -53,6 +75,7 @@ describe("closedIssues", () => {
     ["an empty body", ""],
     ["the template's unfilled line", "Closes #<!-- issue number -->"],
     ["a keyword inside another word", "encloses #3"],
+    ["a keyword inside an HTML comment", "<!-- fixes #12\nlater -->\nPart of #9"],
   ])("finds none in %s", (_case, body) => {
     expect(closedIssues(body, HERE)).toEqual([]);
   });
@@ -74,6 +97,85 @@ describe("boxesIn", () => {
     ]);
   });
 
+  it("reads every list style GitHub draws a box in, and inside a quote", () => {
+    const body = "+ [ ] plus\n1. [x] one\n2) [ ] two\n> - [ ] quoted\n> > * [X] deeper";
+    expect(boxesIn(body).map((box) => [box.text, box.ticked])).toEqual([
+      ["plus", false],
+      ["one", true],
+      ["two", false],
+      ["quoted", false],
+      ["deeper", true],
+    ]);
+  });
+
+  it("leaves out a box inside an HTML comment, which GitHub does not show", () => {
+    const body = [
+      "<!--",
+      "- [ ] an example criterion",
+      "-->",
+      "<!-- - [ ] on one line -->",
+      "- [x] real <!-- a note -->",
+    ].join("\n");
+    expect(boxesIn(body).map((box) => box.text)).toEqual(["real <!-- a note -->"]);
+  });
+
+  it("reads a box after a `<!--` written as text, or inside a fence", () => {
+    const body = [
+      "Templates start notes with `<!--`.",
+      "- [ ] after the text",
+      "```",
+      "<!--",
+      "```",
+      "- [ ] after the fence",
+    ].join("\n");
+    expect(bareBoxes(body).map((box) => box.text)).toEqual(["after the text", "after the fence"]);
+  });
+
+  it("reads boxes where a quoted fence or comment ends with its quote", () => {
+    expect(bareBoxes("> ```\n> example\n\n- [ ] real").map((box) => box.text)).toEqual(["real"]);
+    expect(bareBoxes("> <!-- note\n\n- [ ] real").map((box) => box.text)).toEqual(["real"]);
+  });
+
+  it("reads a box after an empty comment, and after a fence shown inside a fence", () => {
+    expect(bareBoxes("<!-->\n- [ ] real").map((box) => box.text)).toEqual(["real"]);
+    const nested = "````md\n```\n- [ ] example\n```\n````\n- [ ] real";
+    expect(bareBoxes(nested).map((box) => box.text)).toEqual(["real"]);
+  });
+
+  it("reads a sub-task, and a reason in the box's own next paragraph", () => {
+    const body = "- [x] parent\n  - [ ] child\n- [ ] Works\n\n  — **not ticked: needs a device**";
+    expect(boxesIn(body).map((box) => [box.text, box.explained])).toEqual([
+      ["parent", true],
+      ["child", false],
+      ["Works — **not ticked: needs a device**", true],
+    ]);
+  });
+
+  it("reads a template's empty box, ticked or not, as a box without text", () => {
+    expect(boxesIn("- [ ] \n- [x]")).toEqual([
+      { text: "", ticked: false, explained: false },
+      { text: "", ticked: true, explained: true },
+    ]);
+    expect(boxesIn("- plain item\n- [ ]no space\n-")).toEqual([]);
+    expect(boxesIn("- [ ]\n\n  The criterion\n- [ ]\n\n  Why — **not ticked: x**")).toEqual([
+      { text: "The criterion", ticked: false, explained: false },
+      { text: "Why — **not ticked: x**", ticked: false, explained: true },
+    ]);
+  });
+
+  it("leaves out everything after a comment that never closes", () => {
+    expect(boxesIn("- [x] seen\n<!-- open\n- [ ] hidden")).toHaveLength(1);
+  });
+
+  it("reads a quote as it reads the rest: its fences, blank lines and headings", () => {
+    expect(boxesIn("> Example:\n> ```\n> - [ ] The criterion\n> ```")).toEqual([]);
+    expect(boxesIn("> - [ ] Works\n>\n> A note — **not this box's reason**")[0]?.explained).toBe(
+      false
+    );
+    expect(boxesIn("> - [ ] bare\n> ## Notes — **no**")[0]?.explained).toBe(false);
+    expect(boxesIn("> - [ ] Works — **not ticked:\n> on two lines**")[0]?.explained).toBe(true);
+  });
+
   it("reads an unticked box that says nothing as unexplained", () => {
     expect(boxesIn("  - [ ] A signed-in reader sees the panels")).toEqual([
       { text: "A signed-in reader sees the panels", ticked: false, explained: false },
@@ -92,6 +194,15 @@ describe("boxesIn", () => {
     ["an indented heading", "- [ ] bare\n   ## Notes — **no**", false],
     ["a hashtag, which is not a heading", "- [ ] bare\n#tag — **and this is the reason.**", true],
     ["the next list item", "- [ ] bare\n- a note — **not a reason**", false],
+    ["the next numbered item", "- [ ] bare\n1. a note — **not a reason**", false],
+    ["italics inside the bold", "- [ ] Works — **not ticked: needs a *real* device**", true],
+    ["bold that never closes", "- [ ] Works — **not ticked: needs a device", false],
+    ["bold written with underscores", "- [ ] Works — __not ticked: needs a device__", true],
+    ["a reason after a line break", "- [ ] Works —  \n  **not ticked: x**", true],
+    ["a reason in bold italics", "- [ ] Works — ***not ticked: x***", true],
+    ["a reason in italics holding more than bold", "- [ ] Works — *see **x** here*", false],
+    ["a dash at the end, with nothing after it", "- [ ] Works —", false],
+    ["a reason after a backslash break", "- [ ] Works —\\\n  **not ticked: x**", true],
   ])("reads %s", (_case, body, explained) => {
     expect(boxesIn(body)[0]?.explained).toBe(explained);
   });

@@ -66,7 +66,8 @@ jobs:
         run: node checks/commit-subject.ts --subject "$TITLE"
 
   # The boxes on every issue the pull request closes: none may be both unticked
-  # and unexplained. decisions/021-issue-checkbox-check.md
+  # and unexplained. The one job here that installs packages, for its Markdown
+  # parser. decisions/021-issue-checkbox-check.md
   boxes:
     name: Issue checkboxes
     runs-on: ubuntu-latest
@@ -98,6 +99,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      # The exact npm, as in CI; only the packages the check runs on, and no
+      # package's install script, beside the token.
+      - name: The npm in packageManager
+        run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
+      - run: npm ci --ignore-scripts --omit=dev
       - name: Issue checkboxes
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}

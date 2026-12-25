@@ -1,14 +1,22 @@
 /**
  * The rule that no checkbox on an issue a pull request closes is both unticked
- * and unexplained. Pure; `issue-boxes-steps.ts` reads the bodies.
+ * and unexplained. Pure; `issue-boxes-steps.ts` reads the bodies. Markdown is
+ * read by a CommonMark parser with GitHub's task lists, so a box is what GitHub
+ * draws as one: in any list style, inside a quote, but not inside a fence or an
+ * HTML comment.
  *
  * decisions/021-issue-checkbox-check.md
  */
 
+import type { Nodes, Paragraph, Root } from "mdast";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmTaskListItemFromMarkdown } from "mdast-util-gfm-task-list-item";
+import { gfmTaskListItem } from "micromark-extension-gfm-task-list-item";
+
 /**
  * A closing keyword as GitHub reads it: any case, an optional colon, and the
- * issue as `#N` or `owner/repository#N`. Matched anywhere in the body, inside
- * backticks or mid-sentence, as GitHub matches it.
+ * issue as `#N` or `owner/repository#N`. Matched anywhere outside an HTML
+ * comment, inside backticks or mid-sentence, as GitHub matches it.
  *
  * decisions/021-issue-checkbox-check.md
  */
@@ -16,42 +24,85 @@ const CLOSING_KEYWORD =
   /\b(?:(?:close|resolve)[sd]?|fix(?:e[sd])?):?\s+([\w.-]+\/[\w.-]+)?#(\d+)/gi;
 
 /**
- * A list item that is a checkbox: `- [ ]` or `* [x]`, indented or not.
+ * A list item that is only `[ ]` or `[x]`: GitHub draws it as text, not a box,
+ * but it is a template's box left empty, and counts as one.
  *
  * decisions/021-issue-checkbox-check.md
  */
-const CHECKBOX = /^\s*[-*]\s+\[([ xX])\]\s?(.*)$/;
+const EMPTY_BOX = /^\[([ xX])\]$/;
 
 /**
- * A fenced code block's delimiter: three or more backticks or tildes, indented
- * by up to three spaces. A checkbox drawn inside a fence is an example.
+ * An HTML comment within raw HTML, up to its `-->` or the HTML's end, `<!-->`
+ * and `<!--->` being whole ones: the rest of the HTML, and the text below it,
+ * are still read.
  *
  * decisions/021-issue-checkbox-check.md
  */
-const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+const COMMENT = /<!--(?:-?>|[\s\S]*?(?:-->|$))/g;
 
 /**
- * Any other list item, which ends the box above it.
+ * A body as a syntax tree, with GitHub's task lists.
  *
  * decisions/021-issue-checkbox-check.md
  */
-const LIST_ITEM = /^\s*[-*]\s/;
+function parse(body: string): Root {
+  return fromMarkdown(body, {
+    extensions: [gfmTaskListItem()],
+    mdastExtensions: [gfmTaskListItemFromMarkdown()],
+  });
+}
 
 /**
- * A heading, which ends the box above it: up to three spaces of indent and a
- * space after the hashes, so `#tag` is ordinary text.
+ * Every node under `node`, itself first, in the order written.
  *
  * decisions/021-issue-checkbox-check.md
  */
-const HEADING = /^ {0,3}#{1,6}(?:\s|$)/;
+function* nodesOf(node: Nodes): Generator<Nodes> {
+  yield node;
+  if ("children" in node) for (const child of node.children) yield* nodesOf(child);
+}
 
 /**
- * A reason, as `CLAUDE.md` writes one: an em dash, then bold. A shape, not a
- * wording, so a reason that never says "not ticked" counts.
+ * The text of `body` a node was parsed from, as one line: a quote's markers and
+ * a wrapped line's indent become one space.
  *
  * decisions/021-issue-checkbox-check.md
  */
-const REASON = /—\s*\*\*[^*]+\*\*/;
+function sourceOf(node: Nodes, body: string): string {
+  const { start, end } = node.position as NonNullable<Nodes["position"]>;
+  return body
+    .slice(start.offset, end.offset)
+    .replaceAll(/\s*\n[\s>]*/g, " ")
+    .trim();
+}
+
+/**
+ * Whether `node` is Markdown's bold, `**…**` or `__…__`, alone or as the whole
+ * of an italic.
+ *
+ * decisions/021-issue-checkbox-check.md
+ */
+function isBold(node: Nodes | undefined): boolean {
+  if (node?.type === "emphasis" && node.children.length === 1) return isBold(node.children[0]);
+  return node?.type === "strong";
+}
+
+/**
+ * Whether a paragraph gives a reason, as `CLAUDE.md` writes one: an em dash,
+ * then bold, a line break between them or not. A shape, not a wording, so a
+ * reason that never says "not ticked" counts; bold holding italics, or held
+ * by them, counts too.
+ *
+ * decisions/021-issue-checkbox-check.md
+ */
+function givesReason(paragraph: Paragraph): boolean {
+  return paragraph.children.some(
+    (child, index) =>
+      child.type === "text" &&
+      child.value.trimEnd().endsWith("—") &&
+      isBold(paragraph.children.slice(index + 1).find((next) => next.type !== "break"))
+  );
+}
 
 /**
  * An issue a pull request closes: its repository, as `owner/name`, and number.
@@ -77,13 +128,24 @@ export interface Box {
 
 /**
  * Every issue `pullBody` closes, in the order written and each once; `#N`
- * means `repository`'s own.
+ * means `repository`'s own. An HTML comment is left out, raw HTML around it
+ * kept: GitHub does not show a comment, and acts on no keyword inside one.
  *
  * decisions/021-issue-checkbox-check.md
  */
 export function closedIssues(pullBody: string, repository: string): IssueRef[] {
+  let shown = pullBody;
+  for (const node of nodesOf(parse(pullBody))) {
+    if (node.type === "html") {
+      const { start, end } = node.position as NonNullable<Nodes["position"]>;
+      const html = shown
+        .slice(start.offset, end.offset)
+        .replaceAll(COMMENT, (comment) => " ".repeat(comment.length));
+      shown = `${shown.slice(0, start.offset)}${html}${shown.slice(end.offset)}`;
+    }
+  }
   const found = new Map<string, IssueRef>();
-  for (const [, named, number] of pullBody.matchAll(CLOSING_KEYWORD)) {
+  for (const [, named, number] of shown.matchAll(CLOSING_KEYWORD)) {
     const ref = { repository: named ?? repository, number: Number(number) };
     const key = issueName(ref, "").toLowerCase();
     if (!found.has(key)) found.set(key, ref);
@@ -102,35 +164,30 @@ export function issueName(ref: IssueRef, repository: string): string {
 }
 
 /**
- * The checkboxes in an issue body, each with the lines that continue it: up to
- * the next box, list item, heading, fence or blank line. Boxes inside a fence
- * are examples, and left out.
+ * The checkboxes in an issue body, in the order written: each task list item,
+ * with the text of its own paragraphs, and each template box left empty, with
+ * the text of any paragraph below it.
  *
  * decisions/021-issue-checkbox-check.md
  */
 export function boxesIn(issueBody: string): Box[] {
   const boxes: Box[] = [];
-  // The box a continuation line belongs to, or null once something closed it.
-  let open: Box | null = null;
-  let fenced = false;
-  for (const line of issueBody.split(/\r?\n/)) {
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-      open = null;
-      continue;
-    }
-    if (fenced) continue;
-    const box = CHECKBOX.exec(line);
-    if (box !== null) {
-      const [, mark, text] = box.map(String);
-      const ticked = mark !== " ";
-      open = { text: String(text), ticked, explained: ticked || REASON.test(String(text)) };
-      boxes.push(open);
-    } else if (line.trim() === "" || HEADING.test(line) || LIST_ITEM.test(line)) {
-      open = null;
-    } else if (open !== null) {
-      open.text = `${open.text} ${line.trim()}`;
-      open.explained ||= REASON.test(open.text);
+  for (const node of nodesOf(parse(issueBody))) {
+    if (node.type !== "listItem") continue;
+    const paragraphs = node.children.filter((child) => child.type === "paragraph");
+    const text = paragraphs.map((paragraph) => sourceOf(paragraph, issueBody)).join(" ");
+    const [first, ...rest] = paragraphs;
+    const empty = first === undefined ? null : EMPTY_BOX.exec(sourceOf(first, issueBody));
+    if (typeof node.checked === "boolean") {
+      boxes.push({
+        text,
+        ticked: node.checked,
+        explained: node.checked || paragraphs.some(givesReason),
+      });
+    } else if (empty !== null) {
+      const ticked = empty[1] !== " ";
+      const below = rest.map((paragraph) => sourceOf(paragraph, issueBody)).join(" ");
+      boxes.push({ text: below, ticked, explained: ticked || rest.some(givesReason) });
     }
   }
   return boxes;
