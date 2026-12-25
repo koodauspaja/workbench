@@ -10,9 +10,11 @@ same problems separately, and their copies drifted apart; this repository is
 where the shared version lives, and each project keeps only what is its own.
 
 **Status:** set up. The presets are published as
-[`@koodauspaja/presets`](https://www.npmjs.com/package/@koodauspaja/presets);
-the checks and the plugin are released with their first features. How a
-project uses each part: [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6.
+[`@koodauspaja/presets`](https://www.npmjs.com/package/@koodauspaja/presets)
+and the checks as
+[`@koodauspaja/checks`](https://www.npmjs.com/package/@koodauspaja/checks);
+the plugin is released with its first feature. How a project uses each part:
+its README, and [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6.
 
 ---
 
