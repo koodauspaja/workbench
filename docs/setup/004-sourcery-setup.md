@@ -113,7 +113,7 @@ in the repository.
 
 **Organisation rule 3, comments**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,.husky/**,plugin/hooks/**,.github/workflows/**`
 ```
-- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show. Flag a doc comment stacked on another, and a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number.
+- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show. Flag a doc comment stacked on another on the same declaration; a file's header comment is not stacked on the doc comment of the declaration below it. Flag a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number.
 ```
 
 Once they are applied, remove from each repository that runs them its own
