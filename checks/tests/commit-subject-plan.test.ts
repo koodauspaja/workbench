@@ -54,28 +54,28 @@ describe("processPhrase", () => {
   });
 
   it.each([
-    ["fix: answer Sourcery's second review", "answer Sourcery's second review"],
-    ["fix: respond to comments", "respond to comments"],
-    ["fix: answer the 3rd review round", "answer the 3rd review"],
-    ["fix: answer the fifth Sourcery round on totals", "answer the fifth Sourcery round"],
-    ["fix: respond to the last Sonar rounds", "respond to the last Sonar rounds"],
-    ["fix: answer the Sourcery round", "answer the Sourcery"],
-    ["fix: answer the next Sourcery round", "answer the next Sourcery round"],
-    ["fix: reply to the final SonarCloud rounds", "reply to the final SonarCloud rounds"],
-    ["fix: respond to 2nd review round", "respond to 2nd review"],
-    ["fix: address the 12th Sonar round", "address the 12th Sonar round"],
-    ["chore: address SonarCloud", "address SonarCloud"],
-    ["fix: reply to the reviewer", "reply to the reviewer"],
-    ["fix: fix the SonarCloud review comments", "fix the SonarCloud review comments"],
-    ["chore: review round two", "review round two"],
+    ["answer Sourcery's second review", "fix: answer Sourcery's second review"],
+    ["respond to comments", "fix: respond to comments"],
+    ["answer the 3rd review", "fix: answer the 3rd review round"],
+    ["answer the fifth Sourcery round", "fix: answer the fifth Sourcery round on totals"],
+    ["respond to the last Sonar rounds", "fix: respond to the last Sonar rounds"],
+    ["answer the Sourcery", "fix: answer the Sourcery round"],
+    ["answer the next Sourcery round", "fix: answer the next Sourcery round"],
+    ["reply to the final SonarCloud rounds", "fix: reply to the final SonarCloud rounds"],
+    ["respond to 2nd review", "fix: respond to 2nd review round"],
+    ["address the 12th Sonar round", "fix: address the 12th Sonar round"],
+    ["address SonarCloud", "chore: address SonarCloud"],
+    ["reply to the reviewer", "fix: reply to the reviewer"],
+    ["fix the SonarCloud review comments", "fix: fix the SonarCloud review comments"],
+    ["review round two", "chore: review round two"],
     [
-      "refactor: extract the page context, addressing Sourcery review",
       "addressing Sourcery review",
+      "refactor: extract the page context, addressing Sourcery review",
     ],
-    ["refactor: address Sourcery review on PR #12", "address Sourcery review"],
-    ["fix: address Sourcery review findings on PR #5", "address Sourcery review"],
-    ["chore: address review feedback for CI, logging, and tests", "address review"],
-  ])("refuses the variant %j, naming %j", (subject, phrase) => {
+    ["address Sourcery review", "refactor: address Sourcery review on PR #12"],
+    ["address Sourcery review", "fix: address Sourcery review findings on PR #5"],
+    ["address review", "chore: address review feedback for CI, logging, and tests"],
+  ])("refuses a variant, naming %j", (phrase, subject) => {
     expect(processPhrase(subject)).toBe(phrase);
   });
 

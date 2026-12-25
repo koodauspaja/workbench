@@ -138,7 +138,7 @@ The repository's page from Step 3, **Review rules** tab:
 
 **Repository rule 1, privacy**: `**`
 ```
-- No real email address, and nothing about a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
+- No real email address, and no personal detail about a real person, such as a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
 ```
 
 **Repository rule 2, record paths**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
