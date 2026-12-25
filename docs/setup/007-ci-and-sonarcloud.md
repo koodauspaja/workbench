@@ -63,13 +63,17 @@ Open a pull request. Two checks run, and Sourcery's beside them:
 | Check | Runs | Fails when |
 |---|---|---|
 | `Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify` | as `npm run verify` would |
-| `SonarCloud scan` | the analysis, with the first check's coverage report | SonarCloud's quality gate fails |
+| `SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| main <commit>>`, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
 
-**The gate is SonarCloud's built-in Sonar way**, which the free plan cannot
-change. It judges new code by ratings, so a single minor finding can pass. A
-stricter gate, failing on any finding at all, is to be the checks package's
-first feature, shared with both apps; until then, read SonarCloud's findings
-on the pull request before merging, as with Sourcery's review.
+**SonarCloud's built-in Sonar way gate**, the only one the free plan has,
+judges new code by ratings, so a single minor finding can pass it. So after the
+scan the strict gate reads SonarCloud's findings itself and fails on any issue,
+security hotspot or duplicated line it holds: for a pull request, that pull
+request's; for a push to `main`, `main`'s at the commit just analysed, so a rule
+SonarCloud adds later fails the next push. A finding waived in SonarCloud's
+interface still counts: a finding that is wrong for the code is ignored in
+`sonar-project.properties`, with its reason. The gate needs no token, the
+project being public, and names every finding it fails on.
 
 Coverage needs no Sonar limit: the first check already fails below 100%.
 SonarCloud measures coverage over the same files as Vitest, the three parts,

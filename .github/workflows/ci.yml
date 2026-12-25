@@ -3,6 +3,7 @@
 # people named in setup 001, and Renovate; for anyone else they fail.
 #
 # decisions/016-ci-and-sonarcloud.md
+# decisions/019-strict-sonar-gate.md
 
 name: CI
 
@@ -46,7 +47,11 @@ jobs:
               *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
             esac
           done
+      # Both jobs run the pull request's code, so the workflow's token is not
+      # left in git's configuration for it to read.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -67,8 +72,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # SonarCloud's analysis with the first job's coverage; the built-in gate.
+  # SonarCloud's analysis with the first job's coverage, then the strict gate.
   # decisions/016-ci-and-sonarcloud.md
+  # decisions/019-strict-sonar-gate.md
   sonarcloud:
     name: SonarCloud scan
     needs: verify
@@ -96,6 +102,7 @@ jobs:
         with:
           # Blame data for "new code" needs the whole history.
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unit-coverage
@@ -113,3 +120,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Stricter than SonarCloud's built-in gate: nothing at all held for this
+      # pull request, or for main at this commit, waived in its interface or not.
+      # No token: the project is public, and this runs the pull request's code.
+      # decisions/019-strict-sonar-gate.md
+      - name: Nothing in SonarCloud
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PULL_REQUEST" ]; then
+            node checks/sonar-gate.ts "$PULL_REQUEST"
+          else
+            node checks/sonar-gate.ts main "$GITHUB_SHA"
+          fi

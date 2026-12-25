@@ -187,6 +187,7 @@ to the others. There are no spec files: the issue is the specification.
   writes its GitHub release (`docs/setup/009-releases.md`).
 - **A green check is not a review.** Until a script reads Sourcery's verdict,
   the review's body is (`docs/setup/004-sourcery-setup.md`, *What is easy to
-  misread*). Until the checks package's strict gate exists, SonarCloud's
-  built-in gate passes some findings, so its findings on the pull request are
-  read too.
+  misread*).
+- **SonarCloud holds nothing.** CI's strict gate fails on any issue, hotspot
+  or duplicated line, waived in SonarCloud's interface or not; a finding wrong
+  for the code is ignored in `sonar-project.properties`, with its reason.
