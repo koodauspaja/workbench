@@ -8,11 +8,11 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ANSWER_LIMIT_MS, fetchJson } from "../../lib/http.ts";
 
 /**
- * A local server: `/ok` answers, `/missing` is a 404, `/silent` never answers,
+ * A local server: `/ok` answers with the `Accept` header it was sent, `/missing` is a 404, `/silent` never answers,
  * and `/halfway` sends its headers and part of its body, then stops.
  *
  * decisions/039-api-timeout.md
@@ -28,7 +28,7 @@ let base = "";
 
 beforeAll(async () => {
   server = createServer((request, response) => {
-    if (request.url === "/ok") response.end('{"ok":1}');
+    if (request.url === "/ok") response.end(JSON.stringify({ accept: request.headers.accept }));
     else if (request.url === "/missing") response.writeHead(404).end();
     else if (request.url === "/halfway") response.writeHead(200).write('{"ok":');
   });
@@ -44,7 +44,7 @@ afterAll(() => {
 describe("fetchJson", () => {
   it("reads the answer, sending the headers it is given", async () => {
     expect(await fetchJson("Local", `${base}/ok`, "/ok", { Accept: "application/json" })).toEqual({
-      ok: 1,
+      accept: "application/json",
     });
   });
 
@@ -71,7 +71,11 @@ describe("fetchJson", () => {
     );
   });
 
-  it("waits 30 seconds unless told otherwise", () => {
+  it("waits 30 seconds unless told otherwise", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    await fetchJson("Local", `${base}/ok`, "/ok", {});
+    expect(timeout).toHaveBeenCalledWith(30_000);
     expect(ANSWER_LIMIT_MS).toBe(30_000);
+    timeout.mockRestore();
   });
 });
