@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@types/mdast": "4.0.4",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.1.2",
@@ -25,5 +26,10 @@
   },
   "allowScripts": {
     "fsevents@2.3.3": true
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-task-list-item": "2.0.1",
+    "micromark-extension-gfm-task-list-item": "2.1.0"
   }
 }
