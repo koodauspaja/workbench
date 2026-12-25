@@ -13,12 +13,11 @@ type: Feature
      10 lines", not "a hook, a CI job and a required check". Agreed before
      building; when review keeps growing it past this, stop and ask. -->
 
-## Differences
-<!-- Read both apps' versions first. What footy-trends' copy does, what
-     treenivihko's does, what each lacks, and what this one does differently
-     from each. "Neither has one" when that is so. -->
-- footy-trends:
-- treenivihko:
+## Existing versions
+<!-- Read every existing version first. What each does, what each lacks, and
+     what this one does differently, describing each by what it does and
+     naming no other project. "None exists" when that is so. -->
+-
 
 ## Acceptance criteria
 <!-- Outcomes that can be checked, not tasks. -->
@@ -28,4 +27,4 @@ type: Feature
 -
 
 ## Notes
-<!-- Constraints, and what each app has to change to start using it. -->
+<!-- Constraints, and what a project has to change to start using it. -->

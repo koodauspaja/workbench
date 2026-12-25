@@ -4,10 +4,9 @@ The tools every koodauspaja project uses, kept in one place: the Claude Code
 skills and hooks that carry our way of working, the check scripts that enforce
 it, and the shared presets for Renovate, Biome, TypeScript and CI.
 
-Its first users are [footy-trends](https://github.com/koodauspaja/footy-trends)
-and [treenivihko](https://github.com/koodauspaja/treenivihko). Both solved the
-same problems separately, and their copies drifted apart; this repository is
-where the shared version lives, and each project keeps only what is its own.
+A project takes what it shares from here, as released versions, and keeps only
+what is its own: copies kept in each project drift apart, and one shared
+version cannot.
 
 **Status:** set up. The presets are published as
 [`@koodauspaja/presets`](https://www.npmjs.com/package/@koodauspaja/presets)

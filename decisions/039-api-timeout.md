@@ -1,9 +1,8 @@
 # 039 — An API read that never answers fails
 
 Chore #39, from Sourcery's review of #33's pull request, filed on Miikka's word
-("file the chore"). Neither app limits its API reads: footy-trends gives its
-git and process calls 15 seconds and its database 60, and its `fetch` calls
-wait, as workbench's did. In CI a job's `timeout-minutes` ended a stalled read
+("file the chore"). Workbench's `fetch` calls waited without limit. In CI a
+job's `timeout-minutes` ended a stalled read
 after minutes, with nothing said; run by hand, or from the published package in
 a job with no limit, it waited for ever.
 

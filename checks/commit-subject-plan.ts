@@ -35,7 +35,7 @@ export const PROCESS_PHRASES: readonly RegExp[] = [
 /**
  * The eighth phrase, "answer the second Sourcery round": an answer word, then the
  * word before a reviewer's or the review's round, which `ORDINALS` decides on, so
- * a workout's rounds pass. Without an ordinal it is in `PROCESS_PHRASES`. The
+ * other kinds of rounds pass. Without an ordinal it is in `PROCESS_PHRASES`. The
  * word is checked apart because a pattern listing ordinals is too complex.
  *
  * decisions/020-commit-subject-check.md

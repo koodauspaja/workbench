@@ -3,8 +3,7 @@
 Chore #37, asked for by Miikka while #33 was in progress ("new issue: readme to
 all packages", then "update the readme issue, adding keywords to packages").
 `@koodauspaja/presets` 0.1.0 was published with neither, and its npm page said
-it had no README; the checks got their README in #33. Neither app publishes a
-package, so neither had one to compare.
+it had no README; the checks got their README in #33.
 
 ## Decisions
 
