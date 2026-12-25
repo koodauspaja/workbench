@@ -6,9 +6,9 @@
  */
 
 /**
- * Phrases that make the review the subject: footy-trends' seven, and an eighth,
- * here without an ordinal and in `ROUND_PHRASE` with one. Each needs the review named in it, so a subject
- * that only mentions Sourcery, or an answer, passes.
+ * Phrases that make the review the subject; the last is the round's, which
+ * `ROUND_PHRASE` reads when an ordinal names it. Each needs the review named in
+ * it, so a subject that only mentions Sourcery, or an answer, passes.
  *
  * decisions/020-commit-subject-check.md
  */
