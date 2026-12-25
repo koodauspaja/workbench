@@ -10,7 +10,7 @@ writes its GitHub release. The workflow arrives with the clone.
 | Part | Published as | A project pins it in |
 |---|---|---|
 | `presets/` | npm `@koodauspaja/presets`; the Renovate preset by tag | `package.json`, and `renovate.json`'s `extends` |
-| `checks/` | npm `@koodauspaja/checks`, from its first check | `package.json` |
+| `checks/` | npm `@koodauspaja/checks`, built to JavaScript, one command per check | `package.json` |
 | `plugin/` | the Claude Code plugin `workbench`, from its first feature | `.claude/settings.json`, by release tag |
 
 Release tags are `<name>--v<version>`: `presets--v0.1.0`, `checks--v…`,
@@ -108,7 +108,9 @@ deleting one is refused, for everyone.
    from the commits. Below 1.0.0 a breaking change raises the minor; 1.0.0 is
    a decision that the part is stable.
 2. Merge it, as any pull request.
-3. `Release` runs on the push to `main`. For each part whose version has no tag
+3. `Release` runs on the push to `main`. It first builds the checks to
+   JavaScript in a job that can write nothing, since Node runs no TypeScript
+   from an installed package. Then, for each part whose version has no tag
    yet, it publishes an npm part, tags the merge `<name>--v<version>`, and
    creates the GitHub release with notes GitHub writes from the pull requests
    merged since the part's previous release (a part's first release says only
@@ -159,6 +161,29 @@ The TypeScript preset needs `"type": "module"` in the project's `package.json`
 (setup 006). Renovate proposes new versions of the package and, reading the
 version out of `presets--v…`, of the preset's tag, and the preset proposes
 workbench's own releases without its 14-day wait, since each was reviewed here.
+
+**The checks:**
+
+```bash
+npm install --save-dev --save-exact @koodauspaja/checks
+```
+
+```json
+{
+  "scripts": {
+    "check:sonar": "koodauspaja-sonar-gate",
+    "check:commits": "koodauspaja-commit-subject",
+    "check:boxes": "koodauspaja-issue-boxes"
+  }
+}
+```
+
+Each command takes the arguments its check takes in workbench. A CI job that
+holds a secret installs nothing: it fetches the package alone, at the version
+and hash `package-lock.json` records, and runs the Sonar gate or the
+commit-subject check from it, as the package's `README.md` shows. The
+issue-box check reads Markdown with the package's parser, so it runs where the
+package is installed.
 
 **The plugin**, once released: the project's `.claude/settings.json` names
 the marketplace at a release tag and enables the plugin, and the shared

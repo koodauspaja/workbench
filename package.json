@@ -14,7 +14,13 @@
     "test:unit": "vitest run --coverage",
     "test:shuffle": "vitest run --sequence.shuffle",
     "test:watch": "vitest",
-    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:shuffle"
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:shuffle",
+    "build:checks": "tsc -p checks/tsconfig.build.json"
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-task-list-item": "2.0.1",
+    "micromark-extension-gfm-task-list-item": "2.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
@@ -26,10 +32,5 @@
   },
   "allowScripts": {
     "fsevents@2.3.3": true
-  },
-  "dependencies": {
-    "mdast-util-from-markdown": "2.1.0",
-    "mdast-util-gfm-task-list-item": "2.0.1",
-    "micromark-extension-gfm-task-list-item": "2.1.0"
   }
 }

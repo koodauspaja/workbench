@@ -30,7 +30,7 @@ export interface Deps {
  * decisions/020-commit-subject-check.md
  */
 export const USAGE =
-  "Usage: node checks/commit-subject.ts --message <file> | --subject <text> | <base>..<head>";
+  "Usage: koodauspaja-commit-subject --message <file> | --subject <text> | <base>..<head>";
 
 /**
  * A range's two ends: a commit id or a branch-like name each, with `~` and `^`

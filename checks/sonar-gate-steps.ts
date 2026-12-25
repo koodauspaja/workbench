@@ -6,7 +6,7 @@
  * decisions/019-strict-sonar-gate.md
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   conclude,
   type Output,
@@ -81,21 +81,26 @@ export async function checkGate(
 }
 
 /**
- * The command: arguments, environment and `sonar-project.properties` in, an
- * exit code out.
+ * The command: arguments, environment and `sonar-project.properties`, `null`
+ * when there is none, in; an exit code out.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/033-publish-checks.md
  */
 export function runGate(
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
-  properties: string,
+  properties: string | null,
   output: Output,
   reader: (token: string | undefined) => ReadJson = sonarReader
 ): Promise<number> {
   const scope = scopeFromArguments(argv.slice(2));
   if (scope === null) {
-    output.err("Usage: node checks/sonar-gate.ts <pull request number | main [commit]>");
+    output.err("Usage: koodauspaja-sonar-gate <pull request number | main [commit]>");
+    return Promise.resolve(1);
+  }
+  if (properties === null) {
+    output.err("No sonar-project.properties here: run it from the project's root");
     return Promise.resolve(1);
   }
   const [project] = readProperty(properties, "sonar.projectKey");
@@ -116,10 +121,7 @@ export function runGate(
  * decisions/019-strict-sonar-gate.md
  */
 export function startGate(): Promise<number> {
-  return runGate(
-    process.argv,
-    process.env,
-    readFileSync("sonar-project.properties", "utf8"),
-    processOutput()
-  );
+  const file = "sonar-project.properties";
+  const properties = existsSync(file) ? readFileSync(file, "utf8") : null;
+  return runGate(process.argv, process.env, properties, processOutput());
 }

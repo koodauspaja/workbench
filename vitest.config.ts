@@ -5,6 +5,7 @@
  * else, or named otherwise, does not run, and counts as uncovered source.
  *
  * decisions/011-project-init.md
+ * decisions/033-publish-checks.md
  */
 
 import { defineConfig } from "vitest/config";
@@ -21,9 +22,10 @@ export default defineConfig({
       // `lcov` for SonarCloud's analysis in CI.
       reporter: ["text", "json", "lcov"],
       include: [`${parts}/**/*.${extensions}`],
-      // Only the tests themselves; a helper beside them is covered like source,
-      // and a file named otherwise, such as `.spec.ts`, fails as uncovered.
-      exclude: [testFiles],
+      // Only the tests themselves, and a part's build output; a helper beside
+      // the tests is covered like source, and a file named otherwise, such as
+      // `.spec.ts`, fails as uncovered.
+      exclude: [testFiles, `${parts}/dist/**`],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
   },

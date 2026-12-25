@@ -29,7 +29,7 @@ import { githubReader } from "./lib/github.ts";
  * decisions/021-issue-checkbox-check.md
  */
 export const USAGE = [
-  "Usage: node checks/issue-boxes.ts <pull request number>",
+  "Usage: koodauspaja-issue-boxes <pull request number>",
   "with GITHUB_REPOSITORY=owner/name, and GH_TOKEN or GITHUB_TOKEN for a private one.",
 ];
 

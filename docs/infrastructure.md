@@ -72,10 +72,12 @@ without the 14-day wait (setup 009).
 `.github/workflows/release.yml`, on every push to `main`: each part whose
 manifest names a version not yet tagged is published, tagged
 `<name>--v<version>` and given a GitHub release. npm organisation
-`koodauspaja`, free public plan; `@koodauspaja/presets` is published by
-trusted publishing from that workflow, with publishing by token disallowed.
-`@koodauspaja/checks` and the plugin `workbench`, in the marketplace
-`koodauspaja`, are released from their first features (setup 009).
+`koodauspaja`, free public plan; `@koodauspaja/presets` and
+`@koodauspaja/checks` are published by trusted publishing from that workflow,
+with publishing by token disallowed. The checks are built to JavaScript first,
+in a job of the workflow that can write nothing, and published with one
+command per check. The plugin `workbench`, in the marketplace `koodauspaja`,
+is released from its first feature (setup 009).
 
 ## Sourcery
 

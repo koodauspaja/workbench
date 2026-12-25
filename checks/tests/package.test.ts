@@ -1,0 +1,90 @@
+/**
+ * The published package: each command is a built check that runs as installed,
+ * its dependencies are the ones workbench runs it with, and the checks that
+ * need none run from the package alone.
+ *
+ * decisions/033-publish-checks.md
+ */
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const root = resolve(import.meta.dirname, "../..");
+const read = (path: string) => JSON.parse(readFileSync(join(root, path), "utf8"));
+const checks = read("checks/package.json");
+const workbench = read("package.json");
+
+describe("checks/package.json", () => {
+  it("names each command after its check, with the prefix, built from its source", () => {
+    for (const [command, built] of Object.entries<string>(checks.bin)) {
+      const check = built.replace(/^dist\/(.+)\.js$/, "$1");
+      expect(command).toBe(`koodauspaja-${check}`);
+      const source = readFileSync(join(root, "checks", `${check}.ts`), "utf8");
+      expect(source.startsWith("#!/usr/bin/env node\n")).toBe(true);
+      expect(source).toContain("runWhenMain(import.meta.main,");
+    }
+  });
+
+  it("depends on exactly what workbench runs the checks with", () => {
+    expect(checks.dependencies).toEqual(workbench.dependencies);
+  });
+
+  it("publishes the build and the README, publicly, for workbench's Node", () => {
+    expect(checks.files).toEqual(["dist", "README.md"]);
+    expect(existsSync(join(root, "checks/README.md"))).toBe(true);
+    expect(checks.publishConfig).toEqual({ access: "public" });
+    expect(checks.engines).toEqual({ node: workbench.engines.node });
+  });
+});
+
+describe("the built package, alone", () => {
+  let folder = "";
+
+  /** Runs a built file with Node in a folder with no `node_modules` above it. */
+  const node = (file: string, ...args: string[]) =>
+    spawnSync(process.execPath, [join(folder, file), ...args], { cwd: folder, encoding: "utf8" });
+
+  beforeAll(() => {
+    folder = mkdtempSync(join(tmpdir(), "checks-package-"));
+    const tsc = join(root, "node_modules/.bin/tsc");
+    const built = spawnSync(
+      tsc,
+      ["-p", "checks/tsconfig.build.json", "--outDir", join(folder, "dist")],
+      {
+        cwd: root,
+        encoding: "utf8",
+      }
+    );
+    expect(built.stdout + built.stderr).toBe("");
+    mkdirSync(join(folder, "bin"));
+    symlinkSync(join(folder, "dist/sonar-gate.js"), join(folder, "bin/koodauspaja-sonar-gate"));
+  }, 60_000);
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("runs the Sonar gate without its dependencies, through a command's link too", () => {
+    for (const file of ["dist/sonar-gate.js", "bin/koodauspaja-sonar-gate"]) {
+      const run = node(file);
+      expect(run.status).toBe(1);
+      expect(run.stderr).toBe(
+        "Usage: koodauspaja-sonar-gate <pull request number | main [commit]>\n"
+      );
+    }
+  });
+
+  it("runs the commit subject check without its dependencies", () => {
+    const run = node("dist/commit-subject.js", "--subject", "feat: check that a box says why");
+    expect([run.status, run.stderr]).toEqual([0, ""]);
+  });
+
+  it("needs its dependencies for the issue-box check, which reads Markdown", () => {
+    const run = node("dist/issue-boxes.js");
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("ERR_MODULE_NOT_FOUND");
+  });
+});

@@ -1,12 +1,14 @@
+#!/usr/bin/env node
 /**
- * `node checks/commit-subject.ts --message <file> | --subject <text> |
- * <base>..<head>`: refuses a subject that names the review instead of the
- * change. Nothing runs when the file is only imported.
+ * `koodauspaja-commit-subject --message <file> | --subject <text> |
+ * <base>..<head>`, run from source in workbench: refuses a subject that names
+ * the review instead of the change. Nothing runs when the file is imported.
  *
  * decisions/020-commit-subject-check.md
+ * decisions/033-publish-checks.md
  */
 
 import { startCheck } from "./commit-subject-steps.ts";
 import { runWhenMain } from "./lib/command.ts";
 
-runWhenMain(process.argv, "checks/commit-subject.ts", startCheck);
+runWhenMain(import.meta.main, startCheck);
