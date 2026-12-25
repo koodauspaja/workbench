@@ -90,9 +90,10 @@ gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {
 A wrong option id fails with `The single select option Id does not belong to
 the field`, and the card stays where it was. `gh` exits 1 and prints the error
 on its output too, even with its errors hidden and one field picked from the
-answer, so only a command that discards both its output and its exit code, as
-a chain joined by `;` with its output thrown away does, carries on as if the
-card had moved.
+answer; but whatever loses its exit code carries on as if the card had moved:
+a chain joined by `;`, an `|| true`, or a pipe into `jq` without
+`set -o pipefail`, which prints `null` and succeeds. Check the exit code, or
+that the answer holds the card's id.
 
 ## Step 3 — Show it as a board
 
