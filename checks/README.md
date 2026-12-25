@@ -12,8 +12,8 @@ npm install --save-dev --save-exact @koodauspaja/checks
 | `koodauspaja-commit-subject <base>..<head>`, `--subject <text>` or `--message <file>` | a commit subject, a pull request title or a commit message file names the review it answers instead of the change | git, for a range |
 | `koodauspaja-issue-boxes <pull request number>` | a box on an issue the pull request closes is neither ticked nor explained after an em dash in bold: `- [ ] The criterion — **not ticked: why**` | `GITHUB_REPOSITORY=owner/name`; `GH_TOKEN` or `GITHUB_TOKEN` for a private repository |
 
-Each prints what it checked, and exits 1 on a failure or on anything it could
-not read.
+Each prints what it checked, and exits 1 on a failure, on anything it could not
+read, and on an API that does not answer within 30 seconds.
 
 ## In a job that holds a secret
 
