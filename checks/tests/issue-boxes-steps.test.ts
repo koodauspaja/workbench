@@ -55,7 +55,13 @@ describe("checkBoxes", () => {
       [`/repos/${HERE}/issues/1`]: "- [x] done",
       "/repos/koodauspaja/other/issues/2": "- [ ] open",
     });
-    const verdict = await checkBoxes(9, HERE, read);
+    const reader = vi.fn(read);
+    const verdict = await checkBoxes(9, HERE, reader);
+    expect(reader.mock.calls.map(([path]) => path)).toEqual([
+      `/repos/${HERE}/issues/9`,
+      `/repos/${HERE}/issues/1`,
+      "/repos/koodauspaja/other/issues/2",
+    ]);
     expect(verdict.passed).toBe(false);
     expect(verdict.lines[0]).toBe(
       "koodauspaja/other#2 has a box that is neither ticked nor explained:"
@@ -75,9 +81,10 @@ describe("checkBoxes", () => {
       [`/repos/${HERE}/issues/9`]: "Closes #1",
       [`/repos/${HERE}/issues/1`]: null,
     });
-    expect((await checkBoxes(9, HERE, read)).lines).toEqual([
-      "Every checkbox on #1 is ticked or says why not.",
-    ]);
+    expect(await checkBoxes(9, HERE, read)).toEqual({
+      passed: true,
+      lines: ["Every checkbox on #1 is ticked or says why not."],
+    });
   });
 
   it("throws on an answer with no body, and on a repository that is not one", async () => {

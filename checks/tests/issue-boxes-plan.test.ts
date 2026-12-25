@@ -164,7 +164,9 @@ describe("boxesIn", () => {
   });
 
   it("leaves out everything after a comment that never closes", () => {
-    expect(boxesIn("- [x] seen\n<!-- open\n- [ ] hidden")).toHaveLength(1);
+    expect(boxesIn("- [x] seen\n<!-- open\n- [ ] hidden")).toEqual([
+      { text: "seen", ticked: true, explained: true },
+    ]);
   });
 
   it("reads a quote as it reads the rest: its fences, blank lines and headings", () => {
@@ -260,15 +262,23 @@ describe("judge", () => {
       ],
       HERE
     );
-    const text = lines.join("\n");
     expect(passed).toBe(false);
-    expect(lines[0]).toBe("#1 has a box that is neither ticked nor explained:");
-    expect(text).toContain("a/b#3 has 2 boxes that are neither ticked nor explained:");
-    expect(text).toContain("  - [ ] three");
-    expect(text).not.toContain("#2");
-    expect(text).toContain("verified, not because the code was written");
-    expect(text).toContain("  - [ ] The criterion — **not ticked: why**");
-    expect(text).toContain("re-run it");
+    expect(lines).toEqual([
+      "#1 has a box that is neither ticked nor explained:",
+      "  - [ ] one",
+      "",
+      "a/b#3 has 2 boxes that are neither ticked nor explained:",
+      "  - [ ] two",
+      "  - [ ] three",
+      "",
+      "Tick each one it is honest to tick: a box is ticked because its outcome was",
+      "verified, not because the code was written. Where a criterion cannot be",
+      "ticked honestly, say so on the box, after an em dash and in bold:",
+      "",
+      "  - [ ] The criterion — **not ticked: why**",
+      "",
+      "GitHub does not run this check again when the issue is edited: re-run it.",
+    ]);
   });
 
   it("says what it checked when nothing is bare", () => {
