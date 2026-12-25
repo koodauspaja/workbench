@@ -1,12 +1,14 @@
+#!/usr/bin/env node
 /**
- * `node checks/sonar-gate.ts <pull request number | main [commit]>`: fails on
- * any issue, hotspot or duplicated line SonarCloud holds for that scope.
- * Nothing runs when the file is only imported.
+ * `koodauspaja-sonar-gate <pull request number | main [commit]>`, run from
+ * source in workbench: fails on any issue, hotspot or duplicated line
+ * SonarCloud holds for that scope. Nothing runs when the file is imported.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/033-publish-checks.md
  */
 
 import { runWhenMain } from "./lib/command.ts";
 import { startGate } from "./sonar-gate-steps.ts";
 
-runWhenMain(process.argv, "checks/sonar-gate.ts", startGate);
+runWhenMain(import.meta.main, startGate);

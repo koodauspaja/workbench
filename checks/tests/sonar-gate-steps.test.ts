@@ -5,6 +5,9 @@
  * decisions/019-strict-sonar-gate.md
  */
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Output, ReadJson } from "../lib/command.ts";
 import { checkGate, runGate, SONARCLOUD, sonarReader, startGate } from "../sonar-gate-steps.ts";
@@ -192,6 +195,14 @@ describe("runGate", () => {
     expect(output.errs[0]).toMatch(/^Usage:/);
   });
 
+  it("fails, saying where to run it, when there is no sonar-project.properties", async () => {
+    const output = recorder();
+    expect(await runGate(["node", "g", "7"], {}, null, output)).toBe(1);
+    expect(output.errs).toEqual([
+      "No sonar-project.properties here: run it from the project's root",
+    ]);
+  });
+
   it("fails when sonar-project.properties names no project", async () => {
     const output = recorder();
     expect(await runGate(["node", "g", "7"], {}, "", output)).toBe(1);
@@ -207,6 +218,23 @@ describe("runGate", () => {
 });
 
 describe("startGate", () => {
+  it("reads no properties file where there is none", async () => {
+    const here = process.cwd();
+    const elsewhere = mkdtempSync(join(tmpdir(), "no-properties-"));
+    process.chdir(elsewhere);
+    vi.spyOn(process, "argv", "get").mockReturnValue(["node", "checks/sonar-gate.ts", "7"]);
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      expect(await startGate()).toBe(1);
+      expect(stderr).toHaveBeenCalledWith(
+        "No sonar-project.properties here: run it from the project's root\n"
+      );
+    } finally {
+      process.chdir(here);
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
   it("runs on this process's arguments, environment, properties file and streams", async () => {
     vi.stubGlobal(
       "fetch",

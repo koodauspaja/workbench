@@ -66,29 +66,16 @@ export async function conclude(
 }
 
 /**
- * Whether Node was started on `script`, rather than a test importing it. The
- * match falls on a path boundary, with Windows separators read as `/`.
+ * Starts `start` when this process was started on the calling file, which
+ * passes `import.meta.main`, and sets the exit code it resolves to; does
+ * nothing when the file is only imported. `import.meta.main` holds through an
+ * installed command's link, where the script's path does not.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/033-publish-checks.md
  */
-export function isEntryPoint(argv: readonly string[], script: string): boolean {
-  const started = argv[1]?.replaceAll("\\", "/");
-  if (started === undefined) return false;
-  return started === script || started.endsWith(`/${script}`);
-}
-
-/**
- * Starts `start` when Node was started on `script`, and sets the exit code it
- * resolves to; does nothing when the file is only imported.
- *
- * decisions/019-strict-sonar-gate.md
- */
-export function runWhenMain(
-  argv: readonly string[],
-  script: string,
-  start: () => Promise<number>
-): void {
-  if (!isEntryPoint(argv, script)) return;
+export function runWhenMain(isMain: boolean, start: () => Promise<number>): void {
+  if (!isMain) return;
   void start().then((code) => {
     process.exitCode = code;
   });

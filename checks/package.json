@@ -1,0 +1,33 @@
+{
+  "name": "@koodauspaja/checks",
+  "version": "0.1.0",
+  "description": "Checks koodauspaja's projects share: the strict SonarCloud gate, commit subjects, and the boxes on a pull request's issues.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koodauspaja/workbench.git",
+    "directory": "checks"
+  },
+  "homepage": "https://github.com/koodauspaja/workbench/tree/main/checks",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "koodauspaja-commit-subject": "dist/commit-subject.js",
+    "koodauspaja-issue-boxes": "dist/issue-boxes.js",
+    "koodauspaja-sonar-gate": "dist/sonar-gate.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "dependencies": {
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-task-list-item": "2.0.1",
+    "micromark-extension-gfm-task-list-item": "2.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,12 +1,14 @@
+#!/usr/bin/env node
 /**
- * `GITHUB_REPOSITORY=owner/name node checks/issue-boxes.ts <pull request>`:
- * fails while a box on an issue the pull request closes is neither ticked nor
- * explained. Nothing runs when this file is imported.
+ * `GITHUB_REPOSITORY=owner/name koodauspaja-issue-boxes <pull request>`, run
+ * from source in workbench: fails while a box on an issue the pull request
+ * closes is neither ticked nor explained. Nothing runs when it is imported.
  *
  * decisions/021-issue-checkbox-check.md
+ * decisions/033-publish-checks.md
  */
 
 import { startCheck } from "./issue-boxes-steps.ts";
 import { runWhenMain } from "./lib/command.ts";
 
-runWhenMain(process.argv, "checks/issue-boxes.ts", startCheck);
+runWhenMain(import.meta.main, startCheck);

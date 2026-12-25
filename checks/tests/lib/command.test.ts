@@ -6,13 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  conclude,
-  isEntryPoint,
-  type Output,
-  processOutput,
-  runWhenMain,
-} from "../../lib/command.ts";
+import { conclude, type Output, processOutput, runWhenMain } from "../../lib/command.ts";
 
 /**
  * An output that keeps what was written, by stream.
@@ -65,30 +59,17 @@ describe("processOutput", () => {
   });
 });
 
-describe("isEntryPoint", () => {
-  it.each([
-    [["node", "checks/sonar-gate.ts"], true],
-    [["node", "/home/x/workbench/checks/sonar-gate.ts"], true],
-    [["node", "C:\\x\\workbench\\checks\\sonar-gate.ts"], true],
-    [["node", "/tmp/not-checks/sonar-gate.ts"], false],
-    [["node", "vitest"], false],
-    [["node"], false],
-  ])("%j started checks/sonar-gate.ts: %s", (argv, started) => {
-    expect(isEntryPoint(argv, "checks/sonar-gate.ts")).toBe(started);
-  });
-});
-
 describe("runWhenMain", () => {
-  it("starts the command and sets its exit code when started on the script", async () => {
+  it("starts the command and sets its exit code when started as the main file", async () => {
     const start = vi.fn(async () => 3);
-    runWhenMain(["node", "checks/x.ts"], "checks/x.ts", start);
+    runWhenMain(true, start);
     await vi.waitFor(() => expect(process.exitCode).toBe(3));
     expect(start).toHaveBeenCalledOnce();
   });
 
   it("does nothing when the file is only imported", () => {
     const start = vi.fn(async () => 3);
-    runWhenMain(["node", "vitest"], "checks/x.ts", start);
+    runWhenMain(false, start);
     expect(start).not.toHaveBeenCalled();
     expect(process.exitCode).toBeUndefined();
   });
