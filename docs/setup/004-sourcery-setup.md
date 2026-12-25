@@ -3,7 +3,8 @@
 ## Goal
 
 Sourcery reviews every pull request into `main` that is not a draft, against
-this repository's own rules, within its plan's limits: past them it skips the
+the rules the organisation's repositories share and this repository's own,
+within its plan's limits: past them it skips the
 review, and *What is easy to misread* says how to tell.
 
 This project: repository `koodauspaja/workbench`, on the organisation's
@@ -35,9 +36,8 @@ The review rules are a layer of their own (Step 4): the copy does not include
 them, so the repository's **Review rules** tab starts with none of its own, and
 its rules can run alone or alongside the organisation's.
 
-In `koodauspaja` the organisation's settings carry footy-trends' rules, which
-ask about Finnish UI text, specs and data providers that this repository does
-not have; hence settings of its own.
+Settings of its own keep this repository's tabs as the table below says,
+whatever the organisation's are; the rules are Step 4's.
 
 | Tab | Setting | This project |
 |---|---|---|
@@ -68,54 +68,100 @@ changes would spend the size limits below. A dependency change still shows in
 
 ## Step 4 — Add the review rules
 
-Same page, **Review rules** tab.
-
-1. Turn **Also apply organization rules** off. In `koodauspaja` the
-   organisation's rules are footy-trends' and would otherwise run here too.
-2. For each block below: **Add rule**, then paste its patterns into **Path
-   patterns**, comma-separated in the one field, and its text into **Rule**,
-   copied exactly.
-3. **Apply changes**.
+The rules come in two layers. **The organisation's** hold what every
+`koodauspaja` repository shares: no secrets, English, and comments that say
+what code is for. **The repository's** hold what is its own. A repository runs
+both when its **Also apply organization rules** is on. Sourcery does not
+document how the two combine, so a pull request that breaks one rule of each
+checks it (Step 5). Each layer numbers its rules from 1, as the dashboard
+lists them. Two subjects are split between the layers: the organisation's
+rule 1 keeps secrets out and the repository's rule 1 personal data, and the
+organisation's rule 3 says what a comment is and is not while the repository's
+rule 2 says whether and where it cites its records, which differs between
+the repositories.
 
 **A block's paths must include every file its rule asks about.** Sourcery
 judges a rule from the matching files only, and a rule scoped away from its
 subject does not fall silent; it guesses. **A rule sees only changed lines**,
 so no block audits files a pull request leaves alone. Sourcery recommends
-fewer than three rules per block. [`REVIEW_RULES.md`](../../REVIEW_RULES.md)
-says why each block exists and why its paths are what they are.
+fewer than three rules per block, and a rule takes at most 3,000 characters.
+[`REVIEW_RULES.md`](../../REVIEW_RULES.md) says why each block exists and why
+its paths are what they are.
 
-**Block 1**: `**`
+### The organisation's rules
+
+<https://app.sourcery.ai> → **Review Settings** → **Review rules**: the
+organisation's own, which every repository with **Also apply organization
+rules** on runs as well. Check which repositories have **Use Organization
+Settings** or **Also apply organization rules** on: they take these rules at
+once. In a new organisation the page is empty. If it already holds rules,
+they are replaced, so **first** move any repository's own rules among them
+into that repository, with both its toggles off (its settings start as a copy
+of the organisation's, Step 3). Then add these three blocks, in place of
+anything there:
+**Add rule**, paste the patterns into **Path patterns**, comma-separated in the
+one field, and the text into **Rule**, copied exactly; then **Apply changes**.
+A repository's own rules, where its comments' record paths go among them, stay
+in the repository.
+
+**Organisation rule 1, secrets**: `**`
 ```
 - No API key, secret, token or credential may be introduced or modified. Clearly marked placeholders are not secrets: a .env.example with empty or obviously fake values, and example values in documentation. Real values come from environment variables or CI secrets.
+```
+
+**Organisation rule 2, English**: `**`
+```
+- Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: text an app's users see, in its source whether quoted or not, is not a finding, and neither is Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
+```
+
+**Organisation rule 3, comments**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,.husky/**,plugin/hooks/**,.github/workflows/**`
+```
+- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show. Flag a doc comment stacked on another on the same declaration; a file's header comment is not stacked on the doc comment of the declaration below it. Flag a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number.
+```
+
+Once they are applied, remove from each repository that runs them its own
+copies of the organisation's three rules, keeping its
+own rules on personal data and on a comment's record paths: where one of its
+rules holds both its own and the organisation's, split it first, and keep its
+own half. A repository moved out turns
+its toggle on first.
+
+### This repository's rules
+
+The repository's page from Step 3, **Review rules** tab:
+
+1. Turn **Also apply organization rules** on.
+2. Keep only these blocks, each as above, and remove any copy of the
+   organisation's.
+3. **Apply changes**, reload, and check that the toggle is still on and that
+   **Use Organization Settings** is still off (Step 3).
+
+**Repository rule 1, privacy**: `**`
+```
 - No real email address, and nothing about a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
 ```
 
-**Block 2**: `**`
+**Repository rule 2, record paths**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
 ```
-- Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks, is not a finding. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
-```
-
-**Block 3**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
-```
-- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show, followed by the paths of the decision records behind it, oldest first. The paths go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in. Flag a doc comment stacked on another, and a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number. Do not flag the order of the paths.
+- A new or changed comment is followed by the paths of the decision records behind it, oldest first. The paths go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in, and need none of their own. The paths do not count toward a comment's three lines. Do not flag the order of the paths.
 ```
 
-**Block 4**: `plugin/**,checks/**,presets/**`
+**Repository rule 3, tests**: `plugin/**,checks/**,presets/**`
 ```
 - New or changed behaviour in a check script, a hook or a preset has a test in the same pull request that fails without it, covering the normal case and each edge case the code handles. A skill's wording, a document, or a configuration value with no behaviour of its own needs none.
 ```
 
-**Block 5**: `plugin/**,checks/**,presets/**`
+**Repository rule 4, shared, not one project's**: `plugin/**,checks/**,presets/**`
 ```
 - Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values, whether footy-trends', treenivihko's or any other's. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
 ```
 
-**Block 6**: `**`
+**Repository rule 5, how the repository is run**: `**`
 ```
 This repository holds tools that several projects share. Two people have write access; their pull requests come from branches of this repository, and a person merges each one. Anyone can open a pull request from a fork, and its workflows wait for a maintainer's approval before they run: risks such a pull request brings are still findings. There is no database, no server and no end user: the code runs in a developer's terminal, a git hook or CI, against that developer's own repository. Do not report scaling, concurrent users or request handling. A script that changes or deletes a developer's files, pushes, or writes to GitHub without being asked to is still a finding, and so is one that fails without saying so.
 ```
 
-Block 6 is context rather than a check. A clone run differently rewrites it to
+Repository rule 5 is context rather than a check. A clone run differently rewrites it to
 say how that repository is run.
 
 ## Step 5 — Test with a pull request
@@ -130,6 +176,18 @@ not even a check on the commit:
 3. Check that Sourcery's GitHub App includes the repository: Organisation →
    **Settings** → **GitHub Apps** → **Sourcery** → **Repository access**. This
 project's test is the pull request that adds this document.
+
+**Check both layers of rules** with a probe pull request, closed without a
+merge: one that breaks a rule of each, its comments inside a declaration that
+cites a record so that only the rule meant applies, such as a comment in
+Finnish (the
+organisation's rule 2) and a real-looking email address in a document (the
+repository's rule 1); and for comments, split between the two, a comment that
+cites a pull request number, which only the organisation's half asks about,
+and a top-level declaration whose doc comment cites no record, in a file whose
+header cites one, which only this repository's half asks about. Each should be
+raised once: one missing means its layer is not running, one raised twice that
+a copy of it is in both.
 
 ---
 
@@ -202,9 +260,12 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 - [ ] Sourcery is installed on the repository
 - [ ] The repository has its own settings, as in Step 3, and **Use
       Organization Settings** is still off after a reload
-- [ ] **Also apply organization rules** is off, and the repository's own rules
-      are only the six blocks, each with its paths
-- [ ] Sourcery posted a full review on a pull request
+- [ ] The organisation's rules are its rules 1 (secrets), 2 (English) and 3
+      (comments), each with its paths
+- [ ] **Also apply organization rules** is on, and the repository's own rules
+      are its rules 1 to 5, each with its paths
+- [ ] Sourcery posted a full review on a pull request, and a probe raised one
+      rule of each layer once
 
 ## Next
 
