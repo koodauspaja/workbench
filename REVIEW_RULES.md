@@ -30,7 +30,7 @@ what is left.
 
 | Rule | Asks | Paths | Why the paths are these |
 |---|---|---|---|
-| Organisation 1, repository 1 | No secrets (the organisation's), no email addresses or users' personal details (this repository's) | `**` | A secret arrives in a workflow or a config file as often as in code, and an email address in a document as often as in source |
+| Organisation 1, repository 1 | No secrets (the organisation's), no email addresses, no real person's details and nothing about a project's actual users (this repository's) | `**` | A secret arrives in a workflow or a config file as often as in code, and an email address in a document as often as in source |
 | Organisation 2 | English in every changed file | `**` | `docs/`, `plugin/`, `.github/` and any folder added later fall through a list of directories |
 | Organisation 3, repository 2 | Comments say what code is for, narrate no history and cite no issue; no test name cites one (the organisation's). Each comment's record paths, and where they go (this repository's) | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, `plugin/hooks/**`, and the workflows in `.github/workflows/**`; the organisation's adds `.husky/**`, where a project using husky keeps its extensionless git hooks | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. A workflow's comments explain its jobs and cite records like code's (setup 007). Markdown and other YAML are left out: prose, and configuration |
 | Repository 3 | New behaviour has a test | `plugin/**`, `checks/**`, `presets/**` | The parts hold their own tests, so one path covers both the code and the test it asks about |
@@ -43,7 +43,8 @@ personal detail, which cannot be taken back once it
 is public; the language; what a comment says and cites; and that new
 behaviour is tested. Where `CLAUDE.md` holds the same convention, the rule is
 its check. Privacy is narrowed to what applies to a repository of tools: no
-email addresses, nothing about a project's users.
+email addresses, no real person's details, nothing about a project's actual
+users; a rule or a reason that speaks of users in general is not one.
 
 **The comment rules are `CLAUDE.md`'s**: a declaration's doc comment cites a
 record of its own, whatever the file's header cites. Citing records, and
