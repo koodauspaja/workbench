@@ -12,7 +12,7 @@ This project: SonarCloud organisation `koodauspaja`, project key
 
 | What | Where |
 |---|---|
-| The workflow | `.github/workflows/ci.yml` |
+| The workflows | `.github/workflows/ci.yml`; the commit-message check in `.github/workflows/commit-messages.yml` |
 | What SonarCloud analyses, and leaves out of coverage | `sonar-project.properties` |
 
 ---
@@ -58,12 +58,13 @@ to yours. They are not secrets.
 
 ## Step 4 — Run it
 
-Open a pull request. Two checks run, and Sourcery's beside them:
+Open a pull request. Three checks run, and Sourcery's beside them:
 
 | Check | Runs | Fails when |
 |---|---|---|
 | `Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify` | as `npm run verify` would |
 | `SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| main <commit>>`, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
+| `Commit messages` | its own workflow, on a pull request only, run again when the pull request is edited: `node checks/commit-subject.ts <base>..<head>` on every commit it adds, and `--subject` on its title, which a squash merge makes the subject on `main` | a subject or the title names the review it answers instead of the change (`CLAUDE.md`) |
 
 **SonarCloud's built-in Sonar way gate**, the only one the free plan has,
 judges new code by ratings, so a single minor finding can pass it. So after the
@@ -105,6 +106,7 @@ jq '.rules += [{ "type": "required_status_checks", "parameters": {
       "required_status_checks": [
         { "context": "Lint, types and unit tests", "integration_id": 15368 },
         { "context": "SonarCloud scan", "integration_id": 15368 },
+        { "context": "Commit messages", "integration_id": 15368 },
         { "context": "Sourcery review", "integration_id": 48477 } ] } }]
     | {name, target, enforcement, conditions, rules, bypass_actors}' "$ruleset_file" \
   | gh api -X PUT "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" --input - \
@@ -125,8 +127,8 @@ merge, so a rename updates the ruleset in the same pull request.
 - [ ] The SonarCloud project exists, with Automatic Analysis off and every
       language on Sonar way comprehensive
 - [ ] `SONAR_TOKEN` is a repository secret
-- [ ] Both checks pass on a pull request, with Sourcery's
-- [ ] `main`'s ruleset requires all three, with branches up to date
+- [ ] The three checks pass on a pull request, with Sourcery's
+- [ ] `main`'s ruleset requires all four, with branches up to date
 
 ## Next
 

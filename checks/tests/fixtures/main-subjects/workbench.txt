@@ -1,0 +1,18 @@
+feat: fail CI while SonarCloud holds any finding for the pull request or for main (#34)
+chore: release each part on a version bump, publishing the presets to npm (#26)
+chore: propose dependency updates weekly through a shared Renovate preset (#23)
+chore: run npm run verify and SonarCloud's scan on every pull request to main (#17)
+docs: correct setup steps that a full review of the setup documents found wrong (#15)
+chore: add the tooling, on shared presets, and npm run verify (#12)
+docs: protect main with a ruleset, and merge by squash or rebase (#10)
+Merge pull request #8 from koodauspaja/chore/7-sourcery
+docs: give Sourcery's real plans and limits, and say what to check when no review comes
+docs: match the Sourcery setup to the dashboard, without its approval
+docs: add Sourcery setup and the review rules it runs
+Merge pull request #6 from koodauspaja/chore/5-blank-issue-wording
+docs: say that maintainers still see a blank issue option
+Merge pull request #4 from koodauspaja/chore/3-templates-and-agent-rules
+docs: add working agreements, issue and pull request templates, and setup 003
+Merge pull request #2 from koodauspaja/chore/1-project-board
+docs: add 002 project board setup
+chore: initial repository setup
