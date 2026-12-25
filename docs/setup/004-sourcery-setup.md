@@ -3,7 +3,8 @@
 ## Goal
 
 Sourcery reviews every pull request into `main` that is not a draft, against
-this repository's own rules, within its plan's limits: past them it skips the
+the rules the organisation's repositories share and this repository's own,
+within its plan's limits: past them it skips the
 review, and *What is easy to misread* says how to tell.
 
 This project: repository `koodauspaja/workbench`, on the organisation's
@@ -91,8 +92,9 @@ its paths are what they are.
 
 <https://app.sourcery.ai> → **Review Settings** → **Review rules**: the
 organisation's own, which every repository with **Also apply organization
-rules** on runs as well. What is here is replaced, so **first** move any
-repository's own rules that live here into that repository, with its **Use
+rules** on runs as well. In a new organisation the page is empty. If it
+already holds rules, they are replaced, so **first** move any repository's
+own rules among them into that repository, with its **Use
 Organization Settings** (its settings start as a copy of the organisation's,
 Step 3) and **Also apply organization rules** off, and check
 which repositories have either toggle on: they take the new rules at once. Then replace it with these three blocks:

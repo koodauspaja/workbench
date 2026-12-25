@@ -19,7 +19,7 @@ between two others.
 | 1 | [001-github-repo-setup.md](001-github-repo-setup.md) | The public repository, its secret checks, and who may run its workflows |
 | 2 | [002-github-project-board.md](002-github-project-board.md) | The public project board, its columns and workflows, and the kind and part labels |
 | 3 | [003-templates-and-agent-rules.md](003-templates-and-agent-rules.md) | The issue and pull request templates, `CLAUDE.md`, and the description of what exists |
-| 4 | [004-sourcery-setup.md](004-sourcery-setup.md) | Sourcery's review of every pull request into `main` that is not a draft, against this repository's own rules, within its plan's limits |
+| 4 | [004-sourcery-setup.md](004-sourcery-setup.md) | Sourcery's review of every pull request into `main` that is not a draft, against the organisation's shared rules and this repository's own, within its plan's limits |
 | 5 | [005-branch-protection.md](005-branch-protection.md) | The ruleset on `main`, and how pull requests are merged |
 | 6 | [006-project-init.md](006-project-init.md) | Node, npm and the tooling, on the shared presets, and `npm run verify` |
 | 7 | [007-ci-and-sonarcloud.md](007-ci-and-sonarcloud.md) | CI running `npm run verify`, SonarCloud's analysis, and the checks a merge requires |
