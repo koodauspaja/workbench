@@ -1,11 +1,9 @@
 # What npm run verify runs, then SonarCloud's analysis with its unit coverage,
-# on every pull request to main and every push to it, and each pull request's
-# commit subjects and title. They pass only for the people named in setup 001,
-# and Renovate; for anyone else they fail.
+# on every pull request to main and every push to it. They pass only for the
+# people named in setup 001, and Renovate; for anyone else they fail.
 #
 # decisions/016-ci-and-sonarcloud.md
 # decisions/019-strict-sonar-gate.md
-# decisions/020-commit-subject-check.md
 
 name: CI
 
@@ -73,48 +71,6 @@ jobs:
           path: coverage/lcov.info
           retention-days: 1
           if-no-files-found: error
-
-  # Every commit a pull request adds, and its title, which a squash merge makes
-  # the subject on main, read against the rule that a subject says what changed.
-  # decisions/020-commit-subject-check.md
-  commits:
-    name: Commit messages
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Only the people named in setup 001, and Renovate
-        env:
-          ACTOR: ${{ github.actor }}
-          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
-          OWNER: ${{ vars.OWNER_USERNAME }}
-          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
-        run: |
-          for person in "$ACTOR" "$AUTHOR"; do
-            case "$person" in
-              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
-              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
-            esac
-          done
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The base and head commits both have to be here for the range.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          check-latest: true
-      - name: Commit subjects
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node checks/commit-subject.ts "$BASE..$HEAD"
-      # Passed through the environment, never into the script's text.
-      - name: Pull request title
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: node checks/commit-subject.ts --subject "$TITLE"
 
   # SonarCloud's analysis with the first job's coverage, then the strict gate.
   # decisions/016-ci-and-sonarcloud.md

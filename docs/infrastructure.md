@@ -43,8 +43,9 @@ fails at its first step. `Lint, types and unit tests` installs the npm in
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
 request, or for `main` at the commit. On a pull request, `Commit messages`
-(`checks/commit-subject.ts`) refuses a commit subject or title that names the
-review instead of the change. SonarCloud project
+(`checks/commit-subject.ts`, in `.github/workflows/commit-messages.yml`, run
+again when the pull request is edited) refuses a commit subject or title that
+names the review instead of the change. SonarCloud project
 `koodauspaja_workbench`: the built-in Sonar way gate, new code the last 30
 days, every language on Sonar way comprehensive, Automatic Analysis off
 (setup 007).

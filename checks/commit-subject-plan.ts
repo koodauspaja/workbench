@@ -6,18 +6,17 @@
  */
 
 /**
- * Phrases that make the review the subject. Each needs the review named in it,
- * so a subject that only mentions Sourcery, or an answer, passes.
+ * Phrases that make the review the subject: footy-trends' seven, and one for a
+ * review's round. Each needs the review named in it, so a subject that only
+ * mentions Sourcery, or an answer, passes.
  *
  * decisions/020-commit-subject-check.md
  */
 export const PROCESS_PHRASES: readonly RegExp[] = [
-  // "answer Sourcery's second review", "address review feedback", "respond to comments",
-  // "answer the second round": a round that is not a "round-trip"
-  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:\S+\s+){0,3}?(?:(?:review|comment|finding|feedback|suggestion)s?\b|rounds?(?![\w-]))/i,
-  // "answer Sourcery", "address Sonar", "reply to the reviewer", "answer the second Sourcery
-  // round": the reviewer named instead
-  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:\S+\s+){0,3}?(?:sourcery|sonar\w*|reviewers?)\b/i,
+  // "answer Sourcery's second review", "address review feedback", "respond to comments"
+  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:\S+\s+){0,3}?(?:review|comment|finding|feedback|suggestion)s?\b/i,
+  // "answer Sourcery", "address Sonar", "reply to the reviewer": the reviewer named instead
+  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:the\s+)?(?:sourcery|sonar\w*|reviewers?)\b/i,
   // "fix review findings", "fix Sourcery's findings", "fix the SonarCloud review comments"
   /\bfix\w*\s+(?:the\s+)?(?:review|sourcery|sonar)\S*\s+(?:review\s+)?(?:finding|comment|issue|feedback)s?\b/i,
   // "fix findings from Sourcery review"
@@ -28,6 +27,9 @@ export const PROCESS_PHRASES: readonly RegExp[] = [
   /\breview\s+round\s+(?:#?\d+|one|two|three|four|five|six)\b/i,
   // "per Sourcery review"
   /\bper\s+(?:the\s+)?(?:(?:sourcery|sonar|code)\S*\s+)?review\b/i,
+  // "answer the second Sourcery round": a round named by the reviewer or the review,
+  // so a workout's rounds pass
+  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:the\s+)?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|next|final|\d+(?:st|nd|rd|th))\s+)?(?:sourcery|sonar|review)\S*\s+rounds?\b/i,
 ];
 
 /**
