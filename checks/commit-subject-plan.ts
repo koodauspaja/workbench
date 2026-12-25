@@ -6,9 +6,9 @@
  */
 
 /**
- * Phrases that make the review the subject: footy-trends' seven, and one for a
- * review's round. Each needs the review named in it, so a subject that only
- * mentions Sourcery, or an answer, passes.
+ * Phrases that make the review the subject: footy-trends' seven, and an eighth,
+ * here without an ordinal and in `ROUND_PHRASE` with one. Each needs the review named in it, so a subject
+ * that only mentions Sourcery, or an answer, passes.
  *
  * decisions/020-commit-subject-check.md
  */
@@ -27,10 +27,51 @@ export const PROCESS_PHRASES: readonly RegExp[] = [
   /\breview\s+round\s+(?:#?\d+|one|two|three|four|five|six)\b/i,
   // "per Sourcery review"
   /\bper\s+(?:the\s+)?(?:(?:sourcery|sonar|code)\S*\s+)?review\b/i,
-  // "answer the second Sourcery round": a round named by the reviewer or the review,
-  // so a workout's rounds pass
-  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:the\s+)?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|next|final|\d+(?:st|nd|rd|th))\s+)?(?:sourcery|sonar|review)\S*\s+rounds?\b/i,
+  // "answer the SourceryAI round": the eighth without an ordinal, which
+  // `ROUND_PHRASE` reads; the second phrase misses a reviewer's longer name
+  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:the\s+)?(?:sourcery|sonar|review)\S*\s+rounds?\b/i,
 ];
+
+/**
+ * The eighth phrase, "answer the second Sourcery round": an answer word, then the
+ * word before a reviewer's or the review's round, which `ORDINALS` decides on, so
+ * a workout's rounds pass. Without an ordinal it is in `PROCESS_PHRASES`. The
+ * word is checked apart because a pattern listing ordinals is too complex.
+ *
+ * decisions/020-commit-subject-check.md
+ */
+const ROUND_PHRASE =
+  /\b(?:answer|address|respond|repl(?:y|ie))\w*\s+(?:to\s+)?(?:the\s+)?(\w+)\s+(?:sourcery|sonar|review)\S*\s+rounds?\b/gi;
+
+/**
+ * The words that name which round: "second", "last", or a number such as "3rd".
+ *
+ * decisions/020-commit-subject-check.md
+ */
+const ORDINALS: ReadonlySet<string> = new Set([
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+  "last",
+  "next",
+  "final",
+]);
+
+/**
+ * Whether `word` names which round, as `ORDINALS` lists or as a number does.
+ *
+ * decisions/020-commit-subject-check.md
+ */
+function isOrdinal(word: string): boolean {
+  return ORDINALS.has(word.toLowerCase()) || /^\d+(?:st|nd|rd|th)$/i.test(word);
+}
 
 /**
  * Where a subject's clauses meet: punctuation, or "and", "or", "but". A phrase
@@ -51,6 +92,9 @@ export function processPhrase(subject: string): string | null {
     for (const pattern of PROCESS_PHRASES) {
       const match = pattern.exec(clause);
       if (match !== null) return match[0];
+    }
+    for (const match of clause.matchAll(ROUND_PHRASE)) {
+      if (isOrdinal(String(match[1]))) return match[0];
     }
   }
   return null;
