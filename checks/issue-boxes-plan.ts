@@ -72,8 +72,10 @@ function sourceOf(node: Nodes, body: string): string {
   const { start, end } = node.position as NonNullable<Nodes["position"]>;
   return body
     .slice(start.offset, end.offset)
-    .replaceAll(/\s*\n[\s>]*/g, " ")
-    .trim();
+    .split("\n")
+    .map((line, index) => (index === 0 ? line : line.replace(/^[\s>]+/, "")).trim())
+    .filter((line) => line !== "")
+    .join(" ");
 }
 
 /**

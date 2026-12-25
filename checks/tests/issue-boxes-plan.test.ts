@@ -174,6 +174,7 @@ describe("boxesIn", () => {
     );
     expect(boxesIn("> - [ ] bare\n> ## Notes — **no**")[0]?.explained).toBe(false);
     expect(boxesIn("> - [ ] Works — **not ticked:\n> on two lines**")[0]?.explained).toBe(true);
+    expect(boxesIn("- [ ] >= 90% coverage")[0]?.text).toBe(">= 90% coverage");
   });
 
   it("reads an unticked box that says nothing as unexplained", () => {
