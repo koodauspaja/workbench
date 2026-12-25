@@ -17,7 +17,7 @@ file in the same pull request.
 | Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
 | Repository secrets | `SONAR_TOKEN`, for the SonarCloud scan | setup 007 |
 | Merge methods | Squash, the usual one, titled by the pull request, and rebase; no merge commits; head branches deleted on merge | setup 005 |
-| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `Lint, types and unit tests`, `SonarCloud scan`, `Commit messages` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
+| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `Lint, types and unit tests`, `SonarCloud scan`, `Commit messages`, `Issue checkboxes` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
 | Tag protection | Ruleset `release tags` on tags matching `*--v*`, no bypass: a release tag cannot be moved or deleted; creating one stays open | setup 009 |
 | Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
@@ -42,10 +42,13 @@ fails at its first step. `Lint, types and unit tests` installs the npm in
 `packageManager` and runs `npm run verify`; `SonarCloud scan` analyses the
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
-request, or for `main` at the commit. On a pull request, `Commit messages`
-(`checks/commit-subject.ts`, in `.github/workflows/commit-messages.yml`, run
-again when the pull request is edited) refuses a commit subject or title that
-names the review instead of the change. SonarCloud project
+request, or for `main` at the commit. On a pull request,
+`.github/workflows/pull-request-text.yml`, run again when the pull request is
+edited, holds two more: `Commit messages` (`checks/commit-subject.ts`) refuses
+a commit subject or title that names the review instead of the change, and
+`Issue checkboxes` (`checks/issue-boxes.ts`, with a read-only token) fails
+while a box on an issue the pull request closes is neither ticked nor
+explained; an edit to the issue does not run it again. SonarCloud project
 `koodauspaja_workbench`: the built-in Sonar way gate, new code the last 30
 days, every language on Sonar way comprehensive, Automatic Analysis off
 (setup 007).

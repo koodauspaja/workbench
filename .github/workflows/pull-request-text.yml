@@ -1,10 +1,12 @@
-# Every commit a pull request adds, and its title, read against the rule that a
-# subject says what changed. Its own workflow, so an edited title is read again:
-# a rerun of an earlier run would read the title it started with.
+# What a pull request says about itself: its commit subjects and title, and
+# the boxes on the issues it closes. Its own workflow, run again when the pull
+# request is edited: a rerun of an earlier run would read the text it started
+# with. An edit to an issue starts nothing, so a late tick needs a rerun.
 #
 # decisions/020-commit-subject-check.md
+# decisions/021-issue-checkbox-check.md
 
-name: Commit messages
+name: Pull request text
 
 on:
   pull_request:
@@ -16,7 +18,7 @@ permissions:
 
 # A newer run of a pull request replaces the older one.
 concurrency:
-  group: commit-messages-${{ github.ref }}
+  group: pull-request-text-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,3 +64,42 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: node checks/commit-subject.ts --subject "$TITLE"
+
+  # The boxes on every issue the pull request closes: none may be both unticked
+  # and unexplained. decisions/021-issue-checkbox-check.md
+  boxes:
+    name: Issue checkboxes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      # An edit brings no code, and Sourcery's summary edits the description, so
+      # an edit is judged by the pull request's author alone.
+      - name: Only the people named in setup 001, and Renovate
+        env:
+          ACTOR: ${{ github.event.action == 'edited' && github.event.pull_request.user.login || github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          for person in "$ACTOR" "$AUTHOR"; do
+            case "$person" in
+              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
+            esac
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Issue checkboxes
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node checks/issue-boxes.ts "$PULL_REQUEST"

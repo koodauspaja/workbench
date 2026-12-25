@@ -57,7 +57,8 @@ These are written so they can move into the plugin unchanged, once it exists.
   a criterion says something happens, make it happen and look. A box that
   cannot be ticked honestly says so on the box:
   `- [ ] The criterion — **not ticked: why**`. Boxes are ticked before the
-  pull request opens, because nothing fails when they are skipped.
+  pull request opens: the `Issue checkboxes` check fails on a bare one, and an
+  edit to the issue does not run it again, so a late tick needs a re-run.
 - **A pull request links its issue with a closing keyword**: `Closes #N`, never
   a bare `#N`; Renovate's pull requests have no issue to link. GitHub also
   reads the keyword in a squash commit body, so a merge that must not close the
@@ -179,8 +180,9 @@ to the others. There are no spec files: the issue is the specification.
 - **Workbench's own settings are the shared presets.** The root `biome.json`
   and `tsconfig.json` only extend `presets/`; a setting changes in the preset.
 - **CI** runs `npm run verify` and SonarCloud's scan on every pull request to
-  `main`, and checks its commit subjects and title against the rule above; a
-  merge needs all three and `Sourcery review`
+  `main`, checks its commit subjects and title against the rule above, and
+  checks the boxes on the issues it closes; a merge needs all four and
+  `Sourcery review`
   (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
   step, and this file names them when they do.
 - **A release** is a version bump in a part's manifest, in a normal pull
