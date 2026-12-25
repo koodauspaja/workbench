@@ -44,7 +44,7 @@ is public; the language; what a comment says and cites; and that new
 behaviour is tested. Where `CLAUDE.md` holds the same convention, the rule is
 its check. Privacy is narrowed to what applies to a repository of tools: no
 email addresses, no real person's details, nothing about a project's actual
-users; text that speaks of users in general is not one.
+users; text about users as a category is not one.
 
 **The comment rules are `CLAUDE.md`'s**: a declaration's doc comment cites a
 record of its own, whatever the file's header cites. Citing records, and
