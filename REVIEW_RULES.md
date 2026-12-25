@@ -22,7 +22,7 @@ what is left.
 | 2 | English in every changed file | `**` | `docs/`, `plugin/`, `.github/` and any folder added later fall through a list of directories |
 | 3 | Comments say what code is for, and cite records; no test name cites an issue | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, `plugin/hooks/**`, and the workflows in `.github/workflows/**` | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. A workflow's comments explain its jobs and cite records like code's (setup 007). Markdown and other YAML are left out: prose, and configuration |
 | 4 | New behaviour has a test | `plugin/**`, `checks/**`, `presets/**` | The parts hold their own tests, so one path covers both the code and the test it asks about |
-| 5 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared; documents and decision records name the projects on purpose. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own releases, which a preset exists to take, are no project's, and not findings |
+| 5 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**` | Only the parts are shared; documents and decision records name the projects on purpose. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
 | 6 | How the repository is run, and the risks it does not have | `**` | Context for every file, since such findings land on scripts, workflows and documents alike |
 
 **Where the two apps differ, the stricter is kept.** Blocks 2, 3 and 4 are
@@ -38,8 +38,9 @@ for a script, not this rule, which cannot see an unchanged file.
 
 **Block 5 is new.** Workbench exists because the apps' copies drifted, and a
 shared script that names one app's paths or terms is how a copy starts again.
-The organisation's own names and workbench's own releases are what every
-project shares, not one project's, so the rule says they are not findings:
+The organisation's own names, and workbench's own where a part names its home
+or a preset takes workbench's releases, are what every project shares, not
+one project's, so the rule says they are not findings:
 Sourcery had raised them, and each was answered as by design
 (`decisions/029-block-5-own-names.md`).
 
