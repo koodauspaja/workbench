@@ -1,0 +1,192 @@
+chore(deps): update parse5 to 8.1.1 so malformed surrogates no longer crash it
+chore(deps): update vite to 8.3.7 for a critical dev-server vulnerability
+chore(deps): update dependency railway to v3.20.3
+fix(deps): update dependency next to v16.5.1
+chore(deps): update dependency @vitejs/plugin-react to v6.3.1
+chore(deps): update dependency @playwright/test to v1.65.2
+chore(deps): update dependency @biomejs/biome to v2.6.10
+fix(deps): update dependency better-auth to v1.7.29
+chore(deps): update vitest monorepo to v5.1.2
+chore(deps): update dependency @types/react to v19.3.3
+chore(deps): update dependency @types/node to v24.19.4
+chore(deps): update dependency @biomejs/biome to v2.6.9
+chore(config): migrate config renovate.json
+fix(deps): update dependency postgres to v4.1.1
+chore(deps): update dependency railway to v3.17.0
+fix(deps): update dependency better-auth to v1.7.27
+chore(deps): update vitest monorepo to v5.1.1
+chore(deps): update dependency npm to v12.2.3
+fix(deps): update dependency better-auth to v1.7.25
+fix(deps): update dependency next to v16.4.6
+chore(deps): update dependency @playwright/test to v1.65.1
+chore(deps): update dependency @vitejs/plugin-react to v6.3.0
+chore(deps): update dependency @biomejs/biome to v2.6.8
+chore(deps): write the lockfile for Tailwind 4.3.5, which Renovate's npm refused
+chore(deps): update tailwindcss monorepo to v4.3.5
+test: check Railway's npm install against the version CI pins, so npm bumps pass
+chore(deps): update dependency npm to v12.2.2
+docs: say a low-risk Renovate fix skips the requested review in steps 7 and 8
+docs: have Sourcery review only a high-risk Renovate fix, and guard its push
+docs: give a Renovate fix the same review as any change, through open-pr
+docs: let a fix to a Renovate pull request go on its own branch, without an issue
+fix(deps): update dependency better-auth to v1.7.18
+fix(deps): update dependency next to v16.4.5
+chore(deps): update dependency @biomejs/biome to v2.6.6
+chore(deps): update dependency @biomejs/biome to v2.6.5
+fix(deps): update dependency better-auth to v1.7.15
+fix(deps): update dependency postgres to v4
+docs: correct the backup's redeploy note, which the next merge disproved
+docs: rely on Railway's crash email to report a failed nightly backup
+test: fail when the backup's deadline or its kill is 0, which timeout reads as none
+chore: stop a nightly backup that runs past an hour, so a hung run cannot block the nights after it
+fix: let the restore drill exit non-zero when it fails, and clear a failed restore's leftover database
+fix: report a restored backup as matching only when both sets of counts exist, and redeploy only after the swap
+fix: sign everyone out of a restored copy, and read the drill's counts across deployments
+fix: stop the backup when its row counts fail, and swap a restore in one transaction
+chore: back up Postgres every night to a private Railway bucket, keeping 14
+fix(deps): update dependency better-auth to v1.7.13
+docs: name the decision record behind the migrations pattern in the exclusions test
+chore: leave migrations out of SonarCloud's coverage, since its SQL analyser counts a function body as lines
+test: name the revision default test for the row it adds, not for rows from before the column
+docs: say a form from a deploy's old version is refused as changed, and why the store raises the revision itself
+test: match the exercise's restored name exactly after Tallenna silti
+test: release a held row only once a session waits on that row's own locks
+fix: keep offering Tallenna silti when a save over a change is refused for a field or the name
+refactor: give adding an exercise a result of its own, without refusals it cannot meet
+fix: save an exercise from the revision its form opened at until its first answer
+test: race a save of an exercise against another on a held row
+docs: say a deploy's old version still replaces an exercise with its own save
+refactor: write the revision trigger's column names unquoted
+feat: raise an exercise's revision in the database for any writer that leaves it unchanged
+fix: save an exercise from the revision its form's values belong to
+feat: refuse saving an exercise changed since its form opened, and save over it only on purpose
+docs: specify that an exercise changed meanwhile is not overwritten, Feature 010
+fix(deps): update dependency better-auth to v1.7.11
+docs: say the liked least's amount still steps when nothing replaces it
+fix: keep the adapt choice as it was sent after a refused new period
+test: catch a swapped liked-best exercise and an unlisted replacement
+refactor: split the adaptation rules into one session's steps and swaps
+feat: adapt a new period to the latest one's marks by fixed rules
+docs: specify a period adapted to the marks, Feature 009
+fix: open the trainer side on the first right password after the child's link
+test: tie each logged accomplishment to the one earned on that load
+docs: say the current week counts once a session is done in it, in Feature 008's criteria
+fix: check an accomplishment's parts in one database rule, and count a streak from the first session done
+feat: give the child a weekly streak and accomplishments, and the parent pauses
+docs: specify streaks and accomplishments, Feature 008
+fix(deps): update dependency better-auth to v1.7.8
+chore(deps): update dependency railway to v3.16.0
+docs: repair a lockfile from npm's cache, offline, so allow-remote reaches no host
+docs: run the lockfile repair command only when every tarball is from the registry
+chore: record Tailwind's bundled wasm dependencies in the lockfile
+test: fail the progress fixtures when an exercise stays in its session
+feat: show the child their progress, and the parent each session's mark
+docs: specify the child's progress, Feature 007
+test: check the previous period shows none of its blocks or exercises
+fix: refuse a mark's pick whose exercise leaves the session while it saves
+feat: let the child mark a session after training
+docs: specify marking a session after training, Feature 006
+fix: flatten the notebook read, re-export the back link, cite the notebook's records
+docs: note in spec 001 that Feature 005 replaces the child's placeholder
+test: check the notebook shows the library's rename and the parent's edit
+feat: show the child the period to copy into the notebook
+docs: specify the notebook view of a period, Feature 005
+docs: make a commit subject that says what changed a hard rule
+chore: commit the SonarLint binding to the SonarCloud project
+docs: name the extra time, not a position, in Block 4's move example
+docs: say one action undoes the second time a request applies
+docs: tell Sourcery a request the parent sends again is their own
+fix: answer the fifth Sourcery round on periods and sessions
+fix: answer the fourth Sourcery round on periods and sessions
+test: fail fast when a held race test's write fails or its act never waits
+fix: answer the third Sourcery round on periods and sessions
+fix: answer the second Sourcery round on periods and sessions
+fix: read form fields with formText and wait on the lock in the race test
+feat: build periods and sessions by hand on the trainer side
+docs: list the block tables' timestamps in spec 004
+docs: specify periods and sessions built by hand, Feature 004
+docs: say the dashboard is pasted by hand once a rule change merges
+docs: keep the repository's migrations and scripts in Block 4's scope
+docs: tell Sourcery how the parent's input and the parent's writes are used
+docs: name Sourcery's plan once, in setup 004's This project line
+docs: take Sourcery's size cap from the plan setup 004 names
+fix: refuse a deadlock as the name in use, a lone surrogate, and both amounts' rules
+fix: count pasted line breaks as sent, and break ties in the import's order
+fix: insert an import in two statements by name, and check its size as sent
+feat: import exercises from a JSON file or pasted text
+docs: specify the exercise import, Feature 003
+refactor: pick the library's empty message before rendering it
+test: reach another parent's real exercise, and keep the place filter in the address
+fix: share the not-found text, and test two saves of one exercise at once
+fix: fit the library's pages to the checked exercise, and show a save as saved
+feat: keep the exercise library on the trainer side
+feat: add the exercise library's data: labels, rules and store (#46)
+docs: say the trainer password command refuses once a second adult signs in
+fix: keep no client address with a session
+fix: keep an unlock's later end when a correct password lands out of order
+fix: never move an unlock's end back, and count a password by its characters
+feat: open the trainer side with the app's own password
+docs: specify the trainer side, Feature 001
+docs: number features from 001, apart from their issue numbers
+test: name both problems in the history check's every-problem test
+fix: read both sides of the migration history through git, against main only
+chore: fail CI when a migration main already has changes (#25)
+docs: write the dump owner-only and atomically, and check it table by table (#31)
+docs: document a manual dump of the Railway database, and postpone backups (#31)
+test: check the refresh-token fields are dropped too (#29)
+fix: require Google's verification, and check the allowlist on every request (#29)
+fix: store no Google profile picture, and clear SonarCloud's seven issues (#29)
+fix: say a changed allowlist needs a redeploy, and stop the unit tests reading .env (#29)
+docs: add setup 011, sign-in, and decision 029 (#29)
+chore: declare the sign-in variables on Railway and in .env.example (#29)
+feat: sign in with Google, for the addresses on an allowlist only (#29)
+chore: add Better Auth's tables in the first migration, create_auth_tables (#29)
+fix: wait at most five minutes for a migration lock, and redeploy on public/ (#26)
+fix: migrate under an advisory lock, and test the health route against Postgres (#26)
+docs: add setup 010, Railway, the infrastructure page and decision 026 (#26)
+chore: declare the Railway project in .railway/railway.ts (#26)
+chore: close idle database connections after 20 seconds, so the app can sleep (#26)
+feat: add /api/health, answering whether the database answers and which commit runs (#26)
+docs: describe the unlisted-migration and query-string refusals, and widen the env check (#23)
+fix: report the local Postgres healthy only once the test database exists (#23)
+test: check that .env.example names every variable the code reads, with no real value (#23)
+fix: refuse a test URL with a query string, and a SQL file the journal does not list (#23)
+fix: guard the test database by host, and give migrations a client of their own (#23)
+chore: set up Postgres with Drizzle, named migrations and integration tests (#23)
+chore: hold every action update for approval, and releases with no timestamp (#20)
+chore: hold the SonarCloud action for approval and propose only even Node lines (#20)
+chore: hold back releases younger than two weeks and Node majors (#20)
+chore: keep dependencies current with Renovate (#20)
+fix: fail the Sonar gate when new_lines is sent but unreadable (#18)
+fix: pass the Sonar gate for a pull request with no analysed lines (#18)
+chore: tell Sourcery the repository has one writer (#18)
+docs: point setup 005's required checks at the three CI checks setup 007 adds (#16)
+docs: say CI passes only for the people named in setup 001 (#16)
+fix: exclude tests from Sonar's main sources again, so they are indexed once (#16)
+chore: read SonarCloud's real answer and keep the token away from dependencies (#16)
+chore: hold SonarCloud to zero new issues, duplication and hotspots (#16)
+chore: run CI and SonarCloud on every pull request to main (#16)
+chore: type-check .cts files and name Node 25 as the one unsupported line (#14)
+chore: pin .nvmrc to 24.16.0 and count .cts files as source (#14)
+chore: test the current build end to end and enforce the Node and npm versions (#12)
+chore: initialise the Next.js app with strict types, Biome, Vitest and Playwright (#12)
+chore: chain the direct-push test and read back every ruleset setting (#10)
+chore: rate edits to merge rules as high risk and push rebases to the PR's own branch (#10)
+chore: stop a conflicted rebase from being pushed and require a reviewed baseline (#10)
+docs: set every merge method explicitly in setup 005 (#10)
+chore: protect main with a ruleset and merge by rebase (#10)
+Merge pull request #9 from koodauspaja/chore/8-self-review
+chore: make start-work stop on a missing card and record the self-review (#8)
+chore: add a self-review skill and run it before every pull request (#8)
+Merge pull request #7 from koodauspaja/chore/6-sourcery-review
+chore: forbid editing real people's data and harden the review gate (#6)
+chore: scope the spec-drift rule and widen the privacy checks (#6)
+chore: tighten the Sourcery gate and add risk levels (#6)
+docs: record the repository's own Sourcery settings (#6)
+chore: keep three Sourcery rule blocks (#6)
+chore: add Sourcery review rules and the merge gate (#6)
+Merge pull request #5 from koodauspaja/chore/003-templates-and-agent-rules
+chore: add templates, CLAUDE.md and the first skills (#4)
+Merge pull request #3 from koodauspaja/docs/002-project-board
+docs: add 002 project board setup
+chore: initial repository setup

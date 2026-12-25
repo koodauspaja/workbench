@@ -179,7 +179,8 @@ to the others. There are no spec files: the issue is the specification.
 - **Workbench's own settings are the shared presets.** The root `biome.json`
   and `tsconfig.json` only extend `presets/`; a setting changes in the preset.
 - **CI** runs `npm run verify` and SonarCloud's scan on every pull request to
-  `main`; a merge needs both and `Sourcery review`
+  `main`, and checks its commit subjects and title against the rule above; a
+  merge needs all three and `Sourcery review`
   (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
   step, and this file names them when they do.
 - **A release** is a version bump in a part's manifest, in a normal pull
