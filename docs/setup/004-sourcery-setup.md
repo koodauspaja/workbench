@@ -107,7 +107,7 @@ says why each block exists and why its paths are what they are.
 
 **Block 5**: `plugin/**,checks/**,presets/**`
 ```
-- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values, whether footy-trends', treenivihko's or any other's. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding.
+- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values, whether footy-trends', treenivihko's or any other's. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
 ```
 
 **Block 6**: `**`
