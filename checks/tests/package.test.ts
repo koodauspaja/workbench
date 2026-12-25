@@ -13,9 +13,32 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+/**
+ * Workbench's root folder.
+ *
+ * decisions/033-publish-checks.md
+ */
 const root = resolve(import.meta.dirname, "../..");
+
+/**
+ * A JSON file under workbench's root, parsed.
+ *
+ * decisions/033-publish-checks.md
+ */
 const read = (path: string) => JSON.parse(readFileSync(join(root, path), "utf8"));
+
+/**
+ * The checks package's manifest.
+ *
+ * decisions/033-publish-checks.md
+ */
 const checks = read("checks/package.json");
+
+/**
+ * Workbench's own manifest, whose dependencies and Node the package's follow.
+ *
+ * decisions/033-publish-checks.md
+ */
 const workbench = read("package.json");
 
 describe("checks/package.json", () => {
@@ -37,6 +60,7 @@ describe("checks/package.json", () => {
     expect(checks.files).toEqual(["dist", "README.md"]);
     expect(existsSync(join(root, "checks/README.md"))).toBe(true);
     expect(checks.keywords.length).toBeGreaterThan(0);
+    for (const keyword of checks.keywords) expect(keyword).toMatch(/^[a-z0-9-]+$/);
     expect(checks.publishConfig).toEqual({ access: "public" });
     expect(checks.engines).toEqual({ node: workbench.engines.node });
   });

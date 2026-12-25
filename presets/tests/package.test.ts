@@ -9,7 +9,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+/**
+ * The presets' folder.
+ *
+ * decisions/037-package-readmes.md
+ */
 const folder = resolve(import.meta.dirname, "..");
+
+/**
+ * The presets' manifest.
+ *
+ * decisions/037-package-readmes.md
+ */
 const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
 
 describe("presets/package.json", () => {
