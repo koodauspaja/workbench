@@ -16,6 +16,10 @@ writes its GitHub release. The workflow arrives with the clone.
 Release tags are `<name>--v<version>`: `presets--v0.1.0`, `checks--v…`,
 `workbench--v…`, the shape Claude Code reads a plugin's versions from.
 
+Each part ships with a `README.md` saying what it is and how a project uses
+it, and an npm part names `keywords` for npm's search, from its first release;
+each part's tests fail without them.
+
 | What | Where |
 |---|---|
 | The workflow | `.github/workflows/release.yml` |

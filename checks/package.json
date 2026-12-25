@@ -1,7 +1,16 @@
 {
   "name": "@koodauspaja/checks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Checks koodauspaja's projects share: the strict SonarCloud gate, commit subjects, and the boxes on a pull request's issues.",
+  "keywords": [
+    "sonarcloud",
+    "quality-gate",
+    "commit-message",
+    "github",
+    "checkbox",
+    "github-actions",
+    "ci"
+  ],
   "license": "MIT",
   "type": "module",
   "repository": {
