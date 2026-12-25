@@ -73,6 +73,30 @@ gh api graphql -f query='mutation { updateProjectV2Field(input: {
 
 Project → **Settings** → **Status** does the same by hand.
 
+**A card is moved by its column's option id: read the ids, never remember
+them.** This prints them:
+
+```bash
+gh project field-list <number> --owner <your-org> --format json \
+  | jq '.fields[] | select(.name == "Status") | .options'
+```
+
+```bash
+gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {
+  projectId: "<project-id>", itemId: "<card-id>", fieldId: "<status-field-id>",
+  value: { singleSelectOptionId: "<option-id>" } }) { projectV2Item {
+    fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } }'
+```
+
+A wrong option id fails with `The single select option Id does not belong to
+the field`, and the card stays where it was. `gh` exits 1 and prints the error
+on its output too, even with its errors hidden and one field picked from the
+answer; but whatever loses its exit code carries on as if the card had moved:
+a chain joined by `;`, an `|| true`, or a pipe into `jq` without
+`set -o pipefail`, which prints `null` and succeeds. Check the exit code, and
+that the column the answer names is the one meant: another column's id is
+accepted just as well.
+
 ## Step 3 — Show it as a board
 
 A new project opens as a table named `View 1`. Rename it `Board` and give it
@@ -166,6 +190,17 @@ gh label create presets --repo <your-org>/<your-repo> --color 1d76db \
 ```
 
 A setup step touches no part, so it carries only `chore`.
+
+**Spell labels from these tables.** `gh issue edit --add-label` refuses a label
+that does not exist (`'chroe' not found`, exit 1), but GitHub's REST API,
+`POST repos/<your-org>/<your-repo>/issues/<issue>/labels`, creates it without a
+word, grey and with no description, and adds it to the issue. A new label is
+made on purpose, with its colour and what it covers:
+
+```bash
+gh label create <name> --repo <your-org>/<your-repo> --color <rrggbb> \
+  --description "<what it covers>"
+```
 
 ---
 
