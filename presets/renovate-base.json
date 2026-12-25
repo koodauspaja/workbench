@@ -56,9 +56,14 @@
     },
     {
       "description": [
-        "workbench's own releases are proposed as soon as they exist: each was reviewed and merged in workbench, and the 14-day age is for releases nobody here has read. decisions/025-releases.md"
+        "workbench's own releases are proposed as soon as they exist: each was reviewed and merged in workbench, and the 14-day age is for releases nobody here has read. decisions/025-releases.md decisions/027-release-tool.md"
       ],
-      "matchPackageNames": ["@koodauspaja/presets", "@koodauspaja/checks", "koodauspaja/workbench"],
+      "matchPackageNames": [
+        "@koodauspaja/presets",
+        "@koodauspaja/checks",
+        "@koodauspaja/release",
+        "koodauspaja/workbench"
+      ],
       "minimumReleaseAge": null
     },
     {

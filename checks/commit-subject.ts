@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * `koodauspaja-commit-subject --message <file> | --subject <text> |
  * <base>..<head>`, run from source in workbench: refuses a subject that names
@@ -8,7 +9,7 @@
  * decisions/033-publish-checks.md
  */
 
+import { runWhenMain } from "../shared/command.ts";
 import { startCheck } from "./commit-subject-steps.ts";
-import { runWhenMain } from "./lib/command.ts";
 
 runWhenMain(import.meta.main, startCheck);

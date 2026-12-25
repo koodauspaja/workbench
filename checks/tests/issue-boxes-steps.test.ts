@@ -6,8 +6,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Output, ReadJson } from "../../shared/command.ts";
 import { checkBoxes, isRepository, runCheck, startCheck, USAGE } from "../issue-boxes-steps.ts";
-import type { Output, ReadJson } from "../lib/command.ts";
 
 const HERE = "koodauspaja/workbench";
 const ENV = { GITHUB_REPOSITORY: HERE };

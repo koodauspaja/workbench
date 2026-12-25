@@ -1,0 +1,38 @@
+{
+  "name": "@koodauspaja/release",
+  "version": "0.0.0",
+  "description": "Releases a project's parts: each part's next version from its commits, the release pull request with versions and changelogs written, then publishing, tagging and the GitHub release.",
+  "keywords": [
+    "release",
+    "semver",
+    "changelog",
+    "conventional-commits",
+    "monorepo",
+    "npm-publish",
+    "github-release"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koodauspaja/workbench.git",
+    "directory": "release"
+  },
+  "homepage": "https://github.com/koodauspaja/workbench/tree/main/release",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "koodauspaja-next-version": "dist/release/next-version.js",
+    "koodauspaja-release": "dist/release/release.js",
+    "koodauspaja-release-pr": "dist/release/release-pr.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

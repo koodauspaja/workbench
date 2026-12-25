@@ -78,8 +78,8 @@ interface still counts: a finding that is wrong for the code is ignored in
 project being public, and names every finding it fails on.
 
 Coverage needs no Sonar limit: the first check already fails below 100%.
-SonarCloud measures coverage over the same files as Vitest, the three parts,
-so the two cannot disagree.
+SonarCloud measures coverage over the same files as Vitest, the parts and the
+code they share, so the two cannot disagree.
 
 **Both checks run only for the people named in setup 001's
 `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, and for Renovate**: both the

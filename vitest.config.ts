@@ -1,16 +1,18 @@
 /**
- * Unit tests across the three parts, with coverage held at 100% on every
- * metric. A source file in a part counts even when no test imports it. Tests
- * live in each part's own `tests/` folder as `*.test.*`; a test file anywhere
- * else, or named otherwise, does not run, and counts as uncovered source.
+ * Unit tests across the parts and the code they share, with coverage held at
+ * 100% on every metric. A source file there counts even when no test imports
+ * it. Tests live in each folder's own `tests/` folder as `*.test.*`; a test
+ * file anywhere else, or named otherwise, does not run, and counts as
+ * uncovered source.
  *
  * decisions/011-project-init.md
  * decisions/033-publish-checks.md
+ * decisions/027-release-tool.md
  */
 
 import { defineConfig } from "vitest/config";
 
-const parts = "{plugin,checks,presets}";
+const parts = "{plugin,checks,presets,release,shared}";
 const extensions = "{ts,tsx,mts,cts,js,mjs,cjs}";
 const testFiles = `${parts}/tests/**/*.test.${extensions}`;
 

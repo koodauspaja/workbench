@@ -20,7 +20,7 @@ read, and on an API that does not answer within 30 seconds.
 A job that holds a token installs nothing, so no package's code runs beside it.
 The Sonar gate and the commit-subject check need none of the package's
 dependencies, so such a job fetches the package alone, at the version and hash
-the project's lockfile records, and runs the check's file from it:
+the project's lockfile records, and runs the check's command from it:
 
 ```yaml
 - name: Nothing in SonarCloud
@@ -40,8 +40,11 @@ the project's lockfile records, and runs the check's file from it:
     [ "$fetched" = "$locked" ] || { echo "::error::@koodauspaja/checks@$version is not the one package-lock.json records"; exit 1; }
     tar -xzf "$tarball" -C "$RUNNER_TEMP"
     cd "$project"
-    node "$RUNNER_TEMP/package/dist/sonar-gate.js" "$PULL_REQUEST"
+    node "$RUNNER_TEMP/package/$(node -p "require('$RUNNER_TEMP/package/package.json').bin['koodauspaja-sonar-gate']")" "$PULL_REQUEST"
 ```
+
+The last line reads the check's file from the package's own manifest, so a
+later release that moves it breaks nothing.
 
 The version must be a release's, and npm runs outside the checkout with npm's
 registry named, reading no `.npmrc` of the project's, so a change to the

@@ -69,15 +69,18 @@ without the 14-day wait (setup 009).
 
 ## Releases
 
-`.github/workflows/release.yml`, on every push to `main`: each part whose
-manifest names a version not yet tagged is published, tagged
-`<name>--v<version>` and given a GitHub release. npm organisation
-`koodauspaja`, free public plan; `@koodauspaja/presets` and
-`@koodauspaja/checks` are published by trusted publishing from that workflow,
-with publishing by token disallowed. The checks are built to JavaScript first,
-in a job of the workflow that can write nothing, and published with one
-command per check. The plugin `workbench`, in the marketplace `koodauspaja`,
-is released from its first feature (setup 009).
+A release is the pull request `npm run release:pr` opens, with each changed
+part's version and changelog entry; it has no issue and no card.
+`.github/workflows/release.yml`, on every push to `main`, runs the release
+tool from source (`node release/release.ts`): each part listed in
+`release-parts.json` whose manifest names a version not yet released is
+published, tagged `<name>--v<version>` and given a GitHub release from its
+`CHANGELOG.md`. npm organisation `koodauspaja`, free public plan;
+`@koodauspaja/presets`, `@koodauspaja/checks` and `@koodauspaja/release` are
+published by trusted publishing from that workflow, with publishing by token
+disallowed. The checks and the release tool are built to JavaScript first, in
+a job of the workflow that can write nothing. The plugin `workbench`, in the
+marketplace `koodauspaja`, is released from its first feature (setup 009).
 
 ## Sourcery
 

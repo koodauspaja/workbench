@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GITHUB_API, githubReader } from "../../lib/github.ts";
+import { GITHUB_API, githubReader } from "../github.ts";
 
 const HEADERS = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
 

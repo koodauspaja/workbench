@@ -1,0 +1,234 @@
+/**
+ * Reading each part from a real repository, and the print command.
+ *
+ * decisions/027-release-tool.md
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  defaultDeps,
+  gitOutput,
+  isRef,
+  mergedTags,
+  partCommits,
+  partState,
+  planAt,
+  readOptions,
+  runCommand,
+  settingsAt,
+  showFile,
+  startCommand,
+  USAGE,
+} from "../next-version-steps.ts";
+import type { PartSettings } from "../settings.ts";
+import { makeRepo, manifest, type Repo, recorder } from "./repo.ts";
+
+/**
+ * The settings the test repository keeps: one part, `app`, its tests left out.
+ *
+ * decisions/027-release-tool.md
+ */
+const SETTINGS = JSON.stringify({
+  repository: "example/project",
+  parts: [
+    { folder: "app", exclude: ["app/tests"] },
+    { folder: "lib", tagPrefix: "lib-" },
+  ],
+});
+
+/**
+ * The `app` part as the settings read it.
+ *
+ * decisions/027-release-tool.md
+ */
+const app: PartSettings = {
+  folder: "app",
+  manifest: "app/package.json",
+  paths: ["app"],
+  exclude: ["app/tests"],
+  tagPrefix: null,
+};
+
+let repo: Repo;
+
+beforeEach(() => {
+  repo = makeRepo();
+  repo.commit("feat: start the app (#1)", {
+    "release-parts.json": SETTINGS,
+    "app/package.json": manifest("@example/app", "0.0.0"),
+    "app/index.js": "1",
+  });
+});
+
+afterEach(() => {
+  repo.remove();
+  vi.restoreAllMocks();
+});
+
+/**
+ * Dependencies running git in the test repository.
+ *
+ * decisions/027-release-tool.md
+ */
+const deps = () => ({ git: repo.git, today: () => "2026-12-25" });
+
+describe("reading git", () => {
+  it("runs the test repository's git, failing the test when git fails", () => {
+    expect(() => repo.run("no-such-command")).toThrow("git no-such-command:");
+  });
+
+  it("answers git's output, and throws with what git said", () => {
+    expect(gitOutput(repo.git, ["rev-parse", "--abbrev-ref", "HEAD"]).trim()).toBe("main");
+    expect(() => gitOutput(repo.git, ["rev-parse", "nowhere"])).toThrow("git rev-parse failed:");
+  });
+
+  it("reads a file at a commit, or nothing when it has none", () => {
+    expect(showFile(repo.git, "HEAD", "app/index.js")).toBe("1");
+    expect(showFile(repo.git, "HEAD", "app/none.js")).toBeNull();
+  });
+
+  it("lists a part's commits after a tag, oldest first, its excluded paths, other paths and merges aside", () => {
+    repo.run("tag", "app--v0.1.0");
+    repo.commit("fix: mend the app (#2)\n\nWhy it was wrong.", { "app/index.js": "2" });
+    repo.commit("test: cover the app", { "app/tests/a.test.js": "t" });
+    repo.commit("chore: elsewhere", { "other.txt": "x" });
+    repo.run("switch", "--quiet", "-c", "side");
+    repo.commit("feat: on a side branch (#3)", { "app/side.js": "s" });
+    repo.run("switch", "--quiet", "main");
+    repo.commit("docs: say how (#4)", { "app/README.md": "r" });
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge branch 'side'", "side");
+    expect(partCommits(repo.git, "app--v0.1.0", "HEAD", app)).toEqual([
+      { subject: "fix: mend the app (#2)", body: "Why it was wrong." },
+      { subject: "feat: on a side branch (#3)", body: "" },
+      { subject: "docs: say how (#4)", body: "" },
+    ]);
+    expect(partCommits(repo.git, null, "HEAD", app)).toHaveLength(4);
+  });
+
+  it("lists only the tags a commit contains", () => {
+    repo.run("tag", "app--v0.1.0");
+    repo.run("switch", "--quiet", "-c", "side");
+    repo.commit("chore: side", { "app/x.js": "x" });
+    repo.run("tag", "app--v9.0.0");
+    repo.run("switch", "--quiet", "main");
+    expect(mergedTags(repo.git, "HEAD")).toEqual(["app--v0.1.0"]);
+  });
+
+  it("reads the settings at a commit, and throws without them", () => {
+    expect(settingsAt(repo.git, "HEAD").repository).toBe("example/project");
+    repo.commit("chore: drop the settings", {});
+    repo.run("rm", "--quiet", "release-parts.json");
+    repo.run("commit", "--quiet", "-m", "chore: drop them");
+    expect(() => settingsAt(repo.git, "HEAD")).toThrow("HEAD has no release-parts.json");
+  });
+});
+
+describe("partState", () => {
+  it("has nothing for a part without a manifest", () => {
+    const lib = {
+      ...app,
+      folder: "lib",
+      manifest: "lib/package.json",
+      paths: ["lib"],
+      exclude: [],
+    };
+    expect(partState(repo.git, "HEAD", lib, [])).toMatchObject({ manifest: null, released: [] });
+  });
+
+  it("reads the commits since the latest release, and since the latest stable one apart", () => {
+    repo.run("tag", "app--v0.1.0");
+    repo.commit("feat: add (#2)", { "app/index.js": "2" });
+    repo.run("tag", "app--v0.2.0-rc.1");
+    repo.commit("fix: mend (#3)", { "app/index.js": "3" });
+    const tags = mergedTags(repo.git, "HEAD");
+    const state = partState(repo.git, "HEAD", app, tags);
+    expect(state.sinceLatest.map((commit) => commit.subject)).toEqual(["fix: mend (#3)"]);
+    expect(state.sinceStable.map((commit) => commit.subject)).toEqual([
+      "feat: add (#2)",
+      "fix: mend (#3)",
+    ]);
+  });
+});
+
+describe("planAt", () => {
+  it("plans every part at a commit", () => {
+    const { settings, plans } = planAt(repo.git, "HEAD", null, "2026-12-25");
+    expect(settings.parts).toHaveLength(2);
+    expect(plans.map((plan) => plan.status)).toEqual(["release", "no-manifest"]);
+  });
+});
+
+describe("readOptions", () => {
+  it("reads the flags and a commit, HEAD by default", () => {
+    expect(readOptions([])).toEqual({ json: false, pre: null, ref: "HEAD", dryRun: false });
+    expect(readOptions(["--json", "--pre", "rc", "origin/main", "--dry-run"])).toEqual({
+      json: true,
+      pre: "rc",
+      ref: "origin/main",
+      dryRun: true,
+    });
+  });
+
+  it.each([[["--pre"]], [["--pre", "1"]], [["a", "b"]], [["--bogus"]], [["a..b"]]])(
+    "refuses %j",
+    (args) => {
+      expect(readOptions(args)).toBeNull();
+    }
+  );
+
+  it("takes a ref git cannot read as an option or a range", () => {
+    expect(isRef("main~2")).toBe(true);
+    expect(isRef("-p")).toBe(false);
+    expect(isRef("a..b")).toBe(false);
+  });
+});
+
+describe("runCommand", () => {
+  const run = (args: string[], output = recorder()) =>
+    [runCommand(["node", "next-version", ...args], deps(), output), output] as const;
+
+  it("prints each part's plan", () => {
+    const [code, output] = run([]);
+    expect(code).toBe(0);
+    expect(output.outs).toEqual([
+      "@example/app: never released -> 0.1.0",
+      "  the first release is 0.1.0",
+      "  feature: Start the app (#1)",
+      "lib: no manifest at lib/package.json yet",
+    ]);
+  });
+
+  it("prints the plans as JSON", () => {
+    const [code, output] = run(["--json"]);
+    expect(code).toBe(0);
+    expect(JSON.parse(output.outs.join("\n"))[0]).toMatchObject({
+      status: "release",
+      next: "0.1.0",
+    });
+  });
+
+  it.each([[["--bogus"]], [["--dry-run"]]])("prints its usage for %j", (args) => {
+    const [code, output] = run(args);
+    expect([code, output.errs]).toEqual([1, [USAGE]]);
+  });
+
+  it("says why it could not plan", () => {
+    const [code, output] = run(["nowhere"]);
+    expect(code).toBe(1);
+    expect(output.errs[0]).toMatch(/^Could not plan the release: git ls-tree failed:/);
+  });
+});
+
+describe("the defaults", () => {
+  it("runs git and reads today's date", () => {
+    expect(defaultDeps.git(["--version"]).stdout).toMatch(/^git version/);
+    expect(defaultDeps.today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("runs on this process's arguments", async () => {
+    vi.spyOn(process, "argv", "get").mockReturnValue(["node", "next-version", "--bogus"]);
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    expect(await startCommand()).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});

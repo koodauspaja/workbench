@@ -2,28 +2,32 @@
 
 ## Goal
 
-Each part is released with its own version, and other projects install a
-pinned version and take updates through Renovate. A release is a version bump
-in a normal pull request: merging it tags the version, publishes it, and
-writes its GitHub release. The workflow arrives with the clone.
+Each part is released with its own version and changelog, and other projects
+install a pinned version and take updates through Renovate. A release is the
+pull request the release tool opens, with each changed part's version computed
+from its commits: merging it publishes each part, tags it, and writes its
+GitHub release. The workflow and the tool arrive with the clone.
 
 | Part | Published as | A project pins it in |
 |---|---|---|
 | `presets/` | npm `@koodauspaja/presets`; the Renovate preset by tag | `package.json`, and `renovate.json`'s `extends` |
 | `checks/` | npm `@koodauspaja/checks`, built to JavaScript, one command per check | `package.json` |
+| `release/` | npm `@koodauspaja/release`, built to JavaScript, one command per step of a release | `package.json` |
 | `plugin/` | the Claude Code plugin `workbench`, from its first feature | `.claude/settings.json`, by release tag |
 
 Release tags are `<name>--v<version>`: `presets--v0.1.0`, `checks--v…`,
-`workbench--v…`, the shape Claude Code reads a plugin's versions from.
+`release--v…`, `workbench--v…`, the shape Claude Code reads a plugin's
+versions from.
 
 Each part ships with a `README.md` saying what it is and how a project uses
-it, and an npm part names `keywords` for npm's search, from its first release;
-each part's tests fail without them.
+it, and a `CHANGELOG.md` the release tool writes; an npm part names `keywords`
+for npm's search, from its first release; each part's tests fail without them.
 
 | What | Where |
 |---|---|
 | The workflow | `.github/workflows/release.yml` |
-| A part's version | its manifest: `presets/package.json`, `checks/package.json`, `plugin/.claude-plugin/plugin.json` |
+| The parts, as the release tool reads them | `release-parts.json` |
+| A part's version | its manifest: `presets/package.json`, `checks/package.json`, `release/package.json`, `plugin/.claude-plugin/plugin.json` |
 
 ---
 
@@ -42,7 +46,8 @@ In the browser:
 npm sets up trusted publishing (Step 3) only for a package that exists, so the
 first version of each package is a placeholder, published once by hand from a
 folder outside the repository that holds only this `package.json` (shown for
-the presets; the checks' is the same with its name and folder):
+the presets; the checks' and the release tool's are the same with their name
+and folder):
 
 ```json
 {
@@ -107,35 +112,42 @@ deleting one is refused, for everyone.
 
 ## Step 5 — Make a release
 
-1. In a pull request, raise the version in the part's manifest. Patch, minor
-   or major is chosen by whoever makes the release, until a tool computes it
-   from the commits. Below 1.0.0 a breaking change raises the minor; 1.0.0 is
-   a decision that the part is stable.
-2. Merge it, as any pull request.
-3. `Release` runs on the push to `main`. It first builds the checks to
-   JavaScript in a job that can write nothing, since Node runs no TypeScript
-   from an installed package. Then, for each part whose version has no tag
-   yet, it publishes an npm part, tags the merge `<name>--v<version>`, and
-   creates the GitHub release with notes GitHub writes from the pull requests
-   merged since the part's previous release (a part's first release says only
-   that). A part already released is skipped, so a rerun finishes what a
-   failed run started.
+1. From a clone of `main`, with GitHub's CLI signed in:
 
-**The workflow's limits**, until the release tool handles them with tests:
+   ```bash
+   npm run release:pr -- --dry-run
+   npm run release:pr
+   ```
 
-- Release a part one version bump at a time. GitHub keeps one waiting release
-  run and cancels an older waiting one, so a second bump of the same part
-  merged while the first still waits would leave the first unreleased.
-- Rerun a failed release before the part's next bump. Rerun after a newer
-  version is out, an npm part that never reached npm is refused there, below
-  `latest`, and the run stops with nothing tagged and the later parts not
-  reached; one already on npm, or the plugin, which has no npm step, is tagged
-  and given a GitHub release as an older version.
-- No pre-release versions (`1.0.0-rc.1`): the workflow orders tags with
-  `sort -V`, which puts `1.0.0` before them.
-- Never create a `<name>--v…` tag by hand. The workflow takes an existing tag
-  as the release's, whatever commit it points at, and the ruleset lets nobody
-  delete one, so a stray tag stays for good.
+   The first shows each part's next version, why, and the changes going into
+   it; the second opens the release pull request, committing each changed
+   part's new version and changelog entry on a branch of its own. The version
+   follows the commits since the part's latest release: a breaking change
+   raises the major, below 1.0.0 the minor; a `feat` the minor; anything else
+   the patch (`release/README.md`). The working tree is left as it is.
+   `-- --pre rc` makes a pre-release.
+2. Merge it, as any pull request. It has no issue: a release holds only what
+   came through its own.
+3. `Release` runs on the push to `main`. It first builds the checks and the
+   release tool to JavaScript in a job that can write nothing, since Node runs
+   no TypeScript from an installed package. Then the release tool, run from
+   source, publishes each npm part whose version is not yet released, tags
+   the merge `<name>--v<version>`, and creates the GitHub release from the
+   part's changelog entry.
+
+What the release tool handles, with a test each:
+
+- A rerun finishes what a failed run started: what is published, tagged or
+  released is not done again.
+- A version below one already released is refused, and the other parts are
+  still released.
+- A pre-release (`1.0.0-rc.1`) is ordered before its release, published under
+  npm's `next` dist-tag, never `latest`, and marked as a pre-release on GitHub.
+- An existing tag is finished from a later commit only while the part's files
+  are as tagged; otherwise the part is refused.
+- No release pull request opens while a version in a manifest is not yet
+  released, so no version bump waits behind another: GitHub keeps one waiting
+  release run and cancels an older waiting one.
 
 Check it:
 
@@ -185,7 +197,18 @@ npm install --save-dev --save-exact @koodauspaja/checks
 Each command takes the arguments its check takes in workbench. A CI job that
 holds a secret installs nothing: it fetches the package alone, at the version
 and hash `package-lock.json` records, and runs the Sonar gate or the
-commit-subject check from it, as the package's `README.md` shows. The
+commit-subject check from it, as the package's `README.md` shows.
+
+**The release tool:**
+
+```bash
+npm install --save-dev --save-exact @koodauspaja/release
+```
+
+The project lists its parts in `release-parts.json` at its root, opens a
+release with `npx koodauspaja-release-pr`, and runs `koodauspaja-release` in
+its release workflow, fetching the package alone, as the package's
+`README.md` shows. The
 issue-box check reads Markdown with the package's parser, so it runs where the
 package is installed.
 
@@ -211,8 +234,8 @@ Renovate preset proposes the next tag:
 - [ ] The npm organisation exists, and each package has trusted publishing
       with tokens disallowed
 - [ ] The release-tag ruleset is active
-- [ ] A merged version bump published the package with provenance, tagged it,
-      and created its GitHub release
+- [ ] A merged release pull request published the package with provenance,
+      tagged it, and created its GitHub release from its changelog entry
 
 ## Next
 

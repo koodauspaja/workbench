@@ -1,8 +1,10 @@
-# Releases each part whose manifest names a version not yet released: tags it
-# <name>--v<version>, publishes an npm part, and writes its GitHub release. A
-# release is a version bump merged to main like any other change.
+# Releases each part whose manifest names a version not yet released, with the
+# release tool: publishes an npm part, tags it <name>--v<version>, and writes
+# its GitHub release from its changelog entry. A release is the pull request
+# koodauspaja-release-pr opens, merged to main like any other change.
 #
 # decisions/025-releases.md
+# decisions/027-release-tool.md
 # decisions/033-publish-checks.md
 
 name: Release
@@ -15,17 +17,19 @@ permissions:
   contents: read
 
 # Releases run one at a time. GitHub keeps one waiting run and cancels an older
-# waiting one, so a part is released one version bump at a time.
+# waiting one; koodauspaja-release-pr opens no release while another is
+# unreleased, so no version bump waits behind another.
+# decisions/027-release-tool.md
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  # The checks package's JavaScript, built where nothing can be written: the
-  # build installs packages, and the release job holds write access and npm's
+  # The packages' JavaScript, built where nothing can be written: the build
+  # installs packages, and the release job holds write access and npm's
   # identity token. decisions/033-publish-checks.md
   build:
-    name: Build the checks
+    name: Build the packages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -40,18 +44,23 @@ jobs:
         run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
       - run: npm ci --ignore-scripts
       - run: npm run build:checks
+      - run: npm run build:release
       # Kept for the repository's default time, so re-running only the failed
       # release job, days later, still finds it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: checks-dist
-          path: checks/dist
+          name: builds
+          path: |
+            checks/dist
+            release/dist
           if-no-files-found: error
 
-  # Each part, one after another; a part already released is left as it is, so
-  # a rerun finishes what a failed run started. npm's trusted publishing names
-  # this file, so it keeps its name.
+  # Each part, one after another, by the release tool run from source; a part
+  # already released is left as it is, so a rerun finishes what a failed run
+  # started, and a part refused or failed never stops the others. npm's trusted
+  # publishing names this file, so it keeps its name.
   # decisions/025-releases.md
+  # decisions/027-release-tool.md
   release:
     name: Release changed parts
     needs: build
@@ -67,11 +76,11 @@ jobs:
         with:
           # Every earlier tag, to find each part's previous release.
           fetch-depth: 0
-      # The checks package publishes its build, not its TypeScript.
+      # A package publishes its build, not its TypeScript.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: checks-dist
-          path: checks/dist
+          name: builds
+          path: .
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -84,44 +93,4 @@ jobs:
       - name: Release each part not yet released
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # Releases one part from its manifest: npm, then the tag, then the
-          # GitHub release, each skipped when it already exists.
-          # decisions/025-releases.md
-          release() {
-            local manifest="$1" npm_part="$2"
-            [ -f "$manifest" ] || { echo "$manifest: no manifest yet"; return 0; }
-            local name version tag previous
-            name=$(node -p "require('./$manifest').name.replace(/^@[^/]+\//, '')")
-            version=$(node -p "require('./$manifest').version")
-            tag="${name}--v${version}"
-            # The part's newest tag below this version, wherever this run's tag is.
-            previous=$( (git tag --list "${name}--v*" | grep -vxF "${tag}"; echo "${tag}") \
-              | sort -V | grep -B 1 -xF "${tag}" | grep -vxF "${tag}" || true)
-            if [ "$npm_part" = npm ]; then
-              local package
-              package=$(node -p "require('./$manifest').name")
-              if [ -n "$(npm view "${package}@${version}" version 2>/dev/null)" ]; then
-                echo "${package}@${version} is already on npm"
-              else
-                (cd "$(dirname "$manifest")" && npm publish --ignore-scripts)
-              fi
-            fi
-            if git rev-parse --quiet --verify "refs/tags/${tag}" > /dev/null; then
-              echo "${tag} is already tagged"
-            else
-              git tag "${tag}" "${GITHUB_SHA}"
-              git push origin "refs/tags/${tag}"
-            fi
-            if gh release view "${tag}" > /dev/null 2>&1; then
-              echo "${tag} already has its release"
-            elif [ -n "${previous}" ]; then
-              gh release create "${tag}" --verify-tag --title "${tag}" --generate-notes --notes-start-tag "${previous}"
-            else
-              # Left to itself, GitHub would start from another part's release.
-              gh release create "${tag}" --verify-tag --title "${tag}" --notes "The first release of ${name}."
-            fi
-          }
-          release presets/package.json npm
-          release checks/package.json npm
-          release plugin/.claude-plugin/plugin.json plugin
+        run: node release/release.ts
