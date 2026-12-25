@@ -86,8 +86,8 @@ request, and 40,000 lines per seat per month, pooled. It has reviewed pull reque
 The repository is meant to have settings of its own, not the organisation's,
 though the dashboard has been seen to switch it back to the organisation's;
 it applies the organisation's rules, blocks 1 (secrets), 2 and 3, which every
-`koodauspaja` repository shares, beside its own, blocks 1 (privacy), 4, 5 and
-6; all of them are the text in `docs/setup/004-sourcery-setup.md`, explained in
+`koodauspaja` repository shares, beside its own, blocks 1 (privacy), 3 (where a comment's record paths go),
+4, 5 and 6; all of them are the text in `docs/setup/004-sourcery-setup.md`, explained in
 `REVIEW_RULES.md`. Base branch `^main$`; `package-lock.json` is filtered out. Sourcery may not
 approve pull requests.
 

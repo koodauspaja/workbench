@@ -74,7 +74,9 @@ both when its **Also apply organization rules** is on. Sourcery does not
 document how the two combine, so a pull request that breaks one rule of each
 checks it (Step 5). The blocks keep their numbers across the layers; block 1 is
 split, its secrets line the organisation's and its privacy line the
-repository's.
+repository's, and so is block 3: the organisation's says what a comment is
+and is not, and the repository's where its record paths go, which differs
+between the repositories.
 
 **A block's paths must include every file its rule asks about.** Sourcery
 judges a rule from the matching files only, and a rule scoped away from its
@@ -88,11 +90,15 @@ its paths are what they are.
 
 <https://app.sourcery.ai> → **Review Settings** → **Review rules**: the
 organisation's own, which every repository with **Also apply organization
-rules** on runs as well. Replace whatever is there with these three blocks:
+rules** on runs as well. What is here is replaced, so **first** move any
+repository's own rules that live here into that repository, with its **Use
+Organization Settings** (its settings start as a copy of the organisation's,
+Step 3) and **Also apply organization rules** off, and check
+which repositories have either toggle on: they take the new rules at once. Then replace it with these three blocks:
 **Add rule**, paste the patterns into **Path patterns**, comma-separated in the
 one field, and the text into **Rule**, copied exactly; then **Apply changes**.
-A repository's own rules stay in the repository (footy-trends' setup 004 holds
-its own).
+A repository's own rules, where its comments' record paths go among them, stay
+in the repository.
 
 **Block 1, secrets**: `**`
 ```
@@ -104,10 +110,15 @@ its own).
 - Identifiers, comments, headings, documentation, prose, configuration and tooling settings must be English, in every file this pull request changes. A project's user-facing text is data, not the language of the file: Finnish UI copy quoted in a test, a fixture, an example or a document, in backticks or quotation marks, is not a finding. Project, organisation and repository names such as koodauspaja and treenivihko are names, not Finnish text. Flag Finnish used as the language of a comment, a test name, a heading or an explanation.
 ```
 
-**Block 3**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
+**Block 3, comments**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,.husky/**,plugin/hooks/**,.github/workflows/**`
 ```
-- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show, followed by the paths of the decision records behind it, oldest first. The paths go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in. Flag a doc comment stacked on another, and a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number. Do not flag the order of the paths.
+- A new or changed comment says what the code beside it is for, in one to three lines, or names a constraint the code cannot show, followed by the paths of the decision records behind it, placed as the repository's own rules say; where they say nothing, this rule asks for them in the file's header comment, or on the comment itself in a file with no header, and for no more. Wherever the paths go, a comment inside a declaration whose doc comment cites the records behind it needs none of its own. Flag a doc comment stacked on another, and a changed comment that narrates history (how the code used to work, which pull request or review found something, how a number was measured), cites an issue or pull request number, or describes something other than the code it sits on. Flag a test name that cites an issue or pull request number.
 ```
+
+Once they are applied, remove from each repository that runs them its own
+copies of block 1's secrets line, block 2 and what a comment is, keeping its
+own rule on where a comment's record paths go. A repository moved out turns
+its toggle on first.
 
 ### This repository's rules
 
@@ -122,6 +133,11 @@ The repository's page from Step 3, **Review rules** tab:
 **Block 1, privacy**: `**`
 ```
 - No real email address, and nothing about a project's users, may be introduced or modified. The repository is public. Examples use example.com. A maintainer named in a decision record or a document, and a GitHub username in a setting, are not findings.
+```
+
+**Block 3, where the paths go**: `**/*.ts,**/*.tsx,**/*.js,**/*.mjs,**/*.cjs,**/*.sh,plugin/hooks/**,.github/workflows/**`
+```
+- The paths of a comment's decision records, oldest first, go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in. Do not flag the order of the paths.
 ```
 
 **Block 4**: `plugin/**,checks/**,presets/**`
@@ -158,8 +174,16 @@ project's test is the pull request that adds this document.
 **Check both layers of rules** with a probe pull request, closed without a
 merge: one that breaks a rule of each, such as a comment in Finnish (the
 organisation's block 2) and a real-looking email address in a document (the
-repository's block 1). Each should be raised once: one missing means its layer
-is not running, and one raised twice means a copy of it is in both.
+repository's block 1); and for block 3, split between the two, a comment that
+cites a pull request number, which only the organisation's half asks about,
+and a top-level declaration whose doc comment cites no record, in a file whose
+header cites one, which this repository's half asks about. The Finnish
+comment, the email address and the pull request number should each be raised
+once: one missing means its layer is not running, one raised twice that a copy
+of it is in both. The uncited declaration should be raised, once or by both
+halves; not at all means this repository's block 3 is not running, or the
+organisation's fallback to the header overrode it: the repository's **Review
+rules** tab shows which.
 
 ---
 
@@ -235,7 +259,8 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
 - [ ] The organisation's rules are blocks 1 (secrets), 2 and 3, each with its
       paths
 - [ ] **Also apply organization rules** is on, and the repository's own rules
-      are blocks 1 (privacy), 4, 5 and 6, each with its paths
+      are blocks 1 (privacy), 3 (where the paths go), 4, 5 and 6, each with
+      its paths
 - [ ] Sourcery posted a full review on a pull request, and a probe raised one
       rule of each layer once
 
