@@ -84,7 +84,8 @@ gh project field-list <number> --owner <your-org> --format json \
 ```bash
 gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {
   projectId: "<project-id>", itemId: "<card-id>", fieldId: "<status-field-id>",
-  value: { singleSelectOptionId: "<option-id>" } }) { projectV2Item { id } } }'
+  value: { singleSelectOptionId: "<option-id>" } }) { projectV2Item {
+    fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } }'
 ```
 
 A wrong option id fails with `The single select option Id does not belong to
@@ -92,8 +93,9 @@ the field`, and the card stays where it was. `gh` exits 1 and prints the error
 on its output too, even with its errors hidden and one field picked from the
 answer; but whatever loses its exit code carries on as if the card had moved:
 a chain joined by `;`, an `|| true`, or a pipe into `jq` without
-`set -o pipefail`, which prints `null` and succeeds. Check the exit code, or
-that the answer holds the card's id.
+`set -o pipefail`, which prints `null` and succeeds. Check the exit code, and
+that the column the answer names is the one meant: another column's id is
+accepted just as well.
 
 ## Step 3 — Show it as a board
 
