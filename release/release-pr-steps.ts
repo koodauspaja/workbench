@@ -167,35 +167,33 @@ export function commitFiles(
 }
 
 /**
- * The commit the newest release commit up to `ref` was planned from, and the
- * tree it wrote; `null` when there is none.
+ * The commit the newest release commit in `range` was planned from, and the
+ * tree it wrote; `null` when there is none. The range leaves out the branch
+ * merged into, where an earlier release's commit may be.
  *
  * decisions/027-release-tool.md
  */
-export function releaseCommit(git: Git, ref: string): { base: string; tree: string } | null {
-  const message = gitOutput(git, ["log", "-1", "--format=%B", `--grep=^${TRAILER}`, ref]);
+export function releaseCommit(git: Git, range: string): { base: string; tree: string } | null {
+  const message = gitOutput(git, ["log", "-1", "--format=%B", `--grep=^${TRAILER}`, range]);
   const found = new RegExp(`^${TRAILER}([0-9a-f]+) ([0-9a-f]+)$`, "m").exec(message);
   return found === null ? null : { base: found[1] as string, tree: found[2] as string };
 }
 
 /**
  * Whether the open release pull request's branch `head` holds a changelog,
- * one of `paths`, not as the tool wrote it nor as updating the branch from
- * `ref` brought it, which rebuilding it would drop. Only changelogs: the
- * check holds a manifest to its version.
+ * one of `paths`, not as the tool wrote it, however it changed, which
+ * rebuilding it would drop. Only changelogs: the check holds a manifest to its
+ * version.
  *
  * decisions/027-release-tool.md
  */
 export function editedByHand(git: Git, head: string, ref: string, paths: string[]): boolean {
   const tip = `refs/remotes/origin/${head}`;
   gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${tip}`]);
-  const made = releaseCommit(git, tip);
+  const made = releaseCommit(git, `${ref}..${tip}`);
   // A tree the clone lacks was rewritten away, so it cannot be compared.
   if (made === null || !git(["cat-file", "-e", `${made.tree}^{tree}`]).ok) return true;
-  const changed = (from: string, to: string) =>
-    gitOutput(git, ["diff", "--name-only", from, to, "--", ...paths]).split("\n");
-  const updated = changed(made.base, ref);
-  return changed(made.tree, tip).some((path) => path !== "" && !updated.includes(path));
+  return gitOutput(git, ["diff", "--name-only", made.tree, tip, "--", ...paths]).trim() !== "";
 }
 
 /**
@@ -385,7 +383,7 @@ export function checkRelease(deps: Deps, output: Output): number {
     problems.push(`It changes ${others.join(", ")}: not a manifest or a changelog`);
   }
   // Whatever its subject names, so a commit naming no pull request is caught too.
-  const made = releaseCommit(git, "HEAD");
+  const made = releaseCommit(git, `${ref}..HEAD`);
   if (made === null) problems.push("It holds no commit koodauspaja-release-pr made");
   for (const part of settings.parts) {
     if (made !== null && partCommits(git, made.base, ref, part).length > 0)

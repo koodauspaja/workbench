@@ -320,7 +320,7 @@ describe("runCommand", () => {
     expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
   });
 
-  it("rebuilds a release whose changelog was changed only by updating it from its branch", () => {
+  it("rebuilds over a changelog main changed meanwhile only when forced", () => {
     const old = "# Changelog\n\n## 0.1.0 (2026-12-20)\n\n### Features\n\n- Start\n\n- Typo\n";
     repo.commit("chore: release app 0.1.0 (#2)", {
       "app/package.json": manifest("@example/app", "0.1.0"),
@@ -338,7 +338,10 @@ describe("runCommand", () => {
     repo.run("push", "--quiet", "origin", "release:release/main");
     repo.run("switch", "--quiet", "main");
     ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
-    expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
+    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
+    expect(run(["--force"]).output.outs.at(-1)).toBe(
+      "Rebuilt https://github.com/example/project/pull/9"
+    );
   });
 
   it("counts a release whose written tree this clone lacks as changed by hand", () => {
@@ -465,6 +468,17 @@ describe("--check", () => {
     });
     expect(run(["--check"]).output.errs[0]).toBe(
       "app/package.json: a release changes only its version"
+    );
+  });
+
+  it("never takes an earlier release's commit on the branch merged into for its own", () => {
+    expect(run([]).code).toBe(0);
+    repo.run("fetch", "--quiet", "origin", "release/main");
+    repo.run("merge", "--quiet", "--ff-only", "origin/release/main");
+    repo.run("tag", "app--v0.1.0");
+    repo.run("push", "--quiet", "--tags", "origin", "main");
+    expect(run(["--check"]).output.errs).toContain(
+      "It holds no commit koodauspaja-release-pr made"
     );
   });
 
