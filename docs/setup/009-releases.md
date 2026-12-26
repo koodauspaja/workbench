@@ -123,7 +123,8 @@ deleting one is refused, for everyone.
    it; the second opens the release pull request from `release/main`,
    committing each changed part's new version and changelog entry there. An
    entry's wording may be edited on the pull request; its pull requests and
-   the versions may not, and neither may any other file. Running the command
+   the versions may not, and neither may any other file or anything else in
+   a manifest. Running the command
    again refuses to drop such an edit unless given `-- --force`. The version
    follows the commits since the part's latest release: a breaking change
    raises the major, below 1.0.0 the minor; a `feat` the minor; anything else
@@ -157,7 +158,7 @@ What the release tool handles, with a test each:
   waiting one.
 - A release pull request that no longer holds what `main` plans, whose parts
   changed on `main` since it was opened, or that changes any file but a
-  manifest or a changelog, fails CI, so nothing ships unlisted.
+  changelog or a manifest's version, fails CI, so nothing ships unlisted.
 
 Check it:
 

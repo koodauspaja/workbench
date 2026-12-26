@@ -307,6 +307,25 @@ describe("runCommand", () => {
     expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
   });
 
+  it("refuses to rebuild over a changelog edited into the tool's own commit", () => {
+    expect(run([]).code).toBe(0);
+    repo.run("fetch", "--quiet", "origin", "release/main");
+    repo.run("switch", "--quiet", "-c", "release", "origin/release/main");
+    repo.commit("unused", { "app/CHANGELOG.md": "Reworded" });
+    repo.run("reset", "--quiet", "--soft", "HEAD~2");
+    repo.run("commit", "--quiet", "-C", "origin/release/main");
+    repo.run("push", "--quiet", "--force", "origin", "release:release/main");
+    repo.run("switch", "--quiet", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
+  });
+
+  it("counts a release branch the tool made no commit on as changed by hand", () => {
+    repo.run("push", "--quiet", "origin", "main:release/main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
+  });
+
   it("opens the release from a folder inside the repository", () => {
     const inApp = {
       ...deps(),
@@ -404,6 +423,16 @@ describe("--check", () => {
       "app: changed on origin/main since the release was opened",
       "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
     ]);
+  });
+
+  it("fails a release that changes a manifest beyond its version", () => {
+    onRelease();
+    repo.commit("chore: describe it", {
+      "app/package.json": `${JSON.stringify({ name: "@example/app", version: "0.1.0", description: "d" }, null, 2)}\n`,
+    });
+    expect(run(["--check"]).output.errs[0]).toBe(
+      "app/package.json: a release changes only its version"
+    );
   });
 
   it("fails a branch the tool made no release commit on", () => {
