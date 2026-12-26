@@ -48,7 +48,9 @@ export function runGh(args: readonly string[], input?: string): Ran {
  * decisions/027-release-tool.md
  */
 export function runNpm(args: readonly string[], cwd: string): Ran {
-  return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, { cwd }));
+  // A project's .npmrc can name a variable as a registry's token: npm gets no GitHub token to give.
+  const env = { GH_TOKEN: undefined, GITHUB_TOKEN: undefined };
+  return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, { cwd, env }));
 }
 
 /**

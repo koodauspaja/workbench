@@ -175,6 +175,21 @@ describe("planAt", () => {
   });
 });
 
+describe("planAt and the tag prefixes", () => {
+  it("refuses two parts tagged alike", () => {
+    repo.commit("chore: a second part", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        parts: [{ folder: "app" }, { folder: "lib", tagPrefix: "app--v" }],
+      }),
+      "lib/package.json": manifest("lib", "0.0.0"),
+    });
+    expect(() => planAt(repo.git, "HEAD", null, "2026-12-25")).toThrow(
+      "two parts are tagged app--v…"
+    );
+  });
+});
+
 describe("readOptions", () => {
   it("reads the flags and a commit, HEAD by default", () => {
     expect(readOptions([])).toEqual({

@@ -14,6 +14,7 @@ import {
   parseManifest,
   planPart,
   releasedVersions,
+  repeatedTagPrefix,
   report,
   tagPrefixOf,
 } from "./next-version-plan.ts";
@@ -205,8 +206,11 @@ export function planAt(
 ): { settings: Settings; plans: PartPlan[] } {
   const settings = settingsAt(git, ref);
   const tags = mergedTags(git, ref);
-  const plans = settings.parts.map((part) =>
-    planPart(partState(git, ref, part, tags), { pre, date, repository: settings.repository })
+  const states = settings.parts.map((part) => partState(git, ref, part, tags));
+  const repeated = repeatedTagPrefix(states);
+  if (repeated !== undefined) throw new Error(`two parts are tagged ${repeated}…`);
+  const plans = states.map((state) =>
+    planPart(state, { pre, date, repository: settings.repository })
   );
   return { settings, plans };
 }

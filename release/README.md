@@ -13,7 +13,7 @@ npm install --save-dev --save-exact @koodauspaja/release
 |---|---|---|
 | `koodauspaja-next-version [--json] [--pre <id>] [<commit>]` | prints each part's next version, why, and the changes going into it, at `HEAD` or the commit named; `--json` gives the same as data | git |
 | `koodauspaja-release-pr [--dry-run] [--pre <id>] [--force]` | fetches the branch releases are made from, and opens a pull request from `release/<branch>` that writes each changed part's new version into its manifest and a new entry at the top of its `CHANGELOG.md`, or rebuilds the one open; `--dry-run` shows it all and opens nothing; `--force` rebuilds it over changes made on it by hand | git, and GitHub's CLI signed in |
-| `koodauspaja-release-pr --check` | in CI, on the release pull request: fails while its versions, or the pull requests its changelog entries list, are not what the branch it merges into now plans, while a part has commits there since the release was opened, or while it changes any file but a changelog or a manifest's version | git, with every commit fetched |
+| `koodauspaja-release-pr --check` | in CI, on the release pull request: fails while its versions, or the pull requests its changelog entries list, are not what the branch it merges into now plans, while a part has commits there since the release was opened, or while it changes any file but a manifest's version or the changelog of a part it releases | git, with every commit fetched |
 | `koodauspaja-release` | in the release workflow: for each part whose manifest names a version not yet released, publishes it to npm, tags the commit and writes its GitHub release from its changelog entry | git, GitHub's CLI with `GH_TOKEN`, and npm for an npm part |
 
 The release pull request's commit is made on a branch of its own, so the
@@ -49,8 +49,10 @@ pull requests each entry lists.
 | `parts[].tagPrefix` | `<name>--v` | put before the version to make its tag: `app--v1.2.0` |
 
 A part whose manifest is a `package.json` not marked `"private": true` is
-published to npm. A manifest with version `0.0.0`, the placeholder an npm
-package is first created with, is never released.
+published to npm, from the folder that manifest is in, to npm's registry
+whatever a `.npmrc` names, and with no GitHub token in npm's environment. A
+manifest with version `0.0.0`, the placeholder an npm package is first created
+with, is never released. Two parts whose tags would start alike are refused.
 
 ## The version
 

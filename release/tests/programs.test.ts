@@ -22,6 +22,17 @@ describe("the programs", () => {
     expect(runNpm(["--version"], ".").stdout).toMatch(/^\d+\.\d+\.\d+/);
   });
 
+  it("gives npm no GitHub token", () => {
+    vi.stubEnv("NPM_EXECUTABLE", process.execPath);
+    vi.stubEnv("GH_TOKEN", "secret");
+    vi.stubEnv("GITHUB_TOKEN", "secret");
+    const printed = runNpm(
+      ["-e", "console.log(process.env.GH_TOKEN, process.env.GITHUB_TOKEN)"],
+      "."
+    );
+    expect(printed.stdout.trim()).toBe("undefined undefined");
+  });
+
   it("says when a program is not found", () => {
     vi.stubEnv("GIT_EXECUTABLE", "/no/such/git");
     vi.stubEnv("GH_EXECUTABLE", "/no/such/gh");

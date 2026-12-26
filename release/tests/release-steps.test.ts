@@ -130,7 +130,7 @@ describe("runCommand", () => {
     expect(code).toBe(0);
     expect(calls).toEqual([
       "npm(app) view @example/app@0.1.0 version",
-      "npm(app) publish --ignore-scripts",
+      "npm(app) publish --ignore-scripts --registry=https://registry.npmjs.org/",
       "notes: ### Features\n\n- Start",
       "gh release create app--v0.1.0 --repo example/project --verify-tag --title app--v0.1.0 --notes-file -",
     ]);
@@ -145,7 +145,9 @@ describe("runCommand", () => {
     repo.run("tag", "app--v0.1.0");
     repo.commit("feat: try (#2)", { "app/package.json": manifest("@example/app", "0.2.0-rc.1") });
     expect(run().code).toBe(0);
-    expect(calls).toContain("npm(app) publish --ignore-scripts --tag next");
+    expect(calls).toContain(
+      "npm(app) publish --ignore-scripts --registry=https://registry.npmjs.org/ --tag next"
+    );
     expect(calls.at(-1)).toMatch(/--notes-file - --prerelease$/);
     expect(calls).toContain(
       "notes: ### Features\n\n- Try ([#2](https://github.com/example/project/pull/2))"
@@ -233,6 +235,56 @@ describe("runCommand", () => {
     answers["npm(app) view @example/app@0.1.0"] = ok("0.1.0\n");
     answers["gh release view"] = ok("{}");
     expect(run().output.outs[0]).toBe("app: app--v0.1.0 is already released");
+  });
+
+  it("writes a release's notes from everything since the release before its pre-releases", () => {
+    repo.run("tag", "app--v0.1.0");
+    repo.commit("feat: try (#2)", { "app/package.json": manifest("@example/app", "0.2.0-rc.1") });
+    repo.run("tag", "app--v0.2.0-rc.1");
+    repo.commit("fix: settle (#3)", {
+      "app/package.json": manifest("@example/app", "0.2.0"),
+      "app/CHANGELOG.md": "# Changelog\n",
+    });
+    expect(run().code).toBe(0);
+    expect(calls.find((call) => call.startsWith("notes:"))).toContain("- Try ([#2]");
+  });
+
+  it("never counts a tag on a branch not merged", () => {
+    repo.run("switch", "--quiet", "-c", "side");
+    repo.commit("feat: elsewhere", { "app/side.js": "s" });
+    repo.run("tag", "app--v0.9.0");
+    repo.run("switch", "--quiet", "main");
+    expect(run().output.outs[0]).toBe("app: app--v0.1.0: publish, tag, release");
+  });
+
+  it("publishes from the folder of a manifest set elsewhere", () => {
+    repo.commit("chore: move the manifest", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        parts: [{ folder: "lib", manifest: "lib/pkg/package.json" }],
+      }),
+      "lib/pkg/package.json": manifest("lib", "0.1.0"),
+    });
+    expect(run().code).toBe(0);
+    expect(calls).toContain("npm(lib/pkg) view lib@0.1.0 version");
+    expect(calls).toContain(
+      "npm(lib/pkg) publish --ignore-scripts --registry=https://registry.npmjs.org/"
+    );
+  });
+
+  it("never takes a commit setting a nested version for the one that set it", () => {
+    const setBy = repo.run("rev-parse", "HEAD");
+    repo.commit("feat: nest (#9)", {
+      "app/index.js": "9",
+      "app/package.json": `${JSON.stringify(
+        { name: "@example/app", version: "0.1.0", nested: { version: "0.1.0" } },
+        null,
+        2
+      )}\n`,
+    });
+    expect(run().output.errs).toEqual([
+      `app: refused: app--v0.1.0 is for ${setBy}, where app differ from this commit's; rerun the release of that commit`,
+    ]);
   });
 
   it("writes notes from the commits when the changelog has no entry for the version", () => {
@@ -323,9 +375,10 @@ describe("runCommand", () => {
 });
 
 describe("the defaults", () => {
-  it("reads a file in this folder, or nothing", () => {
+  it("reads a file in this folder, nothing when it is not there, and throws when unreadable", () => {
     expect(defaultDeps.readFile("release-parts.json")).toContain('"repository"');
     expect(defaultDeps.readFile("no-such-file")).toBeNull();
+    expect(() => defaultDeps.readFile("release")).toThrow("EISDIR");
   });
 
   it("runs on this process's arguments", async () => {

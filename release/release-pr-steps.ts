@@ -97,9 +97,12 @@ export function releaseFiles(
   if (changelog === null) {
     const prefix = tagPrefixOf(part, manifest);
     let previous: string | null = null;
+    let stable: string | null = null;
     for (const version of release.earlier) {
       const tag = `${prefix}${version}`;
-      const changes = partCommits(git, previous, tag, part).map(changeOf);
+      // A release lists what its pre-releases held, as its plan does.
+      const pre = parseVersion(version)?.pre[0] !== undefined;
+      const changes = partCommits(git, pre ? previous : stable, tag, part).map(changeOf);
       const date = gitOutput(git, ["log", "-1", "--format=%cs", "--end-of-options", tag]).trim();
       changelog = addEntry(
         changelog,
@@ -107,6 +110,7 @@ export function releaseFiles(
         manifest.name
       );
       previous = tag;
+      if (!pre) stable = tag;
     }
   }
   // Planned from this commit, so the manifest is there.
@@ -141,7 +145,7 @@ export function commitFiles(
     "rev-parse",
     "--path-format=absolute",
     "--git-path",
-    "koodauspaja-release.index",
+    `koodauspaja-release-${process.pid}.index`,
   ]).trim();
   const env = { GIT_INDEX_FILE: index };
   try {
@@ -180,16 +184,25 @@ export function releaseCommit(git: Git, range: string): { base: string; tree: st
 }
 
 /**
- * Whether the open release pull request's branch `head` holds a changelog,
+ * The commit `origin`'s branch `head` is at now, fetched.
+ *
+ * decisions/027-release-tool.md
+ */
+export function fetchTip(git: Git, head: string): string {
+  const ref = `refs/remotes/origin/${head}`;
+  gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${ref}`]);
+  return gitOutput(git, ["rev-parse", ref]).trim();
+}
+
+/**
+ * Whether the open release pull request's branch, at `tip`, holds a changelog,
  * one of `paths`, not as the tool wrote it, however it changed, which
  * rebuilding it would drop. Only changelogs: the check holds a manifest to its
  * version.
  *
  * decisions/027-release-tool.md
  */
-export function editedByHand(git: Git, head: string, ref: string, paths: string[]): boolean {
-  const tip = `refs/remotes/origin/${head}`;
-  gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${tip}`]);
+export function editedByHand(git: Git, tip: string, ref: string, paths: string[]): boolean {
   const made = releaseCommit(git, `${ref}..${tip}`);
   // A tree the clone lacks was rewritten away, so it cannot be compared.
   if (made === null || !git(["cat-file", "-e", `${made.tree}^{tree}`]).ok) return true;
@@ -234,16 +247,18 @@ export function openRelease(
     return 0;
   }
   const open = openPull(deps, settings.repository, head);
+  const tip = open === null ? null : fetchTip(git, head);
   const changelogs = settings.parts.map((part) => `:(top)${part.folder}/CHANGELOG.md`);
-  if (open !== null && !options.force && editedByHand(git, head, ref, changelogs)) {
+  if (tip !== null && !options.force && editedByHand(git, tip, ref, changelogs)) {
     output.err(
       `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
     );
     return 1;
   }
   const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
-  // The branch is the tool's own: opening the release again replaces it.
-  gitOutput(git, ["push", "--quiet", "--force", "origin", `${commit}:refs/heads/${head}`]);
+  // The branch is the tool's own: opening the release again replaces it, as it was read.
+  const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
+  gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
   const args =
     open === null
       ? ["pr", "create", "--repo", settings.repository, "--base", branch, "--head", head]
@@ -374,13 +389,15 @@ export function checkRelease(deps: Deps, output: Output): number {
     })
   );
   const allowed = new Set(
-    settings.parts.flatMap((part) => [part.manifest, `${part.folder}/CHANGELOG.md`])
+    plans.flatMap(({ part, status }) =>
+      status === "release" ? [part.manifest, `${part.folder}/CHANGELOG.md`] : [part.manifest]
+    )
   );
   const others = gitOutput(git, ["diff", "--no-relative", "--name-only", `${ref}...HEAD`])
     .split("\n")
     .filter((path) => path !== "" && !allowed.has(path));
   if (others.length > 0) {
-    problems.push(`It changes ${others.join(", ")}: not a manifest or a changelog`);
+    problems.push(`It changes ${others.join(", ")}: not a manifest, nor a changelog it releases`);
   }
   // Whatever its subject names, so a commit naming no pull request is caught too.
   const made = releaseCommit(git, `${ref}..HEAD`);
@@ -390,6 +407,7 @@ export function checkRelease(deps: Deps, output: Output): number {
       problems.push(`${part.folder}: changed on ${ref} since the release was opened`);
     const before = showFile(git, ref, part.manifest);
     const after = showFile(git, "HEAD", part.manifest);
+    if (before === null && after !== null) problems.push(`${part.manifest}: a release adds none`);
     if (before === null || after === null || before === after) continue;
     const from = parseManifest(part.manifest, before).version;
     if (withVersion(before, from, parseManifest(part.manifest, after).version) !== after)

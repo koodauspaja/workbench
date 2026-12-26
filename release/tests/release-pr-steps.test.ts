@@ -5,7 +5,7 @@
  * decisions/027-release-tool.md
  */
 
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../shared/process.ts";
@@ -142,7 +142,22 @@ describe("runCommand", () => {
     ]);
     expect(written()?.input).toContain("## @example/app (first release) → 0.1.0");
     expect([repo.run("rev-parse", "HEAD"), repo.run("status", "--porcelain")]).toEqual([head, ""]);
-    expect(existsSync(join(repo.dir, ".git/koodauspaja-release.index"))).toBe(false);
+    expect(readdirSync(join(repo.dir, ".git")).filter((name) => name.includes("release"))).toEqual(
+      []
+    );
+  });
+
+  it("lists a release's pre-releases in its entry when it writes the entries before it", () => {
+    repo.run("tag", "app--v0.1.0");
+    released("0.2.0-rc.1", "feat: try (#2)");
+    released("0.2.0", "fix: settle (#3)");
+    repo.commit("fix: mend (#4)", { "app/index.js": "4" });
+    repo.run("push", "--quiet", "origin", "main");
+    expect(run([]).code).toBe(0);
+    const entry = onOrigin("release/main", "app/CHANGELOG.md")
+      .split("## 0.2.0 (")[1]
+      ?.split("\n## ")[0];
+    expect(entry).toContain("- Try ([#2]");
   });
 
   it("writes the entries of the releases before it when the part has no changelog yet", () => {
@@ -372,6 +387,20 @@ describe("runCommand", () => {
     expect(existsSync(join(repo.dir, ".git/koodauspaja-release.index"))).toBe(false);
   });
 
+  it("never pushes over a change made while it rebuilt", () => {
+    expect(run([]).code).toBe(0);
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    const racing = deps();
+    const git = racing.git;
+    racing.git = (args, input, env) => {
+      if (args[0] === "push") repo.run("push", "--quiet", "--force", "origin", "main:release/main");
+      return git(args, input, env);
+    };
+    const { code, output } = run([], racing);
+    expect(code).toBe(1);
+    expect(output.errs[0]).toMatch(/^Could not open the release: git push failed:/);
+  });
+
   it("says why it could not list the open pull requests", () => {
     ghAnswers["pr list"] = { ok: false, stdout: "", stderr: "offline" };
     expect(run([]).output.errs).toEqual([
@@ -461,6 +490,25 @@ describe("--check", () => {
     ]);
   });
 
+  it("fails a release that adds a manifest, or changes a part's changelog it does not release", () => {
+    const parts = [{ folder: "app" }, { folder: "lib" }];
+    repo.commit("chore: add lib", {
+      "release-parts.json": JSON.stringify({ repository: "example/project", parts }),
+    });
+    repo.run("push", "--quiet", "origin", "main");
+    onRelease();
+    repo.commit("chore: slip in", {
+      "lib/package.json": manifest("lib", "0.1.0"),
+      "lib/CHANGELOG.md": "# Changelog\n",
+    });
+    expect(run(["--check"]).output.errs).toEqual(
+      expect.arrayContaining([
+        "It changes lib/CHANGELOG.md: not a manifest, nor a changelog it releases",
+        "lib/package.json: a release adds none",
+      ])
+    );
+  });
+
   it("fails a release that changes a manifest beyond its version", () => {
     onRelease();
     repo.commit("chore: describe it", {
@@ -492,7 +540,7 @@ describe("--check", () => {
     onRelease();
     repo.commit("fix: slip in code", { "app/index.js": "x" });
     expect(run(["--check"]).output.errs).toEqual([
-      "It changes app/index.js: not a manifest or a changelog",
+      "It changes app/index.js: not a manifest, nor a changelog it releases",
       "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
     ]);
   });

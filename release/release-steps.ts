@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Env } from "../shared/executable.ts";
 import type { Ran } from "../shared/process.ts";
@@ -21,10 +22,12 @@ import {
 import {
   type Git,
   gitOutput,
+  mergedTags,
   type Deps as PlanDeps,
   partCommits,
   pathspecs,
   defaultDeps as planDeps,
+  showFile,
 } from "./next-version-steps.ts";
 import { runGh, runNpm } from "./programs.ts";
 import { type Decision, decide, type ReleaseState } from "./release-plan.ts";
@@ -60,6 +63,13 @@ export const USAGE = "Usage: koodauspaja-release, with GH_TOKEN, from the commit
 const COMMIT = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /**
+ * The registry a part is published to, whatever a project's .npmrc names.
+ *
+ * decisions/027-release-tool.md
+ */
+const NPM_REGISTRY = "https://registry.npmjs.org/";
+
+/**
  * Whether npm has `name` at `version`. A package npm does not know has none;
  * any other failure throws, so an unread answer never publishes twice.
  *
@@ -87,17 +97,27 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 }
 
 /**
- * The newest commit up to `commit` that changed how often `path` sets its
- * version to `version`, however spaced: the release commit that set it, never
- * one that only reformatted it; `commit` when none did.
+ * The newest commit up to `commit` that changed how often `path` sets a
+ * version to `version`, however spaced, and whose parent's manifest had
+ * another: the release commit that set it, never one that only reformatted it
+ * or changed a nested version; `commit` when none did.
  *
  * decisions/027-release-tool.md
  */
 export function versionCommit(git: Git, path: string, version: string, commit: string): string {
   // A bracket is literal in any regular expression git reads.
   const field = `"version"[[:space:]]*:[[:space:]]*"${version.replaceAll(/[.+]/g, "[$&]")}"`;
-  const args = ["log", "-1", "--format=%H", "--pickaxe-regex", `-S${field}`, commit, "--"];
-  return gitOutput(git, [...args, `:(top)${path}`]).trim() || commit;
+  const args = ["log", "--format=%H %P", "--pickaxe-regex", `-S${field}`, commit, "--"];
+  const found = gitOutput(git, [...args, `:(top)${path}`])
+    .split("\n")
+    .map((line) => line.split(" "))
+    .find(([candidate, parent]) => {
+      const before = parent ? showFile(git, parent, path) : null;
+      return (
+        candidate !== "" && (before === null || parseManifest(path, before).version !== version)
+      );
+    });
+  return found?.[0] ?? commit;
 }
 
 /**
@@ -145,7 +165,7 @@ export function releaseState(
     commit,
     tagged,
     setBy,
-    onNpm: manifest.npm ? onNpm(deps, manifest, part.folder) : null,
+    onNpm: manifest.npm ? onNpm(deps, manifest, dirname(part.manifest)) : null,
     hasRelease: tagged !== null && hasRelease(deps, settings.repository, tag),
     differs,
   };
@@ -169,7 +189,9 @@ export function releaseNotes(
   const entry = entryOf(deps.readFile(`${part.folder}/CHANGELOG.md`) ?? "", version);
   if (entry !== null) return entry;
   const current = parseVersion(version) as Version;
-  const before = state.released.findLast((candidate) => compareVersions(candidate, current) < 0);
+  // A release lists what its pre-releases held, as its plan does.
+  const listed = (candidate: Version) => current.pre.length > 0 || candidate.pre.length === 0;
+  const before = state.released.findLast((c) => listed(c) && compareVersions(c, current) < 0);
   const from =
     before === undefined ? null : `${tagPrefixOf(part, manifest)}${formatVersion(before)}`;
   const changes = partCommits(deps.git, from, state.commit, part).map(changeOf);
@@ -195,10 +217,9 @@ function doStep(
   const { tag, prerelease, version } = decision;
   if (step === "publish") {
     // A pre-release goes under `next`, so no project gets one unasked.
-    const ran = deps.npm(
-      ["publish", "--ignore-scripts", ...(prerelease ? ["--tag", "next"] : [])],
-      state.part.folder
-    );
+    const tag = prerelease ? ["--tag", "next"] : [];
+    const args = ["publish", "--ignore-scripts", `--registry=${NPM_REGISTRY}`, ...tag];
+    const ran = deps.npm(args, dirname(state.part.manifest));
     if (!ran.ok) throw new Error(`npm publish failed: ${ran.stderr.trim()}`);
   } else if (step === "tag") {
     // Untagged, so the version's own commit: a later run tags it, not itself.
@@ -276,9 +297,8 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
     const settings = parseSettings(text);
     const commit = env.GITHUB_SHA || gitOutput(deps.git, ["rev-parse", "HEAD"]).trim();
     if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit id`);
-    const tags = gitOutput(deps.git, ["tag", "--list"])
-      .split("\n")
-      .filter((tag) => tag !== "");
+    // A tag on a branch not merged is no release of this commit's.
+    const tags = mergedTags(deps.git, commit);
     let passed = true;
     for (const part of settings.parts) {
       if (!releasePart(deps, settings, part, commit, tags, output)) passed = false;
@@ -303,8 +323,10 @@ export const defaultDeps: Deps = {
   readFile: (path) => {
     try {
       return readFileSync(path, "utf8");
-    } catch {
-      return null;
+    } catch (error) {
+      // Only a file that is not there is none: an unreadable one never skips its part.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
     }
   },
 };

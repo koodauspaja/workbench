@@ -84,6 +84,19 @@ export function releasedVersions(tags: readonly string[], prefix: string): Versi
 }
 
 /**
+ * The tag prefix two parts share, which would make one's tags the other's
+ * releases, or `undefined`.
+ *
+ * decisions/027-release-tool.md
+ */
+export function repeatedTagPrefix(states: readonly PartState[]): string | undefined {
+  const prefixes = states.flatMap(({ part, manifest }) =>
+    manifest === null ? [] : [tagPrefixOf(part, manifest)]
+  );
+  return prefixes.find((prefix, index) => prefixes.indexOf(prefix) !== index);
+}
+
+/**
  * What git holds for one part at the commit a release is planned from.
  *
  * decisions/027-release-tool.md
@@ -149,7 +162,8 @@ export function planPart(state: PartState, options: PlanOptions): PartPlan {
   const { part, manifest, released } = state;
   if (manifest === null) return { status: "no-manifest", part };
   const stable = released.filter((version) => version.pre.length === 0);
-  const tagged = released.some((version) => formatVersion(version) === manifest.version);
+  const current = parseVersion(manifest.version) as Version;
+  const tagged = released.some((version) => compareVersions(version, current) === 0);
   if (isReleaseVersion(manifest.version) && !tagged)
     return { status: "unfinished", part, manifest };
   const latest = released.at(-1);
