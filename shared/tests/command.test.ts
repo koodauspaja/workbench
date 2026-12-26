@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { conclude, type Output, processOutput, runWhenMain } from "../../lib/command.ts";
+import { conclude, type Output, processOutput, runWhenMain } from "../command.ts";
 
 /**
  * An output that keeps what was written, by stream.

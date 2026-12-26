@@ -23,13 +23,14 @@
     "node": ">=26"
   },
   "bin": {
-    "koodauspaja-commit-subject": "dist/commit-subject.js",
-    "koodauspaja-issue-boxes": "dist/issue-boxes.js",
-    "koodauspaja-sonar-gate": "dist/sonar-gate.js"
+    "koodauspaja-commit-subject": "dist/checks/commit-subject.js",
+    "koodauspaja-issue-boxes": "dist/checks/issue-boxes.js",
+    "koodauspaja-sonar-gate": "dist/checks/sonar-gate.js"
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "dependencies": {
     "mdast-util-from-markdown": "2.1.0",

@@ -7,6 +7,14 @@
  */
 
 import {
+  conclude,
+  type Output,
+  processOutput,
+  type ReadJson,
+  type Verdict,
+} from "../shared/command.ts";
+import { githubReader } from "../shared/github.ts";
+import {
   bareBoxes,
   closedIssues,
   type IssueRef,
@@ -14,14 +22,6 @@ import {
   issueName,
   judge,
 } from "./issue-boxes-plan.ts";
-import {
-  conclude,
-  type Output,
-  processOutput,
-  type ReadJson,
-  type Verdict,
-} from "./lib/command.ts";
-import { githubReader } from "./lib/github.ts";
 
 /**
  * How to run the check.

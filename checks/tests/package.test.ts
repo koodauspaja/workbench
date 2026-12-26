@@ -5,6 +5,7 @@
  *
  * decisions/033-publish-checks.md
  * decisions/037-package-readmes.md
+ * decisions/027-release-tool.md
  */
 
 import { spawnSync } from "node:child_process";
@@ -44,7 +45,7 @@ const workbench = read("package.json");
 describe("checks/package.json", () => {
   it("names each command after its check, with the prefix, built from its source", () => {
     for (const [command, built] of Object.entries<string>(checks.bin)) {
-      const check = built.replace(/^dist\/(.+)\.js$/, "$1");
+      const check = built.replace(/^dist\/checks\/(.+)\.js$/, "$1");
       expect(command).toBe(`koodauspaja-${check}`);
       const source = readFileSync(join(root, "checks", `${check}.ts`), "utf8");
       expect(source.startsWith("#!/usr/bin/env node\n")).toBe(true);
@@ -56,8 +57,8 @@ describe("checks/package.json", () => {
     expect(checks.dependencies).toEqual(workbench.dependencies);
   });
 
-  it("publishes the build and the README, publicly, for workbench's Node", () => {
-    expect(checks.files).toEqual(["dist", "README.md"]);
+  it("publishes the build, the README and the changelog, publicly, for workbench's Node", () => {
+    expect(checks.files).toEqual(["dist", "README.md", "CHANGELOG.md"]);
     expect(existsSync(join(root, "checks/README.md"))).toBe(true);
     expect(checks.keywords.length).toBeGreaterThan(0);
     for (const keyword of checks.keywords) expect(keyword).toMatch(/^[a-z0-9-]+$/);
@@ -86,7 +87,10 @@ describe("the built package, alone", () => {
     );
     expect(built.stdout + built.stderr).toBe("");
     mkdirSync(join(folder, "bin"));
-    symlinkSync(join(folder, "dist/sonar-gate.js"), join(folder, "bin/koodauspaja-sonar-gate"));
+    symlinkSync(
+      join(folder, "dist/checks/sonar-gate.js"),
+      join(folder, "bin/koodauspaja-sonar-gate")
+    );
   }, 60_000);
 
   afterAll(() => {
@@ -94,7 +98,7 @@ describe("the built package, alone", () => {
   });
 
   it("runs the Sonar gate without its dependencies, through a command's link too", () => {
-    for (const file of ["dist/sonar-gate.js", "bin/koodauspaja-sonar-gate"]) {
+    for (const file of ["dist/checks/sonar-gate.js", "bin/koodauspaja-sonar-gate"]) {
       const run = node(file);
       expect(run.status).toBe(1);
       expect(run.stderr).toBe(
@@ -104,12 +108,16 @@ describe("the built package, alone", () => {
   });
 
   it("runs the commit subject check without its dependencies", () => {
-    const run = node("dist/commit-subject.js", "--subject", "feat: check that a box says why");
+    const run = node(
+      "dist/checks/commit-subject.js",
+      "--subject",
+      "feat: check that a box says why"
+    );
     expect([run.status, run.stderr]).toEqual([0, ""]);
   });
 
   it("needs its dependencies for the issue-box check, which reads Markdown", () => {
-    const run = node("dist/issue-boxes.js");
+    const run = node("dist/checks/issue-boxes.js");
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("ERR_MODULE_NOT_FOUND");
   });

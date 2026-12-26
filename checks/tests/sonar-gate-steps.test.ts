@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Output, ReadJson } from "../lib/command.ts";
+import type { Output, ReadJson } from "../../shared/command.ts";
 import { checkGate, runGate, SONARCLOUD, sonarReader, startGate } from "../sonar-gate-steps.ts";
 
 const commit = "c".repeat(40);

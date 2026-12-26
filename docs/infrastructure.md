@@ -39,7 +39,12 @@ a shuffled run (setup 006).
 `.github/workflows/ci.yml`, on pull requests to `main` and pushes to it, for
 the two people in the repository variables and Renovate; anyone else's run
 fails at its first step. `Lint, types and unit tests` installs the npm in
-`packageManager` and runs `npm run verify`; `SonarCloud scan` analyses the
+`packageManager` and runs `npm run verify`, and on a release pull request,
+from a `release/` branch, `node release/release-pr.ts --check`, which fails
+it while its versions and changelog entries are not what `main` now plans,
+while a part has changed on `main` since it was opened, or while it changes
+any file but a changelog or a manifest's version;
+`SonarCloud scan` analyses the
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
 request, or for `main` at the commit. On a pull request,
@@ -69,15 +74,20 @@ without the 14-day wait (setup 009).
 
 ## Releases
 
-`.github/workflows/release.yml`, on every push to `main`: each part whose
-manifest names a version not yet tagged is published, tagged
-`<name>--v<version>` and given a GitHub release. npm organisation
-`koodauspaja`, free public plan; `@koodauspaja/presets` and
-`@koodauspaja/checks` are published by trusted publishing from that workflow,
-with publishing by token disallowed. The checks are built to JavaScript first,
-in a job of the workflow that can write nothing, and published with one
-command per check. The plugin `workbench`, in the marketplace `koodauspaja`,
-is released from its first feature (setup 009).
+A release is the pull request `npm run release:pr` opens from `release/main`,
+with each changed part's version and changelog entry; it has no issue and no
+card, and running the command again rebuilds it, over changes made on it by
+hand only with `--force`.
+`.github/workflows/release.yml`, on every push to `main`, runs the release
+tool from source (`node release/release.ts`): each part listed in
+`release-parts.json` whose manifest names a version not yet released is
+published, tagged `<name>--v<version>` and given a GitHub release from its
+`CHANGELOG.md`. npm organisation `koodauspaja`, free public plan;
+`@koodauspaja/presets`, `@koodauspaja/checks` and `@koodauspaja/release` are
+published by trusted publishing from that workflow, with publishing by token
+disallowed. The checks and the release tool are built to JavaScript first, in
+a job of the workflow that can write nothing. The plugin `workbench`, in the
+marketplace `koodauspaja`, is released from its first feature (setup 009).
 
 ## Sourcery
 

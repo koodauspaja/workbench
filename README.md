@@ -10,8 +10,10 @@ version cannot.
 
 **Status:** set up. The presets are published as
 [`@koodauspaja/presets`](https://www.npmjs.com/package/@koodauspaja/presets)
-and the checks as
-[`@koodauspaja/checks`](https://www.npmjs.com/package/@koodauspaja/checks);
+the checks as
+[`@koodauspaja/checks`](https://www.npmjs.com/package/@koodauspaja/checks),
+and the release tool as
+[`@koodauspaja/release`](https://www.npmjs.com/package/@koodauspaja/release);
 the plugin is released with its first feature. How a project uses each part:
 its README, and [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6.
 
@@ -24,9 +26,11 @@ its README, and [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step
 | `plugin/` | Skills and hooks: specs, issues, starting work, self-review, pull requests | The Claude Code plugin `workbench`, pinned by release tag in `.claude/settings.json` |
 | `checks/` | Check scripts: migration names and history, coverage gaps, the Sonar gate, commit subjects, comment rules, issue boxes | The npm package `@koodauspaja/checks`; the plugin's hooks call it |
 | `presets/` | Renovate, Biome and TypeScript presets, and the reusable CI workflow | The npm package `@koodauspaja/presets`, which Biome and TypeScript extend; the Renovate preset by release tag |
+| `release/` | The release tool: each part's next version from its commits, the release pull request with versions and changelogs written, and the release itself | The npm package `@koodauspaja/release`, with the project's parts in `release-parts.json` |
 
-Each part carries its own version, so a change to a skill's wording does not
-make a project update its checks.
+Each part carries its own version and changelog, so a change to a skill's
+wording does not make a project update its checks. `shared/` holds the code the
+checks and the release tool both build in; each counts its changes.
 
 ---
 

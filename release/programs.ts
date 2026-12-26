@@ -1,0 +1,61 @@
+/**
+ * The programs the release commands run, each from its absolute path, and
+ * today's date: what the commands use when the tests pass nothing else.
+ *
+ * decisions/027-release-tool.md
+ */
+
+import { ghPath, gitPath, npmPath } from "../shared/executable.ts";
+import { type Ran, runFile } from "../shared/process.ts";
+
+/**
+ * A program found at `binary`, or a failure saying that `name` was not found.
+ *
+ * decisions/027-release-tool.md
+ */
+function found(binary: string | null, name: string, run: (binary: string) => Ran): Ran {
+  return binary === null ? { ok: false, stdout: "", stderr: `${name} not found` } : run(binary);
+}
+
+/**
+ * Runs git, with text on its input and variables added to its environment.
+ *
+ * decisions/027-release-tool.md
+ */
+export function runGit(args: readonly string[], input?: string, env?: Record<string, string>): Ran {
+  return found(gitPath(), "git", (binary) =>
+    runFile(binary, args, {
+      ...(input === undefined ? {} : { input }),
+      ...(env === undefined ? {} : { env }),
+    })
+  );
+}
+
+/**
+ * Runs GitHub's CLI, with text on its input.
+ *
+ * decisions/027-release-tool.md
+ */
+export function runGh(args: readonly string[], input?: string): Ran {
+  return found(ghPath(), "GitHub's CLI, gh,", (binary) =>
+    runFile(binary, args, input === undefined ? {} : { input })
+  );
+}
+
+/**
+ * Runs npm in `cwd`.
+ *
+ * decisions/027-release-tool.md
+ */
+export function runNpm(args: readonly string[], cwd: string): Ran {
+  return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, { cwd }));
+}
+
+/**
+ * Today's date in UTC, `YYYY-MM-DD`.
+ *
+ * decisions/027-release-tool.md
+ */
+export function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
