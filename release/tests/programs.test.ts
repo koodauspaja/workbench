@@ -4,6 +4,8 @@
  * decisions/027-release-tool.md
  */
 
+import { realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runGh, runGit, runNpm, today } from "../programs.ts";
 
@@ -19,18 +21,16 @@ describe("the programs", () => {
   });
 
   it("runs npm beside node", () => {
-    expect(runNpm(["--version"], ".").stdout).toMatch(/^\d+\.\d+\.\d+/);
+    expect(runNpm(["--version"]).stdout).toMatch(/^\d+\.\d+\.\d+/);
   });
 
-  it("gives npm no GitHub token", () => {
+  it("runs npm outside the checkout, with no GitHub token", () => {
     vi.stubEnv("NPM_EXECUTABLE", process.execPath);
     vi.stubEnv("GH_TOKEN", "secret");
     vi.stubEnv("GITHUB_TOKEN", "secret");
-    const printed = runNpm(
-      ["-e", "console.log(process.env.GH_TOKEN, process.env.GITHUB_TOKEN)"],
-      "."
-    );
-    expect(printed.stdout.trim()).toBe("undefined undefined");
+    const script = "console.log(process.cwd(), process.env.GH_TOKEN, process.env.GITHUB_TOKEN)";
+    const printed = runNpm(["-e", script]);
+    expect(printed.stdout.trim()).toBe(`${realpathSync(tmpdir())} undefined undefined`);
   });
 
   it("says when a program is not found", () => {
@@ -39,7 +39,7 @@ describe("the programs", () => {
     vi.stubEnv("NPM_EXECUTABLE", "/no/such/npm");
     expect(runGit(["--version"])).toEqual({ ok: false, stdout: "", stderr: "git not found" });
     expect(runGh(["--version"], "x").stderr).toBe("GitHub's CLI, gh, not found");
-    expect(runNpm(["--version"], ".").stderr).toBe("npm, beside node, not found");
+    expect(runNpm(["--version"]).stderr).toBe("npm, beside node, not found");
   });
 
   it("runs GitHub's CLI where it is named", () => {

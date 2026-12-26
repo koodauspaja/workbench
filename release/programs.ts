@@ -5,6 +5,7 @@
  * decisions/027-release-tool.md
  */
 
+import { tmpdir } from "node:os";
 import { ghPath, gitPath, npmPath } from "../shared/executable.ts";
 import { type Ran, runFile } from "../shared/process.ts";
 
@@ -43,14 +44,16 @@ export function runGh(args: readonly string[], input?: string): Ran {
 }
 
 /**
- * Runs npm in `cwd`.
+ * Runs npm outside the checkout, so it reads no project's .npmrc, which could
+ * name another registry or one of the job's tokens as a registry's, and with
+ * no GitHub token in its environment.
  *
+ * decisions/033-publish-checks.md
  * decisions/027-release-tool.md
  */
-export function runNpm(args: readonly string[], cwd: string): Ran {
-  // A project's .npmrc can name a variable as a registry's token: npm gets no GitHub token to give.
-  const env = { GH_TOKEN: undefined, GITHUB_TOKEN: undefined };
-  return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, { cwd, env }));
+export function runNpm(args: readonly string[]): Ran {
+  const options = { cwd: tmpdir(), env: { GH_TOKEN: undefined, GITHUB_TOKEN: undefined } };
+  return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, options));
 }
 
 /**

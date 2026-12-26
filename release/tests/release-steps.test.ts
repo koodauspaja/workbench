@@ -7,7 +7,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../shared/process.ts";
 import {
@@ -80,8 +80,7 @@ function deps(): Deps {
   return {
     git: repo.git,
     today: () => "2026-12-25",
-    npm: (args, cwd) =>
-      answer(`npm(${cwd})`, args, args[0] === "view" ? failed("npm error code E404") : ok()),
+    npm: (args) => answer("npm", args, args[0] === "view" ? failed("npm error code E404") : ok()),
     gh: (args, input) => {
       if (input !== undefined) calls.push(`notes: ${input}`);
       return answer("gh", args, args[1] === "view" ? failed("release not found") : ok());
@@ -129,8 +128,8 @@ describe("runCommand", () => {
     const { code, output } = run();
     expect(code).toBe(0);
     expect(calls).toEqual([
-      "npm(app) view @example/app@0.1.0 version",
-      "npm(app) publish --ignore-scripts --registry=https://registry.npmjs.org/",
+      "npm view @example/app@0.1.0 version --registry=https://registry.npmjs.org/",
+      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ ${resolve("app")}`,
       "notes: ### Features\n\n- Start",
       "gh release create app--v0.1.0 --repo example/project --verify-tag --title app--v0.1.0 --notes-file -",
     ]);
@@ -146,7 +145,7 @@ describe("runCommand", () => {
     repo.commit("feat: try (#2)", { "app/package.json": manifest("@example/app", "0.2.0-rc.1") });
     expect(run().code).toBe(0);
     expect(calls).toContain(
-      "npm(app) publish --ignore-scripts --registry=https://registry.npmjs.org/ --tag next"
+      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ --tag next ${resolve("app")}`
     );
     expect(calls.at(-1)).toMatch(/--notes-file - --prerelease$/);
     expect(calls).toContain(
@@ -157,7 +156,7 @@ describe("runCommand", () => {
   it("releases a part npm does not publish with no npm step", () => {
     repo.commit("feat: tool (#3)", { "tool/plugin.json": manifest("tool", "0.1.0") });
     expect(run().code).toBe(0);
-    expect(calls.filter((call) => call.startsWith("npm(tool)"))).toEqual([]);
+    expect(calls.filter((call) => call.startsWith("npm") && call.includes("tool"))).toEqual([]);
     expect(originTags()).toContain("tool--v0.1.0");
   });
 
@@ -174,7 +173,7 @@ describe("runCommand", () => {
 
   it("finishes a half-done release on a rerun", () => {
     repo.run("tag", "app--v0.1.0");
-    answers["npm(app) view @example/app@0.1.0"] = ok("0.1.0\n");
+    answers["npm view @example/app@0.1.0"] = ok("0.1.0\n");
     const { code, output } = run();
     expect(code).toBe(0);
     expect(output.outs[0]).toBe("app: app--v0.1.0: release");
@@ -183,7 +182,7 @@ describe("runCommand", () => {
   it("finishes it from a later commit that changed only what the part leaves out", () => {
     repo.run("tag", "app--v0.1.0");
     repo.commit("test: cover (#4)", { "app/tests/a.test.js": "t" });
-    answers["npm(app) view @example/app@0.1.0"] = ok("0.1.0\n");
+    answers["npm view @example/app@0.1.0"] = ok("0.1.0\n");
     expect(run().output.outs[0]).toBe("app: app--v0.1.0: release");
   });
 
@@ -232,7 +231,7 @@ describe("runCommand", () => {
 
   it("skips a version fully released", () => {
     repo.run("tag", "app--v0.1.0");
-    answers["npm(app) view @example/app@0.1.0"] = ok("0.1.0\n");
+    answers["npm view @example/app@0.1.0"] = ok("0.1.0\n");
     answers["gh release view"] = ok("{}");
     expect(run().output.outs[0]).toBe("app: app--v0.1.0 is already released");
   });
@@ -266,10 +265,31 @@ describe("runCommand", () => {
       "lib/pkg/package.json": manifest("lib", "0.1.0"),
     });
     expect(run().code).toBe(0);
-    expect(calls).toContain("npm(lib/pkg) view lib@0.1.0 version");
+    expect(calls).toContain("npm view lib@0.1.0 version --registry=https://registry.npmjs.org/");
     expect(calls).toContain(
-      "npm(lib/pkg) publish --ignore-scripts --registry=https://registry.npmjs.org/"
+      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ ${resolve("lib/pkg")}`
     );
+  });
+
+  it("reads an older manifest leniently, and takes only a commit setting the top-level version", () => {
+    const set = (message: string, text: string) => repo.commit(message, { "lib/m.json": text });
+    set("chore: start", "not JSON");
+    const versioned = set("chore: version it", '{"name":"lib","version":"0.1.0"}');
+    expect(versionCommit(repo.git, "lib/m.json", "0.1.0", versioned)).toBe(versioned);
+    set("chore: nest", '{"version":"0.1.0","nested":{"version":"0.2.0"}}');
+    const raised = set("chore: raise", '{"version":"0.2.0","nested":{}}');
+    expect(versionCommit(repo.git, "lib/m.json", "0.2.0", raised)).toBe(raised);
+  });
+
+  it("refuses two parts tagged alike", () => {
+    repo.commit("chore: a second part", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        parts: [{ folder: "app" }, { folder: "lib", tagPrefix: "app--v" }],
+      }),
+      "lib/package.json": manifest("lib", "0.1.0"),
+    });
+    expect(run().output.errs).toEqual(["Could not release: two parts are tagged app--v…"]);
   });
 
   it("never takes a commit setting a nested version for the one that set it", () => {
@@ -313,16 +333,11 @@ describe("runCommand", () => {
   it.each([
     [
       "npm cannot say what it has",
-      "npm(app) view @example/app@0.1.0",
+      "npm view @example/app@0.1.0",
       failed("network down"),
       "npm could not say whether it has @example/app@0.1.0: network down",
     ],
-    [
-      "publishing fails",
-      "npm(app) publish --ignore-scripts",
-      failed("403"),
-      "npm publish failed: 403",
-    ],
+    ["publishing fails", "npm publish --ignore-scripts", failed("403"), "npm publish failed: 403"],
     [
       "the GitHub release fails",
       "gh release create",

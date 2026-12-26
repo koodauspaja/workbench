@@ -38,7 +38,7 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
 
 /**
  * The manifest at `path` from its text; throws, naming the file, when it holds
- * no name or version a release can use.
+ * no name or version a release can use, one with build metadata too.
  *
  * decisions/027-release-tool.md
  */
@@ -56,6 +56,8 @@ export function parseManifest(path: string, text: string): Manifest {
   if (typeof version !== "string" || parseVersion(version) === null) {
     throw new Error(`${path} holds no version`);
   }
+  // Build metadata orders nothing, so a tag could not tell two such versions apart.
+  if (version.includes("+")) throw new Error(`${path}: a release version has no build metadata`);
   return { name, version, npm: path.endsWith("package.json") && hidden !== true };
 }
 
@@ -89,7 +91,9 @@ export function releasedVersions(tags: readonly string[], prefix: string): Versi
  *
  * decisions/027-release-tool.md
  */
-export function repeatedTagPrefix(states: readonly PartState[]): string | undefined {
+export function repeatedTagPrefix(
+  states: readonly Pick<PartState, "part" | "manifest">[]
+): string | undefined {
   const prefixes = states.flatMap(({ part, manifest }) =>
     manifest === null ? [] : [tagPrefixOf(part, manifest)]
   );
@@ -162,8 +166,7 @@ export function planPart(state: PartState, options: PlanOptions): PartPlan {
   const { part, manifest, released } = state;
   if (manifest === null) return { status: "no-manifest", part };
   const stable = released.filter((version) => version.pre.length === 0);
-  const current = parseVersion(manifest.version) as Version;
-  const tagged = released.some((version) => compareVersions(version, current) === 0);
+  const tagged = released.some((version) => formatVersion(version) === manifest.version);
   if (isReleaseVersion(manifest.version) && !tagged)
     return { status: "unfinished", part, manifest };
   const latest = released.at(-1);

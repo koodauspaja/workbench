@@ -8,7 +8,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Env } from "../shared/executable.ts";
 import type { Ran } from "../shared/process.ts";
@@ -17,6 +17,7 @@ import {
   type Manifest,
   parseManifest,
   releasedVersions,
+  repeatedTagPrefix,
   tagPrefixOf,
 } from "./next-version-plan.ts";
 import {
@@ -43,7 +44,7 @@ export interface Deps extends PlanDeps {
   /** GitHub's CLI, answering what it printed. */
   gh: (args: readonly string[], input?: string) => Ran;
   /** npm, run in `cwd`. */
-  npm: (args: readonly string[], cwd: string) => Ran;
+  npm: (args: readonly string[]) => Ran;
   /** A file's text in the working tree, or `null` when there is none. */
   readFile: (path: string) => string | null;
 }
@@ -63,7 +64,7 @@ export const USAGE = "Usage: koodauspaja-release, with GH_TOKEN, from the commit
 const COMMIT = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /**
- * The registry a part is published to, whatever a project's .npmrc names.
+ * The registry a part is published to and looked for on.
  *
  * decisions/027-release-tool.md
  */
@@ -75,8 +76,9 @@ const NPM_REGISTRY = "https://registry.npmjs.org/";
  *
  * decisions/027-release-tool.md
  */
-export function onNpm(deps: Deps, manifest: Manifest, folder: string): boolean {
-  const viewed = deps.npm(["view", `${manifest.name}@${manifest.version}`, "version"], folder);
+export function onNpm(deps: Deps, manifest: Manifest): boolean {
+  const version = `${manifest.name}@${manifest.version}`;
+  const viewed = deps.npm(["view", version, "version", `--registry=${NPM_REGISTRY}`]);
   if (viewed.ok) return viewed.stdout.trim() !== "";
   if (viewed.stderr.includes("E404")) return false;
   throw new Error(
@@ -98,9 +100,10 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 
 /**
  * The newest commit up to `commit` that changed how often `path` sets a
- * version to `version`, however spaced, and whose parent's manifest had
- * another: the release commit that set it, never one that only reformatted it
- * or changed a nested version; `commit` when none did.
+ * version to `version`, however spaced, whose manifest's top-level version is
+ * it and whose parent's is not: the release commit that set it, never one
+ * that only reformatted it or changed a nested version; `commit` when none
+ * did. A manifest read here need hold nothing else a release needs.
  *
  * decisions/027-release-tool.md
  */
@@ -112,10 +115,14 @@ export function versionCommit(git: Git, path: string, version: string, commit: s
     .split("\n")
     .map((line) => line.split(" "))
     .find(([candidate, parent]) => {
-      const before = parent ? showFile(git, parent, path) : null;
-      return (
-        candidate !== "" && (before === null || parseManifest(path, before).version !== version)
-      );
+      const at = (ref: string) => {
+        try {
+          return (JSON.parse(showFile(git, ref, path) ?? "null") as { version?: unknown }).version;
+        } catch {
+          return undefined;
+        }
+      };
+      return candidate && at(candidate) === version && (!parent || at(parent) !== version);
     });
   return found?.[0] ?? commit;
 }
@@ -165,7 +172,7 @@ export function releaseState(
     commit,
     tagged,
     setBy,
-    onNpm: manifest.npm ? onNpm(deps, manifest, dirname(part.manifest)) : null,
+    onNpm: manifest.npm ? onNpm(deps, manifest) : null,
     hasRelease: tagged !== null && hasRelease(deps, settings.repository, tag),
     differs,
   };
@@ -218,8 +225,14 @@ function doStep(
   if (step === "publish") {
     // A pre-release goes under `next`, so no project gets one unasked.
     const tag = prerelease ? ["--tag", "next"] : [];
-    const args = ["publish", "--ignore-scripts", `--registry=${NPM_REGISTRY}`, ...tag];
-    const ran = deps.npm(args, dirname(state.part.manifest));
+    const folder = resolve(dirname(state.part.manifest));
+    const ran = deps.npm([
+      "publish",
+      "--ignore-scripts",
+      `--registry=${NPM_REGISTRY}`,
+      ...tag,
+      folder,
+    ]);
     if (!ran.ok) throw new Error(`npm publish failed: ${ran.stderr.trim()}`);
   } else if (step === "tag") {
     // Untagged, so the version's own commit: a later run tags it, not itself.
@@ -299,6 +312,12 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
     if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit id`);
     // A tag on a branch not merged is no release of this commit's.
     const tags = mergedTags(deps.git, commit);
+    const manifests = settings.parts.map((part) => {
+      const text = deps.readFile(part.manifest);
+      return { part, manifest: text === null ? null : parseManifest(part.manifest, text) };
+    });
+    const repeated = repeatedTagPrefix(manifests);
+    if (repeated !== undefined) throw new Error(`two parts are tagged ${repeated}…`);
     let passed = true;
     for (const part of settings.parts) {
       if (!releasePart(deps, settings, part, commit, tags, output)) passed = false;

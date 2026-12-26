@@ -49,10 +49,12 @@ pull requests each entry lists.
 | `parts[].tagPrefix` | `<name>--v` | put before the version to make its tag: `app--v1.2.0` |
 
 A part whose manifest is a `package.json` not marked `"private": true` is
-published to npm, from the folder that manifest is in, to npm's registry
-whatever a `.npmrc` names, and with no GitHub token in npm's environment. A
-manifest with version `0.0.0`, the placeholder an npm package is first created
-with, is never released. Two parts whose tags would start alike are refused.
+published to npm from the folder that manifest is in. npm runs outside the
+checkout, with npm's registry named, so it reads no `.npmrc` of the project's,
+and with no GitHub token in its environment. A manifest with version `0.0.0`,
+the placeholder an npm package is first created with, is never released, and
+one whose version has build metadata, `1.0.0+b`, is refused. Two parts with
+the same tag prefix are refused.
 
 ## The version
 

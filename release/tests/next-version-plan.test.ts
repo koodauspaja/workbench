@@ -84,6 +84,7 @@ describe("parseManifest", () => {
     ["a bad name", '{"name":"A B","version":"1.0.0"}', "names no package"],
     ["no version", '{"name":"a"}', "holds no version"],
     ["a bad version", '{"name":"a","version":"1.0"}', "holds no version"],
+    ["build metadata", '{"name":"a","version":"1.0.0+b"}', "has no build metadata"],
   ])("refuses %s", (_case, text, message) => {
     expect(() => parseManifest("a/package.json", text)).toThrow(message);
   });
@@ -123,7 +124,6 @@ describe("planPart", () => {
 
   it("stops at a manifest version not yet released", () => {
     expect(planPart(state("0.2.0", ["0.1.0"]), options).status).toBe("unfinished");
-    expect(planPart(state("0.1.0+build.1", ["0.1.0"]), options).status).toBe("unchanged");
   });
 
   it("finds nothing to release without a commit since the latest release", () => {
