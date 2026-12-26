@@ -179,20 +179,23 @@ export function releaseCommit(git: Git, ref: string): { base: string; tree: stri
 }
 
 /**
- * Whether the open release pull request's branch `head` holds a changelog not
- * as the tool wrote it, however it was changed, which rebuilding it would
- * drop. Only changelogs: updating the branch brings in other files, and the
+ * Whether the open release pull request's branch `head` holds a changelog,
+ * one of `paths`, not as the tool wrote it nor as updating the branch from
+ * `ref` brought it, which rebuilding it would drop. Only changelogs: the
  * check holds a manifest to its version.
  *
  * decisions/027-release-tool.md
  */
-export function editedByHand(git: Git, head: string, changelogs: readonly string[]): boolean {
+export function editedByHand(git: Git, head: string, ref: string, paths: string[]): boolean {
   const tip = `refs/remotes/origin/${head}`;
   gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${tip}`]);
   const made = releaseCommit(git, tip);
-  if (made === null) return true;
-  const paths = changelogs.map((path) => `:(top)${path}`);
-  return gitOutput(git, ["diff", "--name-only", made.tree, tip, "--", ...paths]).trim() !== "";
+  // A tree the clone lacks was rewritten away, so it cannot be compared.
+  if (made === null || !git(["cat-file", "-e", `${made.tree}^{tree}`]).ok) return true;
+  const changed = (from: string, to: string) =>
+    gitOutput(git, ["diff", "--name-only", from, to, "--", ...paths]).split("\n");
+  const updated = changed(made.base, ref);
+  return changed(made.tree, tip).some((path) => path !== "" && !updated.includes(path));
 }
 
 /**
@@ -233,8 +236,8 @@ export function openRelease(
     return 0;
   }
   const open = openPull(deps, settings.repository, head);
-  const changelogs = settings.parts.map((part) => `${part.folder}/CHANGELOG.md`);
-  if (open !== null && !options.force && editedByHand(git, head, changelogs)) {
+  const changelogs = settings.parts.map((part) => `:(top)${part.folder}/CHANGELOG.md`);
+  if (open !== null && !options.force && editedByHand(git, head, ref, changelogs)) {
     output.err(
       `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
     );
@@ -387,10 +390,8 @@ export function checkRelease(deps: Deps, output: Output): number {
   for (const part of settings.parts) {
     if (made !== null && partCommits(git, made.base, ref, part).length > 0)
       problems.push(`${part.folder}: changed on ${ref} since the release was opened`);
-    const [before, after] = [
-      showFile(git, ref, part.manifest),
-      showFile(git, "HEAD", part.manifest),
-    ];
+    const before = showFile(git, ref, part.manifest);
+    const after = showFile(git, "HEAD", part.manifest);
     if (before === null || after === null || before === after) continue;
     const from = parseManifest(part.manifest, before).version;
     if (withVersion(before, from, parseManifest(part.manifest, after).version) !== after)

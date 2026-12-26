@@ -320,6 +320,39 @@ describe("runCommand", () => {
     expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
   });
 
+  it("rebuilds a release whose changelog was changed only by updating it from its branch", () => {
+    const old = "# Changelog\n\n## 0.1.0 (2026-12-20)\n\n### Features\n\n- Start\n\n- Typo\n";
+    repo.commit("chore: release app 0.1.0 (#2)", {
+      "app/package.json": manifest("@example/app", "0.1.0"),
+      "app/CHANGELOG.md": old,
+    });
+    repo.run("tag", "app--v0.1.0");
+    repo.commit("fix: mend (#6)", { "app/index.js": "6" });
+    repo.run("push", "--quiet", "--tags", "origin", "main");
+    expect(run([]).code).toBe(0);
+    repo.commit("docs: fix a typo (#7)", { "app/CHANGELOG.md": old.replace("Typo", "Fixed") });
+    repo.run("push", "--quiet", "origin", "main");
+    repo.run("fetch", "--quiet", "origin", "release/main");
+    repo.run("switch", "--quiet", "-c", "release", "origin/release/main");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge branch 'main' into release/main", "main");
+    repo.run("push", "--quiet", "origin", "release:release/main");
+    repo.run("switch", "--quiet", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
+  });
+
+  it("counts a release whose written tree this clone lacks as changed by hand", () => {
+    const base = repo.run("rev-parse", "HEAD");
+    repo.run("switch", "--quiet", "-c", "release");
+    repo.commit(`chore: release app 0.1.0\n\nKoodauspaja-Release: ${base} ${"0".repeat(40)}`, {
+      "app/package.json": manifest("@example/app", "0.1.0"),
+    });
+    repo.run("push", "--quiet", "origin", "release:release/main");
+    repo.run("switch", "--quiet", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
+  });
+
   it("counts a release branch the tool made no commit on as changed by hand", () => {
     repo.run("push", "--quiet", "origin", "main:release/main");
     ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
