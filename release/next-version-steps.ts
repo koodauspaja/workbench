@@ -173,7 +173,7 @@ export function partState(
   const prefix = tagPrefixOf(part, manifest);
   const released = releasedVersions(tags, prefix);
   const latest = released.at(-1);
-  const stable = released.filter((version) => version.pre.length === 0).at(-1);
+  const stable = released.findLast((version) => version.pre.length === 0);
   const tagOf = (version: typeof latest) =>
     version === undefined ? null : `${prefix}${formatVersion(version)}`;
   const sinceLatest = partCommits(git, tagOf(latest), ref, part);

@@ -200,9 +200,8 @@ export function report(plans: readonly PartPlan[]): string[] {
     ];
     for (const kind of KINDS) {
       for (const change of plan.changes.filter((candidate) => candidate.kind === kind)) {
-        lines.push(
-          `  ${kind}: ${change.description}${change.pull === null ? "" : ` (#${change.pull})`}`
-        );
+        const pull = change.pull === null ? "" : ` (#${change.pull})`;
+        lines.push(`  ${kind}: ${change.description}${pull}`);
       }
     }
     return lines;

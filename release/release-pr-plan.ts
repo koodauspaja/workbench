@@ -159,7 +159,7 @@ export function staleness(
     if (entry === null) return [`${name}: no changelog entry for ${plan.next}`];
     const missing = plan.changes
       .flatMap((change) => (change.pull === null ? [] : [`#${change.pull}`]))
-      .filter((pull) => !new RegExp(`${pull}(?!\\d)`).test(entry));
+      .filter((pull) => !new RegExp(String.raw`${pull}(?!\d)`).test(entry));
     return missing.length === 0
       ? []
       : [`${name} ${plan.next}: its changelog entry lacks ${missing.join(", ")}`];

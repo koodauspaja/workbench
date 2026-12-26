@@ -88,7 +88,7 @@ const RELEASED = String.raw`[\w.-]+ \d+\.\d+\.\d+[\w.+-]*`;
  * decisions/027-release-tool.md
  */
 const RELEASE_SUBJECT = new RegExp(
-  `^chore: release ${RELEASED}(?:(?:, | and )${RELEASED})*(?: \\(#\\d+\\))?$`
+  String.raw`^chore: release ${RELEASED}(?:(?:, | and )${RELEASED})*(?: \(#\d+\))?$`
 );
 
 /**
@@ -114,11 +114,11 @@ export function changeOf(commit: Commit): Change {
   const summary = groups?.summary ?? commit.subject;
   const pulls = [...summary.matchAll(PULL_REFERENCE)].map((match) => Number(match[1]));
   const text = summary.replaceAll(PULL_REFERENCE, "").replaceAll(/\s+/g, " ").trim();
+  const dependency = groups?.scope === DEPENDENCY_SCOPE;
   let kind: Kind = "other";
   if (groups?.breaking !== undefined || BREAKING_FOOTER.test(commit.body)) kind = "breaking";
-  else if (groups?.scope === DEPENDENCY_SCOPE) kind = "other";
-  else if (groups?.type === "feat") kind = "feature";
-  else if (groups?.type === "fix") kind = "fix";
+  else if (!dependency && groups?.type === "feat") kind = "feature";
+  else if (!dependency && groups?.type === "fix") kind = "fix";
   return {
     kind,
     description: text.charAt(0).toUpperCase() + text.slice(1),

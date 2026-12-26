@@ -169,9 +169,7 @@ export function releaseNotes(
   const entry = entryOf(deps.readFile(`${part.folder}/CHANGELOG.md`) ?? "", version);
   if (entry !== null) return entry;
   const current = parseVersion(version) as Version;
-  const before = state.released
-    .filter((candidate) => compareVersions(candidate, current) < 0)
-    .at(-1);
+  const before = state.released.findLast((candidate) => compareVersions(candidate, current) < 0);
   const from =
     before === undefined ? null : `${tagPrefixOf(part, manifest)}${formatVersion(before)}`;
   const changes = partCommits(deps.git, from, state.commit, part).map(changeOf);
