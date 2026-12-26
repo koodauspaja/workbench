@@ -13,6 +13,7 @@ import {
   changeOf,
   entryOf,
   isPreReleaseId,
+  isReleaseCommit,
   isReleaseVersion,
   nextVersion,
 } from "../changelog-plan.ts";
@@ -65,6 +66,18 @@ describe("changeOf", () => {
     expect(changeOf({ subject: "feat(deps)!: update a library's major", body: "" }).kind).toBe(
       "breaking"
     );
+  });
+});
+
+describe("isReleaseCommit", () => {
+  it.each([
+    ["chore: release app 0.1.0", true],
+    ["chore: release a 1.0.0, b 0.2.0-rc.1 and c 2.0.0+build.1 (#9)", true],
+    ["chore: release each part on a version bump (#26)", false],
+    ["chore: release", false],
+    ["fix: release app 0.1.0", false],
+  ])("reads %j as the release tool's own: %s", (subject, own) => {
+    expect(isReleaseCommit({ subject, body: "" })).toBe(own);
   });
 });
 

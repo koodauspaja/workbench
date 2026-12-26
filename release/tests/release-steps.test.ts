@@ -10,7 +10,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../shared/process.ts";
-import { type Deps, defaultDeps, runCommand, startCommand, USAGE } from "../release-steps.ts";
+import {
+  type Deps,
+  defaultDeps,
+  runCommand,
+  startCommand,
+  USAGE,
+  versionCommit,
+} from "../release-steps.ts";
 import { makeRepo, manifest, type Repo, recorder } from "./repo.ts";
 
 /**
@@ -185,8 +192,29 @@ describe("runCommand", () => {
     const { code, output } = run();
     expect(code).toBe(1);
     expect(output.errs).toEqual([
-      `app: refused: app--v0.1.0 names ${tagged}, where app differ from this commit's; rerun the release of that commit`,
+      `app: refused: app--v0.1.0 is for ${tagged}, where app differ from this commit's; rerun the release of that commit`,
     ]);
+  });
+
+  it("tags the commit that set a version when a later run releases it", () => {
+    const setBy = repo.run("rev-parse", "HEAD");
+    repo.commit("docs: elsewhere (#7)", { "README.md": "r" });
+    expect(run().output.outs[0]).toBe("app: app--v0.1.0: publish, tag, release");
+    expect(repo.run("rev-list", "-n", "1", "app--v0.1.0")).toBe(setBy);
+  });
+
+  it("refuses a version a later run reaches after the part changed", () => {
+    const setBy = repo.run("rev-parse", "HEAD");
+    repo.commit("feat: more (#8)", { "app/index.js": "8" });
+    expect(run().output.errs).toEqual([
+      `app: refused: app--v0.1.0 is for ${setBy}, where app differ from this commit's; rerun the release of that commit`,
+    ]);
+    expect(originTags()).toEqual([]);
+  });
+
+  it("takes the commit being released when none set the version", () => {
+    const head = repo.run("rev-parse", "HEAD");
+    expect(versionCommit(repo.git, "app/package.json", "9.9.9", head)).toBe(head);
   });
 
   it("skips a version fully released", () => {
@@ -209,7 +237,10 @@ describe("runCommand", () => {
   });
 
   it("writes a first release's notes from all the part's commits", () => {
-    repo.commit("chore: drop the changelog", { "app/CHANGELOG.md": "" });
+    repo.commit("chore: drop the changelog", {
+      "app/CHANGELOG.md": "",
+      "app/package.json": manifest("@example/app", "0.1.1"),
+    });
     expect(run().code).toBe(0);
     expect(calls).toContain(
       "notes: ### Features\n\n- Start ([#1](https://github.com/example/project/pull/1))\n\n### Other changes\n\n- Drop the changelog"

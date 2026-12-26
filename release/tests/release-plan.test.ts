@@ -42,6 +42,7 @@ function state(version: string, more: Partial<ReleaseState> = {}): ReleaseState 
     released: [],
     commit: COMMIT,
     tagged: null,
+    setBy: COMMIT,
     onNpm: false,
     hasRelease: false,
     differs: false,
@@ -116,7 +117,14 @@ describe("decide", () => {
   it("refuses to finish it from a commit where the part differs from the tagged one", () => {
     expect(decide(state("0.2.0", { tagged: "b".repeat(40), differs: true }))).toEqual({
       kind: "refuse",
-      reason: `app--v0.2.0 names ${"b".repeat(40)}, where app differ from this commit's; rerun the release of that commit`,
+      reason: `app--v0.2.0 is for ${"b".repeat(40)}, where app differ from this commit's; rerun the release of that commit`,
+    });
+  });
+
+  it("refuses to release it from a later commit where the part differs from the one that set it", () => {
+    expect(decide(state("0.2.0", { setBy: "c".repeat(40), differs: true }))).toEqual({
+      kind: "refuse",
+      reason: `app--v0.2.0 is for ${"c".repeat(40)}, where app differ from this commit's; rerun the release of that commit`,
     });
   });
 

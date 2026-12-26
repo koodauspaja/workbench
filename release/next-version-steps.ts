@@ -7,7 +7,7 @@
 
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
-import { type Commit, isPreReleaseId } from "./changelog-plan.ts";
+import { type Commit, isPreReleaseId, isReleaseCommit } from "./changelog-plan.ts";
 import {
   type PartPlan,
   type PartState,
@@ -67,12 +67,13 @@ export function isRef(ref: string): boolean {
 }
 
 /**
- * A file's text at `ref`, or `null` when the commit has no such file.
+ * A file's text at `ref`, or `null` when the commit has no such file; `path`
+ * is from the repository's top, whatever folder git runs in.
  *
  * decisions/027-release-tool.md
  */
 export function showFile(git: Git, ref: string, path: string): string | null {
-  const listed = gitOutput(git, ["ls-tree", "--name-only", ref, "--", path]);
+  const listed = gitOutput(git, ["ls-tree", "--full-tree", "--name-only", ref, "--", path]);
   if (listed.trim() === "") return null;
   return gitOutput(git, ["show", `${ref}:${path}`]);
 }
@@ -108,7 +109,8 @@ export function pathspecs(part: PartSettings): string[] {
 /**
  * A part's commits after `from`, or all of them when it is `null`, up to
  * `ref`, oldest first: those that touched its paths, its excluded paths
- * aside. Merge commits are left out by git, whatever their subject says.
+ * aside. Merge commits are left out by git, whatever their subject says, and
+ * the release tool's own commits here.
  *
  * decisions/027-release-tool.md
  */
@@ -136,7 +138,8 @@ export function partCommits(
     .map((record) => {
       const [subject = "", body = ""] = record.split(FIELD);
       return { subject, body: body.trim() };
-    });
+    })
+    .filter((commit) => !isReleaseCommit(commit));
 }
 
 /**
@@ -218,7 +221,7 @@ export const USAGE = "Usage: koodauspaja-next-version [--json] [--pre <id>] [<co
 /**
  * The options the planning commands take: `--pre <id>`; for this one `--json`
  * and the commit to plan from, `HEAD` by default; for the release pull
- * request's, `--dry-run` and `--check`.
+ * request's, `--dry-run`, `--force` and `--check`.
  *
  * decisions/027-release-tool.md
  */
@@ -227,6 +230,7 @@ export interface Options {
   pre: string | null;
   ref: string;
   dryRun: boolean;
+  force: boolean;
   check: boolean;
 }
 
@@ -236,12 +240,20 @@ export interface Options {
  * decisions/027-release-tool.md
  */
 export function readOptions(args: readonly string[]): Options | null {
-  const options: Options = { json: false, pre: null, ref: "HEAD", dryRun: false, check: false };
+  const options: Options = {
+    json: false,
+    pre: null,
+    ref: "HEAD",
+    dryRun: false,
+    force: false,
+    check: false,
+  };
   let refGiven = false;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] as string;
     if (arg === "--json") options.json = true;
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--force") options.force = true;
     else if (arg === "--check") options.check = true;
     else if (arg === "--pre") {
       const id = args[++index];
@@ -262,7 +274,7 @@ export function readOptions(args: readonly string[]): Options | null {
  */
 export function runCommand(argv: readonly string[], deps: Deps, output: Output): number {
   const options = readOptions(argv.slice(2));
-  if (options === null || options.dryRun || options.check) {
+  if (options === null || options.dryRun || options.force || options.check) {
     output.err(USAGE);
     return 1;
   }

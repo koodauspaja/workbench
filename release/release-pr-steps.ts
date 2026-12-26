@@ -18,6 +18,7 @@ import {
   type Git,
   gitOutput,
   defaultDeps as nextVersionDeps,
+  type Options,
   type Deps as PlanDeps,
   partCommits,
   planAt,
@@ -56,7 +57,15 @@ export interface Deps extends PlanDeps {
  *
  * decisions/027-release-tool.md
  */
-export const USAGE = "Usage: koodauspaja-release-pr [--dry-run] [--pre <id>] | --check";
+export const USAGE = "Usage: koodauspaja-release-pr [--dry-run] [--pre <id>] [--force] | --check";
+
+/**
+ * Where the release commit's message names its own tree: a commit whose tree
+ * is another was changed by hand.
+ *
+ * decisions/027-release-tool.md
+ */
+const TREE_TRAILER = "Release-Tree: ";
 
 /**
  * A file the release commit writes, and its new text.
@@ -110,7 +119,8 @@ export function releaseFiles(
 
 /**
  * Commits `files` on top of `ref` without touching the working tree or its
- * index, through an index of its own, and answers the new commit's id.
+ * index, through an index of its own, and answers the new commit's id. Its
+ * message ends naming its tree.
  *
  * decisions/027-release-tool.md
  */
@@ -127,7 +137,12 @@ export function commitFiles(
     "--end-of-options",
     `${ref}^{commit}`,
   ]).trim();
-  const index = gitOutput(git, ["rev-parse", "--git-path", "koodauspaja-release.index"]).trim();
+  const index = gitOutput(git, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "koodauspaja-release.index",
+  ]).trim();
   const env = { GIT_INDEX_FILE: index };
   try {
     gitOutput(git, ["read-tree", parent], undefined, env);
@@ -141,28 +156,45 @@ export function commitFiles(
       );
     }
     const tree = gitOutput(git, ["write-tree"], undefined, env).trim();
-    return gitOutput(git, ["commit-tree", tree, "-p", parent, "-F", "-"], message).trim();
+    return gitOutput(
+      git,
+      ["commit-tree", tree, "-p", parent, "-F", "-"],
+      `${message}\n${TREE_TRAILER}${tree}\n`
+    ).trim();
   } finally {
     deps.removeFile(index);
   }
 }
 
 /**
+ * Whether the open release pull request's branch `head` holds changes made by
+ * hand, which rebuilding it would drop: its tip is not the commit the tool
+ * made.
+ *
+ * decisions/027-release-tool.md
+ */
+export function editedByHand(git: Git, head: string): boolean {
+  const ref = `refs/remotes/origin/${head}`;
+  gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${ref}`]);
+  const tree = gitOutput(git, ["rev-parse", `${ref}^{tree}`]).trim();
+  return !gitOutput(git, ["log", "-1", "--format=%B", ref]).includes(`${TREE_TRAILER}${tree}`);
+}
+
+/**
  * The whole command once the options are read: plan at the fetched branch,
  * refuse while a release is unfinished, then print, or commit, push and open
- * the pull request.
+ * the pull request, rebuilding over changes made by hand only when forced.
  *
  * decisions/027-release-tool.md
  */
 export function openRelease(
   deps: Deps,
   output: Output,
-  pre: string | null,
-  dryRun: boolean
+  options: Pick<Options, "pre" | "dryRun" | "force">
 ): number {
   const { git } = deps;
   const { branch, ref } = fetchBranch(git);
-  const { settings, plans } = planAt(git, ref, pre, deps.today());
+  const { settings, plans } = planAt(git, ref, options.pre, deps.today());
   for (const line of report(plans)) output.out(line);
   const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
   if (waiting.length > 0) {
@@ -180,15 +212,21 @@ export function openRelease(
   const head = branchName(branch);
   const title = releaseTitle(releases);
   const body = releaseBody(releases);
-  if (dryRun) {
+  if (options.dryRun) {
     output.out(`Would open ${head}: ${title}`);
     for (const file of files) output.out(`Would write ${file.path}`);
     return 0;
   }
+  const open = openPull(deps, settings.repository, head);
+  if (open !== null && !options.force && editedByHand(git, head)) {
+    output.err(
+      `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
+    );
+    return 1;
+  }
   const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
   // The branch is the tool's own: opening the release again replaces it.
   gitOutput(git, ["push", "--quiet", "--force", "origin", `${commit}:refs/heads/${head}`]);
-  const open = openPull(deps, settings.repository, head);
   const args =
     open === null
       ? ["pr", "create", "--repo", settings.repository, "--base", branch, "--head", head]
@@ -289,7 +327,8 @@ function preOf(versions: readonly (string | null)[]): string | null {
 /**
  * In CI, on a release pull request: fails when its versions and changelog
  * entries are not what the branch it merges into now plans, so a pull request
- * merged while it was open never ships unlisted. Opening the release again
+ * merged while it was open never ships unlisted, and when it changes any
+ * other file, which no changelog would list. Opening the release again
  * rebuilds it.
  *
  * decisions/027-release-tool.md
@@ -298,16 +337,36 @@ export function checkRelease(deps: Deps, output: Output): number {
   const { git } = deps;
   const { ref } = fetchBranch(git);
   const settings = settingsAt(git, ref);
-  const proposedOf = (folder: string, manifest: string): Proposed => {
-    const text = showFile(git, "HEAD", manifest);
-    return {
-      version: text === null ? null : parseManifest(manifest, text).version,
-      changelog: showFile(git, "HEAD", `${folder}/CHANGELOG.md`),
-    };
+  const versionAt = (commit: string, manifest: string) => {
+    const text = showFile(git, commit, manifest);
+    return text === null ? null : parseManifest(manifest, text).version;
   };
-  const pre = preOf(settings.parts.map((part) => proposedOf(part.folder, part.manifest).version));
+  // Only the versions it changes: an unchanged part may carry an old pre-release.
+  const pre = preOf(
+    settings.parts.flatMap((part) => {
+      const version = versionAt("HEAD", part.manifest);
+      return version === versionAt(ref, part.manifest) ? [] : [version];
+    })
+  );
   const { plans } = planAt(git, ref, pre, deps.today());
-  const problems = staleness(plans, (plan) => proposedOf(plan.part.folder, plan.part.manifest));
+  const problems = staleness(
+    plans,
+    ({ part }): Proposed => ({
+      version: versionAt("HEAD", part.manifest),
+      changelog: showFile(git, "HEAD", `${part.folder}/CHANGELOG.md`),
+    })
+  );
+  const allowed = new Set(
+    settings.parts.flatMap((part) => [part.manifest, `${part.folder}/CHANGELOG.md`])
+  );
+  const others = gitOutput(git, ["diff", "--no-relative", "--name-only", `${ref}...HEAD`])
+    .split("\n")
+    .filter((path) => path !== "" && !allowed.has(path));
+  if (others.length > 0) {
+    problems.push(
+      `It changes ${others.join(", ")}: a release changes only manifests and changelogs`
+    );
+  }
   if (problems.length === 0) {
     output.out(`The release matches ${ref}.`);
     return 0;
@@ -330,14 +389,14 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
     options === null ||
     options.json ||
     options.ref !== "HEAD" ||
-    (options.check && (options.dryRun || options.pre !== null))
+    (options.check && (options.dryRun || options.force || options.pre !== null))
   ) {
     output.err(USAGE);
     return 1;
   }
   try {
     if (options.check) return checkRelease(deps, output);
-    return openRelease(deps, output, options.pre, options.dryRun);
+    return openRelease(deps, output, options);
   } catch (error) {
     output.err(`Could not open the release: ${(error as Error).message}`);
     return 1;

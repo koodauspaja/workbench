@@ -18,7 +18,8 @@ permissions:
 
 # Releases run one at a time. GitHub keeps one waiting run and cancels an older
 # waiting one; koodauspaja-release-pr opens no release while another is
-# unreleased, so no version bump waits behind another.
+# unreleased, so no version bump waits behind another, and a later run releases
+# a version a cancelled one left from the commit that set it.
 # decisions/027-release-tool.md
 concurrency:
   group: release

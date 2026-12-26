@@ -66,7 +66,7 @@ function deps(): Deps {
       const key = args.slice(0, 2).join(" ");
       return ghAnswers[key] ?? defaults[key] ?? ok("https://github.com/example/project/pull/9\n");
     },
-    removeFile: (path) => rmSync(join(repo.dir, path), { force: true }),
+    removeFile: (path) => rmSync(path, { force: true }),
   };
 }
 
@@ -274,6 +274,36 @@ describe("runCommand", () => {
     expect(output.errs[0]).toMatch(/^Not released yet: @example\/app 0.1.0\./);
   });
 
+  it("refuses to rebuild over changes made by hand, unless forced", () => {
+    expect(run([]).code).toBe(0);
+    repo.run("fetch", "--quiet", "origin", "release/main");
+    repo.run("switch", "--quiet", "-c", "release", "origin/release/main");
+    repo.commit("docs: reword the entry", { "app/CHANGELOG.md": "Reworded" });
+    repo.run("push", "--quiet", "origin", "release:release/main");
+    repo.run("switch", "--quiet", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    const refused = run([]);
+    expect([refused.code, refused.output.errs]).toEqual([
+      1,
+      [
+        "release/main holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.",
+      ],
+    ]);
+    expect(onOrigin("release/main", "app/CHANGELOG.md")).toBe("Reworded");
+    expect(run(["--force"]).code).toBe(0);
+    expect(onOrigin("release/main", "app/CHANGELOG.md")).toContain("Start the app");
+  });
+
+  it("opens the release from a folder inside the repository", () => {
+    const inApp = {
+      ...deps(),
+      git: (args: readonly string[], input?: string, env?: Record<string, string>) =>
+        repo.git(["-C", "app", ...args], input, env),
+    };
+    expect(run([], inApp).code).toBe(0);
+    expect(existsSync(join(repo.dir, ".git/koodauspaja-release.index"))).toBe(false);
+  });
+
   it("says why it could not list the open pull requests", () => {
     ghAnswers["pr list"] = { ok: false, stdout: "", stderr: "offline" };
     expect(run([]).output.errs).toEqual([
@@ -341,6 +371,27 @@ describe("--check", () => {
     ]);
   });
 
+  it("passes a pre-release beside a part that still carries an older one", () => {
+    const parts = [{ folder: "app" }, { folder: "lib" }];
+    repo.commit("chore: add lib", {
+      "release-parts.json": JSON.stringify({ repository: "example/project", parts }),
+      "lib/package.json": manifest("lib", "0.1.0-beta.1"),
+    });
+    repo.run("tag", "lib--v0.1.0-beta.1");
+    repo.run("push", "--quiet", "--tags", "origin", "main");
+    onRelease(["--pre", "rc"]);
+    expect(run(["--check"]).output.outs).toEqual(["The release matches origin/main."]);
+  });
+
+  it("fails a release that changes any file but a manifest or a changelog", () => {
+    onRelease();
+    repo.commit("fix: slip in code", { "app/index.js": "x" });
+    expect(run(["--check"]).output.errs).toEqual([
+      "It changes app/index.js: a release changes only manifests and changelogs",
+      "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
+    ]);
+  });
+
   it("fails a release whose manifest is gone", () => {
     onRelease();
     repo.run("rm", "--quiet", "app/package.json");
@@ -366,7 +417,7 @@ describe("--check", () => {
     ]);
   });
 
-  it.each([[["--check", "--dry-run"]], [["--check", "--pre", "rc"]]])(
+  it.each([[["--check", "--dry-run"]], [["--check", "--force"]], [["--check", "--pre", "rc"]]])(
     "prints its usage for %j",
     (args) => {
       expect(run(args).output.errs).toEqual([USAGE]);

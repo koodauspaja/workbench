@@ -41,7 +41,8 @@ the two people in the repository variables and Renovate; anyone else's run
 fails at its first step. `Lint, types and unit tests` installs the npm in
 `packageManager` and runs `npm run verify`, and on a release pull request,
 from a `release/` branch, `node release/release-pr.ts --check`, which fails
-it while its versions and changelog entries are not what `main` now plans;
+it while its versions and changelog entries are not what `main` now plans,
+or while it changes any file but a manifest or a changelog;
 `SonarCloud scan` analyses the
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
@@ -74,7 +75,8 @@ without the 14-day wait (setup 009).
 
 A release is the pull request `npm run release:pr` opens from `release/main`,
 with each changed part's version and changelog entry; it has no issue and no
-card, and running the command again rebuilds it.
+card, and running the command again rebuilds it, over changes made on it by
+hand only with `--force`.
 `.github/workflows/release.yml`, on every push to `main`, runs the release
 tool from source (`node release/release.ts`): each part listed in
 `release-parts.json` whose manifest names a version not yet released is

@@ -26,11 +26,13 @@ export interface ReleaseState {
   commit: string;
   /** The commit the version's tag names, `null` when it has none. */
   tagged: string | null;
+  /** The commit that set the version, which its tag goes on, when untagged. */
+  setBy: string;
   /** Whether npm has the version; `null` for a part not published there. */
   onNpm: boolean | null;
   /** Whether the tag has its GitHub release. */
   hasRelease: boolean;
-  /** Whether the part's paths differ between the tagged commit and this one. */
+  /** Whether the part's paths differ between the commit tagged, or to tag, and this one. */
   differs: boolean;
 }
 
@@ -64,9 +66,10 @@ export function tagOf(part: PartSettings, manifest: Manifest): string {
 
 /**
  * The decision for one part. A version already tagged gets what it still
- * lacks, from this commit only while the part's paths are as tagged; one not
- * yet tagged is refused below a version already released, and released
- * otherwise. The placeholder `0.0.0` is never released.
+ * lacks; one not yet tagged is refused below a version already released, and
+ * released otherwise. Either is released from this commit only while the
+ * part's paths are as the version's commit has them, so a later run never
+ * ships a later change. The placeholder `0.0.0` is never released.
  *
  * decisions/027-release-tool.md
  */
@@ -80,15 +83,14 @@ export function decide(state: ReleaseState): Decision {
   const version = parseVersion(manifest.version) as Version;
   const prerelease = version.pre.length > 0;
   const publish: Step[] = state.onNpm === false ? ["publish"] : [];
+  const moved: Decision = {
+    kind: "refuse",
+    reason: `${tag} is for ${state.tagged ?? state.setBy}, where ${part.paths.join(", ")} differ from this commit's; rerun the release of that commit`,
+  };
   if (state.tagged !== null) {
     const missing: Step[] = [...publish, ...(state.hasRelease ? [] : ["release" as const])];
     if (missing.length === 0) return { kind: "skip", reason: `${tag} is already released` };
-    if (state.tagged !== state.commit && state.differs) {
-      return {
-        kind: "refuse",
-        reason: `${tag} names ${state.tagged}, where ${part.paths.join(", ")} differ from this commit's; rerun the release of that commit`,
-      };
-    }
+    if (state.differs) return moved;
     return { kind: "release", tag, version: manifest.version, prerelease, steps: missing };
   }
   const newer = state.released
@@ -101,6 +103,7 @@ export function decide(state: ReleaseState): Decision {
       reason: `${manifest.version} is below ${formatVersion(newer)}, already released; a version is never released after a newer one`,
     };
   }
+  if (state.differs) return moved;
   return {
     kind: "release",
     tag,

@@ -123,7 +123,8 @@ deleting one is refused, for everyone.
    it; the second opens the release pull request from `release/main`,
    committing each changed part's new version and changelog entry there. An
    entry's wording may be edited on the pull request; its pull requests and
-   the versions may not. The version
+   the versions may not, and neither may any other file. Running the command
+   again refuses to drop such an edit unless given `-- --force`. The version
    follows the commits since the part's latest release: a breaking change
    raises the major, below 1.0.0 the minor; a `feat` the minor; anything else
    the patch (`release/README.md`). The working tree is left as it is.
@@ -147,14 +148,16 @@ What the release tool handles, with a test each:
   still released.
 - A pre-release (`1.0.0-rc.1`) is ordered before its release, published under
   npm's `next` dist-tag, never `latest`, and marked as a pre-release on GitHub.
-- An existing tag is finished from a later commit only while the part's files
-  are as tagged; otherwise the part is refused.
+- A version is tagged on the commit that set it. A later run, tagged or not,
+  finishes it only while the part's files are as that commit has them;
+  otherwise the part is refused.
 - No release pull request opens while a version in a manifest is not yet
   released, or is tagged without its GitHub release, so no version bump waits
   behind another: GitHub keeps one waiting release run and cancels an older
   waiting one.
-- A release pull request that no longer holds what `main` plans fails CI, so a
-  pull request merged while it was open never ships unlisted.
+- A release pull request that no longer holds what `main` plans, or that
+  changes any file but a manifest or a changelog, fails CI, so nothing ships
+  unlisted.
 
 Check it:
 

@@ -19,6 +19,7 @@ import {
   tagPrefixOf,
 } from "./next-version-plan.ts";
 import {
+  type Git,
   gitOutput,
   type Deps as PlanDeps,
   partCommits,
@@ -86,6 +87,20 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 }
 
 /**
+ * The newest commit up to `commit` that adds or removes the line setting
+ * `path`'s version to `version`: the release commit that set it, or `commit`
+ * when none did.
+ *
+ * decisions/027-release-tool.md
+ */
+export function versionCommit(git: Git, path: string, version: string, commit: string): string {
+  // A bracket is literal in any regular expression git reads.
+  const pattern = `"version"[[:space:]]*:[[:space:]]*"${version.replaceAll(/[.+]/g, "[$&]")}"`;
+  const args = ["log", "-1", "--format=%H", `-G${pattern}`, commit, "--", `:(top)${path}`];
+  return gitOutput(git, args).trim() || commit;
+}
+
+/**
  * One part's state at `commit`, read from the working tree, the tags and the
  * registries.
  *
@@ -104,6 +119,7 @@ export function releaseState(
     released: [],
     commit,
     tagged: null,
+    setBy: commit,
     onNpm: null,
     hasRelease: false,
     differs: false,
@@ -117,23 +133,18 @@ export function releaseState(
   const tagged = tags.includes(tag)
     ? gitOutput(deps.git, ["rev-list", "-n", "1", `refs/tags/${tag}`]).trim()
     : null;
+  const setBy = tagged ?? versionCommit(deps.git, part.manifest, manifest.version, commit);
   const differs =
-    tagged !== null &&
-    tagged !== commit &&
-    gitOutput(deps.git, [
-      "diff",
-      "--name-only",
-      tagged,
-      commit,
-      "--",
-      ...pathspecs(part),
-    ]).trim() !== "";
+    setBy !== commit &&
+    gitOutput(deps.git, ["diff", "--name-only", setBy, commit, "--", ...pathspecs(part)]).trim() !==
+      "";
   return {
     part,
     manifest,
     released,
     commit,
     tagged,
+    setBy,
     onNpm: manifest.npm ? onNpm(deps, manifest, part.folder) : null,
     hasRelease: tagged !== null && hasRelease(deps, settings.repository, tag),
     differs,
@@ -192,7 +203,8 @@ function doStep(
     );
     if (!ran.ok) throw new Error(`npm publish failed: ${ran.stderr.trim()}`);
   } else if (step === "tag") {
-    gitOutput(deps.git, ["tag", tag, state.commit]);
+    // Untagged, so the version's own commit: a later run tags it, not itself.
+    gitOutput(deps.git, ["tag", tag, state.setBy]);
     gitOutput(deps.git, ["push", "--quiet", "origin", `refs/tags/${tag}`]);
   } else {
     const notes = releaseNotes(deps, settings, state, version);

@@ -139,10 +139,13 @@ function partOf(value: unknown, index: number): PartSettings {
   if (tagPrefix !== undefined && (typeof tagPrefix !== "string" || !/^[\w.-]*$/.test(tagPrefix))) {
     throw new Error(`${where}.tagPrefix must be letters, digits, dots, hyphens or underscores`);
   }
+  const paths = pathsOf(part.paths, [folder], `${where}.paths`);
+  // No path would count every commit in the repository as the part's.
+  if (paths.length === 0) throw new Error(`${where}.paths must list at least one path`);
   return {
     folder,
     manifest: manifest ?? `${folder}/package.json`,
-    paths: pathsOf(part.paths, [folder], `${where}.paths`),
+    paths,
     exclude: pathsOf(part.exclude, [], `${where}.exclude`),
     tagPrefix: tagPrefix ?? null,
   };

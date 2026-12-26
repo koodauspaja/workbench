@@ -75,6 +75,33 @@ const DEPENDENCY_SCOPE = "deps";
 const PULL_REFERENCE = /\(#(\d+)\)/g;
 
 /**
+ * A part and its version as a release commit's subject lists them.
+ *
+ * decisions/027-release-tool.md
+ */
+const RELEASED = String.raw`[\w.-]+ \d+\.\d+\.\d+[\w.+-]*`;
+
+/**
+ * The subject of the release pull request's commit, with the pull request a
+ * squash merge appends: `chore: release a 1.0.0 and b 0.2.0-rc.1 (#9)`.
+ *
+ * decisions/027-release-tool.md
+ */
+const RELEASE_SUBJECT = new RegExp(
+  `^chore: release ${RELEASED}(?:(?:, | and )${RELEASED})*(?: \\(#\\d+\\))?$`
+);
+
+/**
+ * Whether a commit is the release tool's own, which changes no part, only
+ * says which versions were released.
+ *
+ * decisions/027-release-tool.md
+ */
+export function isReleaseCommit(commit: Commit): boolean {
+  return RELEASE_SUBJECT.test(commit.subject);
+}
+
+/**
  * The change one commit makes. A breaking change is one whatever its type; a
  * dependency update is never a feature or a fix, so another package's release
  * cannot raise this one's minor; anything else, a subject that is no

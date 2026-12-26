@@ -104,6 +104,7 @@ describe("parseSettings", () => {
       text({ parts: [{ folder: "a", tagPrefix: 1 }] }),
       "parts[0].tagPrefix must be",
     ],
+    ["no paths", text({ parts: [{ folder: "a", paths: [] }] }), "parts[0].paths must list"],
     [
       "paths that are no list",
       text({ parts: [{ folder: "a", paths: "a" }] }),

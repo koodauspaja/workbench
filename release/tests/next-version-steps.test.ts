@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   defaultDeps,
+  type Git,
   gitOutput,
   isRef,
   mergedTags,
@@ -87,6 +88,22 @@ describe("reading git", () => {
     expect(showFile(repo.git, "HEAD", "app/none.js")).toBeNull();
   });
 
+  it("reads a file from the repository's top, whatever folder git runs in", () => {
+    const inApp: Git = (args, input, env) => repo.git(["-C", "app", ...args], input, env);
+    expect(showFile(inApp, "HEAD", "app/index.js")).toBe("1");
+  });
+
+  it("leaves the release tool's own commits out of a part's", () => {
+    repo.commit("chore: release app 0.1.0 (#2)", {
+      "app/package.json": manifest("@example/app", "0.1.0"),
+    });
+    repo.commit("chore: release each part on a version bump (#3)", { "app/index.js": "3" });
+    expect(partCommits(repo.git, null, "HEAD", app).map((commit) => commit.subject)).toEqual([
+      "feat: start the app (#1)",
+      "chore: release each part on a version bump (#3)",
+    ]);
+  });
+
   it("lists a part's commits after a tag, oldest first, its excluded paths, other paths and merges aside", () => {
     repo.run("tag", "app--v0.1.0");
     repo.commit("fix: mend the app (#2)\n\nWhy it was wrong.", { "app/index.js": "2" });
@@ -165,13 +182,17 @@ describe("readOptions", () => {
       pre: null,
       ref: "HEAD",
       dryRun: false,
+      force: false,
       check: false,
     });
-    expect(readOptions(["--json", "--pre", "rc", "origin/main", "--dry-run", "--check"])).toEqual({
+    expect(
+      readOptions(["--json", "--pre", "rc", "origin/main", "--dry-run", "--force", "--check"])
+    ).toEqual({
       json: true,
       pre: "rc",
       ref: "origin/main",
       dryRun: true,
+      force: true,
       check: true,
     });
   });
@@ -214,10 +235,13 @@ describe("runCommand", () => {
     });
   });
 
-  it.each([[["--bogus"]], [["--dry-run"]], [["--check"]]])("prints its usage for %j", (args) => {
-    const [code, output] = run(args);
-    expect([code, output.errs]).toEqual([1, [USAGE]]);
-  });
+  it.each([[["--bogus"]], [["--dry-run"]], [["--force"]], [["--check"]]])(
+    "prints its usage for %j",
+    (args) => {
+      const [code, output] = run(args);
+      expect([code, output.errs]).toEqual([1, [USAGE]]);
+    }
+  );
 
   it("says why it could not plan", () => {
     const [code, output] = run(["nowhere"]);

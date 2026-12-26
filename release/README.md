@@ -12,8 +12,8 @@ npm install --save-dev --save-exact @koodauspaja/release
 | Command | What it does | Needs |
 |---|---|---|
 | `koodauspaja-next-version [--json] [--pre <id>] [<commit>]` | prints each part's next version, why, and the changes going into it, at `HEAD` or the commit named; `--json` gives the same as data | git |
-| `koodauspaja-release-pr [--dry-run] [--pre <id>]` | fetches the branch releases are made from, and opens a pull request from `release/<branch>` that writes each changed part's new version into its manifest and a new entry at the top of its `CHANGELOG.md`, or rebuilds the one open; `--dry-run` shows it all and opens nothing | git, and GitHub's CLI signed in |
-| `koodauspaja-release-pr --check` | in CI, on the release pull request: fails while its versions, or the pull requests its changelog entries list, are not what the branch it merges into now plans | git, with every commit fetched |
+| `koodauspaja-release-pr [--dry-run] [--pre <id>] [--force]` | fetches the branch releases are made from, and opens a pull request from `release/<branch>` that writes each changed part's new version into its manifest and a new entry at the top of its `CHANGELOG.md`, or rebuilds the one open; `--dry-run` shows it all and opens nothing; `--force` rebuilds it over changes made on it by hand | git, and GitHub's CLI signed in |
+| `koodauspaja-release-pr --check` | in CI, on the release pull request: fails while its versions, or the pull requests its changelog entries list, are not what the branch it merges into now plans, or while it changes any file but a manifest or a changelog | git, with every commit fetched |
 | `koodauspaja-release` | in the release workflow: for each part whose manifest names a version not yet released, publishes it to npm, tags the commit and writes its GitHub release from its changelog entry | git, GitHub's CLI with `GH_TOKEN`, and npm for an npm part |
 
 The release pull request's commit is made on a branch of its own, so the
@@ -87,12 +87,13 @@ manifest's `files`.
 3. Merge the pull request. The release workflow runs `koodauspaja-release`.
    If a pull request is merged into the branch while it is open, the check
    fails it until `npx koodauspaja-release-pr` runs again and rebuilds it;
-   GitHub's **Update branch** does not.
+   GitHub's **Update branch** does not. An entry edited on the pull request
+   is only rebuilt over with `--force`, after which the edit is made again.
 
 A rerun of the workflow finishes what a failed run started. A version below one
 already released is refused, and the other parts are still released. A version
-already tagged is finished from a later commit only while the part's paths are
-as tagged. A pre-release is published under npm's `next` dist-tag, never
+is tagged on the commit that set it, and a later run, as after a cancelled
+one, releases it only while the part's paths are as that commit has them. A pre-release is published under npm's `next` dist-tag, never
 `latest`, and its GitHub release is marked as a pre-release.
 
 ## In CI
