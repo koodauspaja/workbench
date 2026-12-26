@@ -42,7 +42,8 @@ fails at its first step. `Lint, types and unit tests` installs the npm in
 `packageManager` and runs `npm run verify`, and on a release pull request,
 from a `release/` branch, `node release/release-pr.ts --check`, which fails
 it while its versions and changelog entries are not what `main` now plans,
-or while it changes any file but a manifest or a changelog;
+while a part has changed on `main` since it was opened, or while it changes
+any file but a manifest or a changelog;
 `SonarCloud scan` analyses the
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull

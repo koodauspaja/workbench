@@ -214,7 +214,20 @@ describe("runCommand", () => {
 
   it("takes the commit being released when none set the version", () => {
     const head = repo.run("rev-parse", "HEAD");
-    expect(versionCommit(repo.git, "app/package.json", "9.9.9", head)).toBe(head);
+    const text = manifest("@example/app", "9.9.9");
+    expect(versionCommit(repo.git, "app/package.json", text, "9.9.9", head)).toBe(head);
+    expect(versionCommit(repo.git, "app/package.json", "{}", "9.9.9", head)).toBe(head);
+  });
+
+  it("never takes a commit that only reformatted the version for the one that set it", () => {
+    const setBy = repo.run("rev-parse", "HEAD");
+    repo.commit("feat: more (#8)", { "app/index.js": "8" });
+    repo.commit("style: reformat (#9)", {
+      "app/package.json": '{"name": "@example/app",  "version": "0.1.0",\n"private": false}\n',
+    });
+    expect(run().output.errs).toEqual([
+      `app: refused: app--v0.1.0 is for ${setBy}, where app differ from this commit's; rerun the release of that commit`,
+    ]);
   });
 
   it("skips a version fully released", () => {

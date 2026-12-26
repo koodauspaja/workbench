@@ -155,9 +155,9 @@ What the release tool handles, with a test each:
   released, or is tagged without its GitHub release, so no version bump waits
   behind another: GitHub keeps one waiting release run and cancels an older
   waiting one.
-- A release pull request that no longer holds what `main` plans, or that
-  changes any file but a manifest or a changelog, fails CI, so nothing ships
-  unlisted.
+- A release pull request that no longer holds what `main` plans, whose parts
+  changed on `main` since it was opened, or that changes any file but a
+  manifest or a changelog, fails CI, so nothing ships unlisted.
 
 Check it:
 

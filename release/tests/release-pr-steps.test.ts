@@ -294,6 +294,25 @@ describe("runCommand", () => {
     expect(onOrigin("release/main", "app/CHANGELOG.md")).toContain("Start the app");
   });
 
+  it("rebuilds a release updated from its branch, which is no change by hand", () => {
+    expect(run([]).code).toBe(0);
+    repo.commit("fix: mend (#6)", { "app/index.js": "6" });
+    repo.run("push", "--quiet", "origin", "main");
+    repo.run("fetch", "--quiet", "origin", "release/main");
+    repo.run("switch", "--quiet", "-c", "release", "origin/release/main");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge branch 'main' into release/main", "main");
+    repo.run("push", "--quiet", "origin", "release:release/main");
+    repo.run("switch", "--quiet", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
+  });
+
+  it("counts a release branch the tool made no commit on as changed by hand", () => {
+    repo.run("push", "--quiet", "origin", "main:release/main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
+  });
+
   it("opens the release from a folder inside the repository", () => {
     const inApp = {
       ...deps(),
@@ -367,6 +386,7 @@ describe("--check", () => {
     expect(code).toBe(1);
     expect(output.errs).toEqual([
       "@example/app 0.1.0: its changelog entry lacks #6",
+      "app: changed on origin/main since the release was opened",
       "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
     ]);
   });
@@ -383,11 +403,26 @@ describe("--check", () => {
     expect(run(["--check"]).output.outs).toEqual(["The release matches origin/main."]);
   });
 
+  it("fails a release when its part changed by a commit naming no pull request", () => {
+    onRelease();
+    merged("fix: mend the app", { "app/index.js": "6" });
+    expect(run(["--check"]).output.errs).toEqual([
+      "app: changed on origin/main since the release was opened",
+      "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
+    ]);
+  });
+
+  it("fails a branch the tool made no release commit on", () => {
+    expect(run(["--check"]).output.errs).toContain(
+      "It holds no commit koodauspaja-release-pr made"
+    );
+  });
+
   it("fails a release that changes any file but a manifest or a changelog", () => {
     onRelease();
     repo.commit("fix: slip in code", { "app/index.js": "x" });
     expect(run(["--check"]).output.errs).toEqual([
-      "It changes app/index.js: a release changes only manifests and changelogs",
+      "It changes app/index.js: not a manifest or a changelog",
       "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
     ]);
   });

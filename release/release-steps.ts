@@ -28,6 +28,7 @@ import {
 } from "./next-version-steps.ts";
 import { runGh, runNpm } from "./programs.ts";
 import { type Decision, decide, type ReleaseState } from "./release-plan.ts";
+import { VERSION_FIELD } from "./release-pr-plan.ts";
 import { type PartSettings, parseSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
 import { compareVersions, formatVersion, parseVersion, type Version } from "./version.ts";
 
@@ -87,16 +88,22 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 }
 
 /**
- * The newest commit up to `commit` that adds or removes the line setting
- * `path`'s version to `version`: the release commit that set it, or `commit`
- * when none did.
+ * The newest commit up to `commit` that changed how often `path`, whose text
+ * is `text`, sets its version to `version`: the release commit that set it,
+ * never one that only reformatted it; `commit` when none did.
  *
  * decisions/027-release-tool.md
  */
-export function versionCommit(git: Git, path: string, version: string, commit: string): string {
-  // A bracket is literal in any regular expression git reads.
-  const pattern = `"version"[[:space:]]*:[[:space:]]*"${version.replaceAll(/[.+]/g, "[$&]")}"`;
-  const args = ["log", "-1", "--format=%H", `-G${pattern}`, commit, "--", `:(top)${path}`];
+export function versionCommit(
+  git: Git,
+  path: string,
+  text: string,
+  version: string,
+  commit: string
+): string {
+  const field = [...text.matchAll(VERSION_FIELD)].find((match) => match[2] === version)?.[0];
+  if (field === undefined) return commit;
+  const args = ["log", "-1", "--format=%H", `-S${field}`, commit, "--", `:(top)${path}`];
   return gitOutput(git, args).trim() || commit;
 }
 
@@ -133,7 +140,7 @@ export function releaseState(
   const tagged = tags.includes(tag)
     ? gitOutput(deps.git, ["rev-list", "-n", "1", `refs/tags/${tag}`]).trim()
     : null;
-  const setBy = tagged ?? versionCommit(deps.git, part.manifest, manifest.version, commit);
+  const setBy = tagged ?? versionCommit(deps.git, part.manifest, text, manifest.version, commit);
   const differs =
     setBy !== commit &&
     gitOutput(deps.git, ["diff", "--name-only", setBy, commit, "--", ...pathspecs(part)]).trim() !==
