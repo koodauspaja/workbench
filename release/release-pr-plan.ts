@@ -6,6 +6,7 @@
  * decisions/027-release-tool.md
  */
 
+import { entryOf } from "./changelog-plan.ts";
 import type { PartPlan } from "./next-version-plan.ts";
 
 /**
@@ -64,13 +65,13 @@ function listed(releases: readonly Release[]): string {
 }
 
 /**
- * The branch the release is committed on: `release/` and each part's name
- * and version.
+ * The branch the release is committed on, one per branch releases are made
+ * from, so opening the release again rebuilds the same pull request.
  *
  * decisions/027-release-tool.md
  */
-export function branchName(releases: readonly Release[]): string {
-  return `release/${releases.map((release) => `${shortName(release)}-${release.next}`).join("-")}`;
+export function branchName(branch: string): string {
+  return `release/${branch}`;
 }
 
 /**
@@ -115,4 +116,52 @@ export function unfinished(plans: readonly PartPlan[]): string[] {
   return plans.flatMap((plan) =>
     plan.status === "unfinished" ? [`${plan.manifest.name} ${plan.manifest.version}`] : []
   );
+}
+
+/**
+ * What a release pull request holds for one part: its manifest's version and
+ * its changelog, `null` for either it lacks.
+ *
+ * decisions/027-release-tool.md
+ */
+export interface Proposed {
+  version: string | null;
+  changelog: string | null;
+}
+
+/**
+ * How a release pull request differs from what the branch it merges into now
+ * plans, one line per part: a version other than the one its commits give, a
+ * changelog entry missing a pull request merged since it was opened, or a
+ * version raised for a part with nothing to release. An entry's wording may
+ * be edited by hand, so only its pull requests are held to the plan.
+ *
+ * decisions/027-release-tool.md
+ */
+export function staleness(
+  plans: readonly PartPlan[],
+  proposed: (plan: PartPlan) => Proposed
+): string[] {
+  return plans.flatMap((plan): string[] => {
+    if (plan.status === "no-manifest") return [];
+    const { name } = plan.manifest;
+    if (plan.status === "unfinished")
+      return [`${name} ${plan.manifest.version} is not released yet`];
+    const { version, changelog } = proposed(plan);
+    if (plan.status === "unchanged") {
+      return version === plan.manifest.version
+        ? []
+        : [`${name}: ${version ?? "no version"} where nothing changed since ${plan.released}`];
+    }
+    if (version !== plan.next)
+      return [`${name}: ${version ?? "no version"} where its commits give ${plan.next}`];
+    const entry = changelog === null ? null : entryOf(changelog, plan.next);
+    if (entry === null) return [`${name}: no changelog entry for ${plan.next}`];
+    const missing = plan.changes
+      .flatMap((change) => (change.pull === null ? [] : [`#${change.pull}`]))
+      .filter((pull) => !new RegExp(`${pull}(?!\\d)`).test(entry));
+    return missing.length === 0
+      ? []
+      : [`${name} ${plan.next}: its changelog entry lacks ${missing.join(", ")}`];
+  });
 }

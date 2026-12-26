@@ -216,21 +216,33 @@ export function planAt(
 export const USAGE = "Usage: koodauspaja-next-version [--json] [--pre <id>] [<commit>]";
 
 /**
- * The options both planning commands take: `--pre <id>`, and for this one
- * `--json` and the commit to plan from, `HEAD` by default. `null` when the
- * arguments are not these.
+ * The options the planning commands take: `--pre <id>`; for this one `--json`
+ * and the commit to plan from, `HEAD` by default; for the release pull
+ * request's, `--dry-run` and `--check`.
  *
  * decisions/027-release-tool.md
  */
-export function readOptions(
-  args: readonly string[]
-): { json: boolean; pre: string | null; ref: string; dryRun: boolean } | null {
-  const options = { json: false, pre: null as string | null, ref: "HEAD", dryRun: false };
+export interface Options {
+  json: boolean;
+  pre: string | null;
+  ref: string;
+  dryRun: boolean;
+  check: boolean;
+}
+
+/**
+ * The options in `args`, or `null` when they are not these.
+ *
+ * decisions/027-release-tool.md
+ */
+export function readOptions(args: readonly string[]): Options | null {
+  const options: Options = { json: false, pre: null, ref: "HEAD", dryRun: false, check: false };
   let refGiven = false;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] as string;
     if (arg === "--json") options.json = true;
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--check") options.check = true;
     else if (arg === "--pre") {
       const id = args[++index];
       if (id === undefined || !isPreReleaseId(id)) return null;
@@ -250,7 +262,7 @@ export function readOptions(
  */
 export function runCommand(argv: readonly string[], deps: Deps, output: Output): number {
   const options = readOptions(argv.slice(2));
-  if (options === null || options.dryRun) {
+  if (options === null || options.dryRun || options.check) {
     output.err(USAGE);
     return 1;
   }

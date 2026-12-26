@@ -14,6 +14,7 @@ import {
   releaseBody,
   releaseTitle,
   shortName,
+  staleness,
   unfinished,
   withVersion,
 } from "../release-pr-plan.ts";
@@ -76,10 +77,9 @@ describe("the pull request", () => {
   const one = [release("@example/app", "0.1.0", "0.2.0")];
   const three = [...one, release("lib", "1.0.0", "1.0.1"), release("@example/cli", null, "0.1.0")];
 
-  it("names the branch and title after each part and version", () => {
+  it("names one branch per branch released from, and the title after each part and version", () => {
     expect(shortName(one[0] as Release)).toBe("app");
-    expect(branchName(one)).toBe("release/app-0.2.0");
-    expect(branchName(three)).toBe("release/app-0.2.0-lib-1.0.1-cli-0.1.0");
+    expect(branchName("main")).toBe("release/main");
     expect(releaseTitle(one)).toBe("chore: release app 0.2.0");
     expect(releaseTitle(three)).toBe("chore: release app 0.2.0, lib 1.0.1 and cli 0.1.0");
   });
@@ -109,5 +109,66 @@ describe("the pull request", () => {
       ...one,
     ];
     expect(unfinished(plans)).toEqual(["@example/app 0.2.0"]);
+  });
+});
+
+describe("staleness", () => {
+  const plan = release("@example/app", "0.1.0", "0.2.0");
+  const entry = "# Changelog\n\n## 0.2.0 (2026-12-25)\n\nAdded by hand: #2 and more.\n";
+  const unchanged: PartPlan = {
+    status: "unchanged",
+    part: part("lib"),
+    manifest: { name: "lib", version: "1.0.0", npm: true },
+    released: "1.0.0",
+  };
+
+  it("finds nothing wrong with a release as planned, its entry's wording edited", () => {
+    const proposed = (given: PartPlan) =>
+      given === plan
+        ? { version: "0.2.0", changelog: entry }
+        : { version: "1.0.0", changelog: null };
+    expect(
+      staleness([plan, unchanged, { status: "no-manifest", part: part("x") }], proposed)
+    ).toEqual([]);
+  });
+
+  it("names a version other than the plan's", () => {
+    expect(staleness([plan], () => ({ version: "0.1.1", changelog: entry }))).toEqual([
+      "@example/app: 0.1.1 where its commits give 0.2.0",
+    ]);
+  });
+
+  it("names an entry missing, or missing a pull request merged since", () => {
+    expect(staleness([plan], () => ({ version: "0.2.0", changelog: null }))).toEqual([
+      "@example/app: no changelog entry for 0.2.0",
+    ]);
+    const stale: Release = {
+      ...plan,
+      changes: [
+        ...plan.changes,
+        { kind: "fix", description: "Mend", pull: 21 },
+        { kind: "other", description: "Tidy", pull: null },
+      ],
+    };
+    expect(
+      staleness([stale], () => ({ version: "0.2.0", changelog: entry.replace("#2 ", "#20 ") }))
+    ).toEqual(["@example/app 0.2.0: its changelog entry lacks #2, #21"]);
+  });
+
+  it("names a version raised with nothing to release, and a release not finished", () => {
+    expect(staleness([unchanged], () => ({ version: "1.0.1", changelog: null }))).toEqual([
+      "lib: 1.0.1 where nothing changed since 1.0.0",
+    ]);
+    expect(staleness([unchanged], () => ({ version: null, changelog: null }))).toEqual([
+      "lib: no version where nothing changed since 1.0.0",
+    ]);
+    const waiting: PartPlan = {
+      status: "unfinished",
+      part: part("app"),
+      manifest: { name: "@example/app", version: "0.2.0", npm: true },
+    };
+    expect(staleness([waiting], () => ({ version: null, changelog: null }))).toEqual([
+      "@example/app 0.2.0 is not released yet",
+    ]);
   });
 });

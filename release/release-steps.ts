@@ -78,7 +78,7 @@ export function onNpm(deps: Deps, manifest: Manifest, folder: string): boolean {
  *
  * decisions/027-release-tool.md
  */
-export function hasRelease(deps: Deps, repository: string, tag: string): boolean {
+export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: string): boolean {
   const viewed = deps.gh(["release", "view", tag, "--repo", repository, "--json", "tagName"]);
   if (viewed.ok) return true;
   if (viewed.stderr.includes("release not found")) return false;

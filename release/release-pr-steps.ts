@@ -1,8 +1,9 @@
 /**
- * Opens the release pull request: fetches the branch releases are made from,
- * plans each part there, commits the new versions and changelog entries on a
- * branch of their own without touching the working tree, pushes it, and opens
- * the pull request with GitHub's CLI. git and the CLI are passed in, so the
+ * Opens the release pull request, or rebuilds the open one: fetches the branch
+ * releases are made from, plans each part there, commits the new versions and
+ * changelog entries on the tool's own branch without touching the working
+ * tree, and opens the pull request with GitHub's CLI; in CI, checks that it
+ * still holds what that branch plans. git and the CLI are passed in, so the
  * tests need neither.
  *
  * decisions/027-release-tool.md
@@ -11,8 +12,8 @@
 import { rmSync } from "node:fs";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
-import { addEntry, changelogEntry, changeOf } from "./changelog-plan.ts";
-import { report, tagPrefixOf } from "./next-version-plan.ts";
+import { addEntry, changelogEntry, changeOf, isReleaseVersion } from "./changelog-plan.ts";
+import { type PartPlan, parseManifest, report, tagPrefixOf } from "./next-version-plan.ts";
 import {
   type Git,
   gitOutput,
@@ -27,12 +28,16 @@ import {
 import { runGh } from "./programs.ts";
 import {
   branchName,
+  type Proposed,
   type Release,
   releaseBody,
   releaseTitle,
+  staleness,
   unfinished,
   withVersion,
 } from "./release-pr-plan.ts";
+import { hasRelease } from "./release-steps.ts";
+import { parseVersion } from "./version.ts";
 
 /**
  * What the command reads and runs through, passed in for the tests.
@@ -51,7 +56,7 @@ export interface Deps extends PlanDeps {
  *
  * decisions/027-release-tool.md
  */
-export const USAGE = "Usage: koodauspaja-release-pr [--dry-run] [--pre <id>]";
+export const USAGE = "Usage: koodauspaja-release-pr [--dry-run] [--pre <id>] | --check";
 
 /**
  * A file the release commit writes, and its new text.
@@ -156,12 +161,10 @@ export function openRelease(
   dryRun: boolean
 ): number {
   const { git } = deps;
-  const { branch } = settingsAt(git, "HEAD");
-  gitOutput(git, ["fetch", "--quiet", "--tags", "origin", branch]);
-  const ref = `origin/${branch}`;
+  const { branch, ref } = fetchBranch(git);
   const { settings, plans } = planAt(git, ref, pre, deps.today());
   for (const line of report(plans)) output.out(line);
-  const waiting = unfinished(plans);
+  const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
   if (waiting.length > 0) {
     output.err(
       `Not released yet: ${waiting.join(", ")}. Let its release finish, or rerun it, before opening the next.`
@@ -174,7 +177,7 @@ export function openRelease(
     return 0;
   }
   const files = releases.flatMap((release) => releaseFiles(git, ref, release, settings.repository));
-  const head = branchName(releases);
+  const head = branchName(branch);
   const title = releaseTitle(releases);
   const body = releaseBody(releases);
   if (dryRun) {
@@ -183,32 +186,137 @@ export function openRelease(
     return 0;
   }
   const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
-  gitOutput(git, ["push", "--quiet", "origin", `${commit}:refs/heads/${head}`]);
-  const opened = deps.gh(
-    [
-      "pr",
-      "create",
-      "--repo",
-      settings.repository,
-      "--base",
-      branch,
-      "--head",
-      head,
-      "--title",
-      title,
-      "--body-file",
-      "-",
-    ],
-    body
-  );
-  if (!opened.ok) {
+  // The branch is the tool's own: opening the release again replaces it.
+  gitOutput(git, ["push", "--quiet", "--force", "origin", `${commit}:refs/heads/${head}`]);
+  const open = openPull(deps, settings.repository, head);
+  const args =
+    open === null
+      ? ["pr", "create", "--repo", settings.repository, "--base", branch, "--head", head]
+      : ["pr", "edit", open, "--repo", settings.repository];
+  const done = deps.gh([...args, "--title", title, "--body-file", "-"], body);
+  if (!done.ok) {
     output.err(
-      `${head} is pushed, but its pull request could not be opened: ${opened.stderr.trim()}`
+      `${head} is pushed, but its pull request could not be opened: ${done.stderr.trim()}`
     );
     return 1;
   }
-  output.out(`Opened ${opened.stdout.trim()}`);
+  output.out(open === null ? `Opened ${done.stdout.trim()}` : `Rebuilt ${open}`);
   return 0;
+}
+
+/**
+ * Fetches the branch releases are made from, as the settings at `HEAD` name
+ * it, into its remote-tracking ref whatever the clone's fetch settings, with
+ * every tag.
+ *
+ * decisions/027-release-tool.md
+ */
+export function fetchBranch(git: Git): { branch: string; ref: string } {
+  const { branch } = settingsAt(git, "HEAD");
+  const ref = `origin/${branch}`;
+  gitOutput(git, [
+    "fetch",
+    "--quiet",
+    "--tags",
+    "origin",
+    `+refs/heads/${branch}:refs/remotes/${ref}`,
+  ]);
+  return { branch, ref };
+}
+
+/**
+ * The parts whose manifest version is tagged but has no GitHub release yet: a
+ * release that stopped after its tag, which the next would leave without one.
+ *
+ * decisions/027-release-tool.md
+ */
+export function withoutRelease(
+  deps: Deps,
+  repository: string,
+  plans: readonly PartPlan[]
+): string[] {
+  return plans.flatMap((plan) => {
+    if (plan.status !== "unchanged" && plan.status !== "release") return [];
+    if (!isReleaseVersion(plan.manifest.version)) return [];
+    const tag = `${tagPrefixOf(plan.part, plan.manifest)}${plan.manifest.version}`;
+    return hasRelease(deps, repository, tag)
+      ? []
+      : [`${plan.manifest.name} ${plan.manifest.version}`];
+  });
+}
+
+/**
+ * The open release pull request of `head`, or `null` when there is none.
+ *
+ * decisions/027-release-tool.md
+ */
+export function openPull(deps: Deps, repository: string, head: string): string | null {
+  const listed = deps.gh([
+    "pr",
+    "list",
+    "--repo",
+    repository,
+    "--head",
+    head,
+    "--state",
+    "open",
+    "--json",
+    "url",
+  ]);
+  if (!listed.ok)
+    throw new Error(`GitHub could not list the pull requests of ${head}: ${listed.stderr.trim()}`);
+  const pulls = JSON.parse(listed.stdout) as { url: string }[];
+  return pulls[0]?.url ?? null;
+}
+
+/**
+ * The pre-release identifier a release pull request's versions carry, or
+ * `null`; throws when they carry more than one.
+ *
+ * decisions/027-release-tool.md
+ */
+function preOf(versions: readonly (string | null)[]): string | null {
+  const ids = new Set(
+    versions.flatMap((version) => {
+      const id = version === null ? undefined : parseVersion(version)?.pre[0];
+      return typeof id === "string" ? [id] : [];
+    })
+  );
+  if (ids.size > 1) throw new Error(`the release mixes pre-releases ${[...ids].join(", ")}`);
+  return [...ids][0] ?? null;
+}
+
+/**
+ * In CI, on a release pull request: fails when its versions and changelog
+ * entries are not what the branch it merges into now plans, so a pull request
+ * merged while it was open never ships unlisted. Opening the release again
+ * rebuilds it.
+ *
+ * decisions/027-release-tool.md
+ */
+export function checkRelease(deps: Deps, output: Output): number {
+  const { git } = deps;
+  const { ref } = fetchBranch(git);
+  const settings = settingsAt(git, ref);
+  const proposedOf = (folder: string, manifest: string): Proposed => {
+    const text = showFile(git, "HEAD", manifest);
+    return {
+      version: text === null ? null : parseManifest(manifest, text).version,
+      changelog: showFile(git, "HEAD", `${folder}/CHANGELOG.md`),
+    };
+  };
+  const pre = preOf(settings.parts.map((part) => proposedOf(part.folder, part.manifest).version));
+  const { plans } = planAt(git, ref, pre, deps.today());
+  const problems = staleness(plans, (plan) => proposedOf(plan.part.folder, plan.part.manifest));
+  if (problems.length === 0) {
+    output.out(`The release matches ${ref}.`);
+    return 0;
+  }
+  for (const problem of problems) output.err(problem);
+  output.err(
+    "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now."
+  );
+  return 1;
 }
 
 /**
@@ -218,11 +326,17 @@ export function openRelease(
  */
 export function runCommand(argv: readonly string[], deps: Deps, output: Output): number {
   const options = readOptions(argv.slice(2));
-  if (options === null || options.json || options.ref !== "HEAD") {
+  if (
+    options === null ||
+    options.json ||
+    options.ref !== "HEAD" ||
+    (options.check && (options.dryRun || options.pre !== null))
+  ) {
     output.err(USAGE);
     return 1;
   }
   try {
+    if (options.check) return checkRelease(deps, output);
     return openRelease(deps, output, options.pre, options.dryRun);
   } catch (error) {
     output.err(`Could not open the release: ${(error as Error).message}`);

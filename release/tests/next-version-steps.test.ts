@@ -160,12 +160,19 @@ describe("planAt", () => {
 
 describe("readOptions", () => {
   it("reads the flags and a commit, HEAD by default", () => {
-    expect(readOptions([])).toEqual({ json: false, pre: null, ref: "HEAD", dryRun: false });
-    expect(readOptions(["--json", "--pre", "rc", "origin/main", "--dry-run"])).toEqual({
+    expect(readOptions([])).toEqual({
+      json: false,
+      pre: null,
+      ref: "HEAD",
+      dryRun: false,
+      check: false,
+    });
+    expect(readOptions(["--json", "--pre", "rc", "origin/main", "--dry-run", "--check"])).toEqual({
       json: true,
       pre: "rc",
       ref: "origin/main",
       dryRun: true,
+      check: true,
     });
   });
 
@@ -207,7 +214,7 @@ describe("runCommand", () => {
     });
   });
 
-  it.each([[["--bogus"]], [["--dry-run"]]])("prints its usage for %j", (args) => {
+  it.each([[["--bogus"]], [["--dry-run"]], [["--check"]]])("prints its usage for %j", (args) => {
     const [code, output] = run(args);
     expect([code, output.errs]).toEqual([1, [USAGE]]);
   });

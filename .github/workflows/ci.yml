@@ -4,6 +4,7 @@
 #
 # decisions/016-ci-and-sonarcloud.md
 # decisions/019-strict-sonar-gate.md
+# decisions/027-release-tool.md
 
 name: CI
 
@@ -48,10 +49,13 @@ jobs:
             esac
           done
       # Both jobs run the pull request's code, so the workflow's token is not
-      # left in git's configuration for it to read.
+      # left in git's configuration for it to read. A release pull request's
+      # check reads every commit since each part's latest release.
+      # decisions/027-release-tool.md
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ startsWith(github.head_ref, 'release/') && '0' || '1' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -65,6 +69,12 @@ jobs:
       # a runner holding the repository's tokens.
       - run: npm ci --ignore-scripts
       - run: npm run verify
+      # A release pull request still holds what main plans: a pull request
+      # merged while it was open fails it until it is opened again.
+      # decisions/027-release-tool.md
+      - name: The release matches main
+        if: startsWith(github.head_ref, 'release/')
+        run: node release/release-pr.ts --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-coverage
