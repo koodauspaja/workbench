@@ -307,12 +307,6 @@ describe("runCommand", () => {
     expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
   });
 
-  it("counts a release branch the tool made no commit on as changed by hand", () => {
-    repo.run("push", "--quiet", "origin", "main:release/main");
-    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
-    expect(run([]).output.errs[0]).toMatch(/^release\/main holds changes made by hand/);
-  });
-
   it("opens the release from a folder inside the repository", () => {
     const inApp = {
       ...deps(),

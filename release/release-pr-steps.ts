@@ -60,8 +60,8 @@ export interface Deps extends PlanDeps {
 export const USAGE = "Usage: koodauspaja-release-pr [--dry-run] [--pre <id>] [--force] | --check";
 
 /**
- * Where the release commit's message names the commit it was planned from and
- * the tree it wrote, kept when the branch is updated.
+ * Where the release commit's message names the commit it was planned from,
+ * kept when the branch is updated, and marks the commit as the tool's.
  *
  * decisions/027-release-tool.md
  */
@@ -120,7 +120,7 @@ export function releaseFiles(
 /**
  * Commits `files` on top of `ref` without touching the working tree or its
  * index, through an index of its own, and answers the new commit's id. Its
- * message ends naming `ref`'s commit and its tree.
+ * message ends naming `ref`'s commit.
  *
  * decisions/027-release-tool.md
  */
@@ -159,7 +159,7 @@ export function commitFiles(
     return gitOutput(
       git,
       ["commit-tree", tree, "-p", parent, "-F", "-"],
-      `${message}\n${TRAILER}${parent} ${tree}\n`
+      `${message}\n${TRAILER}${parent}\n`
     ).trim();
   } finally {
     deps.removeFile(index);
@@ -167,31 +167,28 @@ export function commitFiles(
 }
 
 /**
- * The commit the newest release commit up to `ref` was planned from, and the
- * tree it wrote; `null` when there is none.
+ * The commit the newest release commit up to `ref` was planned from, or
+ * `null` when there is none.
  *
  * decisions/027-release-tool.md
  */
-export function releaseCommit(git: Git, ref: string): { base: string; tree: string } | null {
+export function releaseBase(git: Git, ref: string): string | null {
   const message = gitOutput(git, ["log", "-1", "--format=%B", `--grep=^${TRAILER}`, ref]);
-  const found = new RegExp(`^${TRAILER}([0-9a-f]+) ([0-9a-f]+)$`, "m").exec(message);
-  return found === null ? null : { base: found[1] as string, tree: found[2] as string };
+  return new RegExp(`^${TRAILER}([0-9a-f]+)$`, "m").exec(message)?.[1] ?? null;
 }
 
 /**
- * Whether the open release pull request's branch `head` holds a changelog
- * edited by hand, which rebuilding it would drop. Only changelogs: updating
- * the branch from the one it merges into brings in other files.
+ * Whether the open release pull request's branch `head` holds a change made by
+ * hand, which rebuilding it would drop: a commit of its own beside the tool's,
+ * neither a merge nor on `ref`, so updating the branch from `ref` is none.
  *
  * decisions/027-release-tool.md
  */
-export function editedByHand(git: Git, head: string, changelogs: readonly string[]): boolean {
-  const ref = `refs/remotes/origin/${head}`;
-  gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${ref}`]);
-  const made = releaseCommit(git, ref);
-  if (made === null) return true;
-  const paths = changelogs.map((path) => `:(top)${path}`);
-  return gitOutput(git, ["diff", "--name-only", made.tree, ref, "--", ...paths]).trim() !== "";
+export function editedByHand(git: Git, head: string, ref: string): boolean {
+  const tip = `refs/remotes/origin/${head}`;
+  gitOutput(git, ["fetch", "--quiet", "origin", `+refs/heads/${head}:${tip}`]);
+  const own = ["rev-list", "--no-merges", "--invert-grep", `--grep=^${TRAILER}`, tip];
+  return gitOutput(git, [...own, "--not", ref]).trim() !== "";
 }
 
 /**
@@ -232,8 +229,7 @@ export function openRelease(
     return 0;
   }
   const open = openPull(deps, settings.repository, head);
-  const changelogs = settings.parts.map((part) => `${part.folder}/CHANGELOG.md`);
-  if (open !== null && !options.force && editedByHand(git, head, changelogs)) {
+  if (open !== null && !options.force && editedByHand(git, head, ref)) {
     output.err(
       `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
     );
@@ -381,10 +377,10 @@ export function checkRelease(deps: Deps, output: Output): number {
     problems.push(`It changes ${others.join(", ")}: not a manifest or a changelog`);
   }
   // Whatever its subject names, so a commit naming no pull request is caught too.
-  const made = releaseCommit(git, "HEAD");
-  if (made === null) problems.push("It holds no commit koodauspaja-release-pr made");
+  const base = releaseBase(git, "HEAD");
+  if (base === null) problems.push("It holds no commit koodauspaja-release-pr made");
   for (const part of settings.parts) {
-    if (made !== null && partCommits(git, made.base, ref, part).length > 0)
+    if (base !== null && partCommits(git, base, ref, part).length > 0)
       problems.push(`${part.folder}: changed on ${ref} since the release was opened`);
   }
   if (problems.length === 0) {

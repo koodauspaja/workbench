@@ -21,7 +21,7 @@ export type Release = Extract<PartPlan, { status: "release" }>;
  *
  * decisions/027-release-tool.md
  */
-export const VERSION_FIELD = /("version"\s*:\s*")([^"\\]*)(")/g;
+const VERSION_FIELD = /("version"\s*:\s*")([^"\\]*)(")/g;
 
 /**
  * `text`, a manifest, with its top-level version `from` changed to `to` and
