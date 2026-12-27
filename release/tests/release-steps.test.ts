@@ -517,6 +517,18 @@ describe("a promoted app", () => {
     expect(repo.run("rev-list", "-n", "1", "v0.1.1")).toBe(repo.run("rev-parse", "HEAD"));
   });
 
+  it("releases a hotfix merged into the release branch alone", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.run("switch", "--quiet", "-c", "hotfix");
+    repo.commit("fix: hot (#7)", { "src/h.ts": "h" });
+    repo.run("switch", "--quiet", "-c", "releasing", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge hotfix into release", "hotfix");
+    repo.run("push", "--quiet", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    expect(run().output.outs).toEqual(["the repository: v0.1.1: tag, release"]);
+  });
+
   it("releases only a commit on the release branch", () => {
     promoted();
     const elsewhere = repo.commit("feat: not promoted (#4)", { "src/b.ts": "b" });
