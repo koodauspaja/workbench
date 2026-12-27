@@ -156,7 +156,8 @@ release promotes its main branch into a branch production deploys from.
 `npx koodauspaja-release-pr` then opens a pull request from `main` into
 `release`, with each part's next version and notes in its body, and commits
 nothing: merge it with a merge commit, so the released commit keeps the hash it
-had on `main`; a squashed promotion is refused. Run `koodauspaja-release` on pushes to `release`, as the last
+had on `main`; a promotion squashed or rebased is refused, since its commits
+are no longer `main`'s. Run `koodauspaja-release` on pushes to `release`, as the last
 job, after the project's own gates: it tags each changed part at the merge
 commit, its version and notes computed there from the commits since its latest
 tag, and refuses a commit that is not on `release`. A release is planned from

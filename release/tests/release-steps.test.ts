@@ -467,8 +467,8 @@ describe("a promoted app", () => {
    * decisions/052-release-apps.md
    */
   function onRelease() {
-    repo.run("push", "--quiet", "--force", "origin", "HEAD:release");
-    repo.run("fetch", "--quiet", "origin", "+refs/heads/release:refs/remotes/origin/release");
+    repo.run("push", "--quiet", "--force", "origin", "HEAD:main", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
   }
 
   it("tags its first release on the commit, annotated, and writes its release from its commits", () => {
@@ -495,11 +495,26 @@ describe("a promoted app", () => {
     expect(run().output.outs).toEqual(["the repository: v0.1.0: release"]);
     answers["gh release view"] = ok("{}");
     expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
-    const squashed = repo.commit("chore: release app 0.2.0 (#5)", { "notes.txt": "n" });
-    onRelease();
+    repo.run("switch", "--quiet", "-c", "squashing");
+    const squashed = repo.commit("feat: more, squashed (#5)", { "notes.txt": "n" });
+    repo.run("push", "--quiet", "--force", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/release:refs/remotes/origin/release");
     expect(run().output.errs).toEqual([
-      `Could not release: ${squashed} squashed its promotion: merge a release with a merge commit, then rerun`,
+      `Could not release: ${squashed} is neither a merge nor main's: merge into release with a merge commit, then rerun`,
     ]);
+  });
+
+  it("releases a promotion merged with a merge commit, tagging the merge", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.commit("fix: mend (#6)", { "src/m.ts": "m" });
+    repo.run("push", "--quiet", "origin", "HEAD:main");
+    repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge main into release", "main");
+    repo.run("push", "--quiet", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    expect(run().output.outs).toEqual(["the repository: v0.1.1: tag, release"]);
+    expect(repo.run("rev-list", "-n", "1", "v0.1.1")).toBe(repo.run("rev-parse", "HEAD"));
   });
 
   it("releases only a commit on the release branch", () => {

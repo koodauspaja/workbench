@@ -230,11 +230,11 @@ export function openRelease(
 ): number {
   const { git } = deps;
   const { branch, ref } = fetchBranch(git);
-  // The settings are the branch's; only the plans come from the merge.
+  // The branch's settings say how to open it; the merge's, as the release will read them, plan it.
   const settings = settingsAt(git, ref);
   const { promoteTo } = settings;
   const at = promoteTo === null ? ref : promotion(git, ref, promoteTo);
-  const { plans } = planAt(git, at, options.pre, deps.today(), settings);
+  const { plans } = planAt(git, at, options.pre, deps.today());
   const promoted = promoteTo !== null;
   if (promoted && options.pre !== null) {
     output.err(`${PROMOTED_PRE.charAt(0).toUpperCase()}${PROMOTED_PRE.slice(1)}.`);
@@ -648,7 +648,7 @@ function manifestProblems(git: Git, ref: string, part: PartSettings): string[] {
 function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: string): number {
   // The merge the body was planned from, of the fetched branches, whatever is checked out.
   const merge = promotion(deps.git, ref, settings.promoteTo as string);
-  const { plans } = planAt(deps.git, merge, null, deps.today(), settings);
+  const { plans } = planAt(deps.git, merge, null, deps.today());
   const releases = plans.filter((plan): plan is Release => plan.status === "release");
   const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
   if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases, true).trim()) {

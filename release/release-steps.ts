@@ -13,13 +13,7 @@ import { dirname, resolve } from "node:path";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Env } from "../shared/executable.ts";
 import type { Ran } from "../shared/process.ts";
-import {
-  changelogEntry,
-  changeOf,
-  entryOf,
-  isReleaseCommit,
-  nextVersion,
-} from "./changelog-plan.ts";
+import { changelogEntry, changeOf, entryOf, nextVersion } from "./changelog-plan.ts";
 import {
   type Manifest,
   parseManifest,
@@ -388,14 +382,14 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
         `${commit} is not on ${settings.promoteTo}, which releases are promoted into`
       );
     }
-    // Squashed, a promotion is one commit shaped like the tool's own, which no plan counts.
-    const shape = gitOutput(deps.git, ["log", "-1", "--format=%P%n%s", commit]).split("\n");
-    const squashed =
-      !(shape[0] as string).includes(" ") &&
-      isReleaseCommit({ subject: shape[1] as string, body: "" });
-    if (settings.promoteTo !== null && squashed) {
+    // Rewritten by a squash or a rebase, a promotion's commits are not the main
+    // branch's, so the next plan would count them again: a merge, or the main
+    // branch's own commit, is all a release branch takes.
+    const parents = gitOutput(deps.git, ["log", "-1", "--format=%P", commit]).trim().split(" ");
+    const main = ["merge-base", "--is-ancestor", commit, `refs/remotes/origin/${settings.branch}`];
+    if (settings.promoteTo !== null && parents.length === 1 && !deps.git(main).ok) {
       throw new Error(
-        `${commit} squashed its promotion: merge a release with a merge commit, then rerun`
+        `${commit} is neither a merge nor ${settings.branch}'s: merge into ${settings.promoteTo} with a merge commit, then rerun`
       );
     }
     // A tag on a branch not merged is no release of this commit's.

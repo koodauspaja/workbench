@@ -200,8 +200,8 @@ export function settingsAt(git: Git, ref: string): Settings {
 }
 
 /**
- * Every part's plan at `ref`, by `settings`, those at `ref` unless given, and,
- * promoted, from the tags of the release branch too.
+ * Every part's plan at `ref`, by the settings there, and, promoted, from the
+ * tags of the release branch too.
  *
  * decisions/027-release-tool.md
  * decisions/052-release-apps.md
@@ -210,9 +210,9 @@ export function planAt(
   git: Git,
   ref: string,
   pre: string | null,
-  date: string,
-  settings = settingsAt(git, ref)
+  date: string
 ): { settings: Settings; plans: PartPlan[] } {
+  const settings = settingsAt(git, ref);
   const tags = new Set(mergedTags(git, ref));
   // Promoted, a release is tagged on the release branch's merge, which the main
   // branch never holds; the commits from that tag to `ref` are what is new.
@@ -340,7 +340,7 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
     const { promoteTo } = settings;
     if (promoteTo !== null && options.pre !== null) throw new Error(PROMOTED_PRE);
     const at = promoteTo === null ? options.ref : promotion(deps.git, options.ref, promoteTo);
-    const { plans } = planAt(deps.git, at, options.pre, deps.today(), settings);
+    const { plans } = planAt(deps.git, at, options.pre, deps.today());
     if (options.json) output.out(JSON.stringify(plans, null, 2));
     else for (const line of report(plans)) output.out(line);
     return 0;
