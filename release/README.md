@@ -122,6 +122,10 @@ commit fetched so each part's history since its latest release is there:
   run: npx koodauspaja-release-pr --check
 ```
 
+For an app, run it on the pull request into the release branch, with every
+commit fetched and `GH_TOKEN` set: it fails while the pull request's body is not
+what `main` now plans, until `npx koodauspaja-release-pr` rebuilds it.
+
 ## An app
 
 An app is deployed, not published: its version lives in its tags, and a
@@ -143,10 +147,9 @@ nothing: merge it with a merge commit, so the released commit keeps the hash it
 had on `main`. Run `koodauspaja-release` on pushes to `release`, as the last
 job, after the project's own gates: it tags each changed part at the merge
 commit, its version and notes computed there from the commits since its latest
-tag, and refuses to run on any other branch. Every part's version lives in its
-tags; a promoted release takes no pre-release. A hotfix merged straight into
-`release` is merged back into `main` before the next release, or that release
-plans from the tag before it.
+tag, and refuses a commit that is not on `release`. A release is planned from
+the tags on `release` too, so a hotfix merged straight into it counts. Every
+part's version lives in its tags; a promoted release takes no pre-release.
 
 ## In the release workflow
 

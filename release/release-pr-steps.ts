@@ -413,21 +413,18 @@ function putOnBoard(deps: Pick<Deps, "gh">, board: ReturnType<typeof boardOf>, u
 
 /**
  * Fetches the branch releases are made from, as the settings at `HEAD` name
- * it, into its remote-tracking ref whatever the clone's fetch settings, with
- * every tag.
+ * it, and the one they are promoted into, into their remote-tracking refs
+ * whatever the clone's fetch settings, with every tag.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function fetchBranch(git: Git): { branch: string; ref: string } {
-  const { branch } = settingsAt(git, "HEAD");
+  const { branch, promoteTo } = settingsAt(git, "HEAD");
   const ref = `origin/${branch}`;
-  gitOutput(git, [
-    "fetch",
-    "--quiet",
-    "--tags",
-    "origin",
-    `+refs/heads/${branch}:refs/remotes/${ref}`,
-  ]);
+  const branches = promoteTo === null ? [branch] : [branch, promoteTo];
+  const refspecs = branches.map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`);
+  gitOutput(git, ["fetch", "--quiet", "--tags", "origin", ...refspecs]);
   return { branch, ref };
 }
 
@@ -510,11 +507,13 @@ function preOf(versions: readonly (string | null)[]): string | null {
  * would list. Opening the release again rebuilds it.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function checkRelease(deps: Deps, output: Output): number {
   const { git } = deps;
   const { ref } = fetchBranch(git);
   const settings = settingsAt(git, ref);
+  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings);
   const versionAt = (commit: string, manifest: string) => {
     const text = showFile(git, commit, manifest);
     return text === null ? null : parseManifest(manifest, text).version;
@@ -564,6 +563,44 @@ export function checkRelease(deps: Deps, output: Output): number {
     return 0;
   }
   for (const problem of problems) output.err(problem);
+  output.err(
+    "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now."
+  );
+  return 1;
+}
+
+/**
+ * In CI, on a promoted release pull request, whose head is the main branch
+ * itself: fails when its body is not the one the merge would now give, so a
+ * pull request merged into the main branch while it was open never ships
+ * under a version nobody read.
+ *
+ * decisions/052-release-apps.md
+ */
+function checkPromoted(deps: Deps, output: Output, settings: Settings): number {
+  const { plans } = planAt(deps.git, "HEAD", null, deps.today());
+  const releases = plans.filter((plan): plan is Release => plan.status === "release");
+  const where = ["--head", settings.branch, "--base", settings.promoteTo as string];
+  const listed = ghJson(deps, [
+    "pr",
+    "list",
+    "--repo",
+    settings.repository,
+    ...where,
+    "--state",
+    "open",
+    "--json",
+    "body",
+  ]) as {
+    body: string;
+  }[];
+  if (listed[0]?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
+    output.out(`The release matches ${settings.branch}.`);
+    return 0;
+  }
+  output.err(
+    `The release pull request's versions and notes are not what ${settings.branch} now plans.`
+  );
   output.err(
     "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now."
   );

@@ -458,11 +458,22 @@ describe("a promoted app", () => {
       }),
       "package.json": JSON.stringify({ name: "app", private: true }),
     });
+    onRelease();
+  }
+
+  /**
+   * Puts `HEAD` on origin's release branch, as a promotion would.
+   *
+   * decisions/052-release-apps.md
+   */
+  function onRelease() {
+    repo.run("push", "--quiet", "--force", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/release:refs/remotes/origin/release");
   }
 
   it("tags its first release on the commit, annotated, and writes its release from its commits", () => {
     promoted();
-    const { code, output } = run([], { GITHUB_REF_NAME: "release" });
+    const { code, output } = run();
     expect([code, output.outs]).toEqual([0, ["the repository: v0.1.0: tag, release"]]);
     expect(repo.run("cat-file", "-t", "v0.1.0")).toBe("tag");
     expect(repo.run("rev-list", "-n", "1", "v0.1.0")).toBe(repo.run("rev-parse", "HEAD"));
@@ -474,6 +485,7 @@ describe("a promoted app", () => {
     promoted();
     repo.run("tag", "v0.1.0");
     repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    onRelease();
     expect(run().output.outs).toEqual(["the repository: v0.2.0: tag, release"]);
   });
 
@@ -484,13 +496,15 @@ describe("a promoted app", () => {
     answers["gh release view"] = ok("{}");
     expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
     repo.commit("chore: release app 0.1.0", { "notes.txt": "n" });
+    onRelease();
     expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
   });
 
-  it("releases only from the release branch", () => {
+  it("releases only a commit on the release branch", () => {
     promoted();
-    expect(run([], { GITHUB_REF_NAME: "main" }).output.errs).toEqual([
-      "Could not release: releases are promoted into release, not made from main",
+    const elsewhere = repo.commit("feat: not promoted (#4)", { "src/b.ts": "b" });
+    expect(run().output.errs).toEqual([
+      `Could not release: ${elsewhere} is not on release, which releases are promoted into`,
     ]);
   });
 

@@ -200,9 +200,11 @@ export function settingsAt(git: Git, ref: string): Settings {
 }
 
 /**
- * Every part's plan at `ref`.
+ * Every part's plan at `ref`, and, promoted, from the tags of the release
+ * branch too.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function planAt(
   git: Git,
@@ -211,8 +213,14 @@ export function planAt(
   date: string
 ): { settings: Settings; plans: PartPlan[] } {
   const settings = settingsAt(git, ref);
-  const tags = mergedTags(git, ref);
-  const states = settings.parts.map((part) => partState(git, ref, part, tags));
+  const tags = new Set(mergedTags(git, ref));
+  // Promoted, a release is tagged on the release branch's merge, which the main
+  // branch never holds; the commits from that tag to `ref` are what is new.
+  const release = `refs/remotes/origin/${settings.promoteTo}`;
+  if (settings.promoteTo !== null && git(["rev-parse", "--verify", "--quiet", release]).ok) {
+    for (const tag of mergedTags(git, release)) tags.add(tag);
+  }
+  const states = settings.parts.map((part) => partState(git, ref, part, [...tags]));
   const repeated = repeatedTagPrefix(states);
   if (repeated !== undefined) throw new Error(`two parts are tagged ${repeated}…`);
   const plans = states.map((state) =>

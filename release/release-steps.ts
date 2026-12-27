@@ -374,10 +374,13 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
     const settings = parseSettings(text);
     const commit = env.GITHUB_SHA || gitOutput(deps.git, ["rev-parse", "HEAD"]).trim();
     if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit id`);
-    // Promoted, a release is a push to the release branch, never to another.
-    const pushed = env.GITHUB_REF_NAME;
-    if (settings.promoteTo !== null && pushed && pushed !== settings.promoteTo) {
-      throw new Error(`releases are promoted into ${settings.promoteTo}, not made from ${pushed}`);
+    // Promoted, a release is a commit on the release branch, never one elsewhere.
+    const release = `refs/remotes/origin/${settings.promoteTo}`;
+    const onRelease = ["merge-base", "--is-ancestor", commit, release];
+    if (settings.promoteTo !== null && !deps.git(onRelease).ok) {
+      throw new Error(
+        `${commit} is not on ${settings.promoteTo}, which releases are promoted into`
+      );
     }
     // A tag on a branch not merged is no release of this commit's.
     const tags = mergedTags(deps.git, commit);

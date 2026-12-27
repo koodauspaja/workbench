@@ -603,6 +603,7 @@ describe("a promoted release", () => {
    * decisions/052-release-apps.md
    */
   function promoted(more: Record<string, unknown> = {}) {
+    repo.run("push", "--quiet", "origin", "main:release");
     repo.commit("feat: the app (#2)", {
       "release-parts.json": JSON.stringify({
         repository: "example/project",
@@ -644,6 +645,37 @@ describe("a promoted release", () => {
     ]);
     expect(written()?.input).toContain("## app (first release) → 0.1.0");
     expect(repo.run("ls-remote", "--heads", "origin", "release/main")).toBe("");
+  });
+
+  it("plans from the tag on the release branch's merge, which main never holds", () => {
+    promoted();
+    repo.run("fetch", "--quiet", "origin", "release");
+    repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge main into release", "main");
+    repo.run("tag", "v0.1.0");
+    repo.run("push", "--quiet", "--tags", "origin", "promoting:release");
+    repo.run("switch", "--quiet", "main");
+    repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    repo.run("push", "--quiet", "origin", "main");
+    expect(run(["--dry-run"]).output.outs.slice(0, 3)).toEqual([
+      "app: 0.1.0 -> 0.2.0",
+      "  1 feature(s); minor from 0.1.0",
+      "  feature: More (#3)",
+    ]);
+  });
+
+  it("passes its check while its body is what main plans, and fails it once main moves on", () => {
+    promoted();
+    expect(run([]).code).toBe(0);
+    const body = written()?.input;
+    ghAnswers["pr list"] = ok(JSON.stringify([{ body: body?.replaceAll("\n", "\r\n") }]));
+    expect(run(["--check"]).output.outs).toEqual(["The release matches main."]);
+    repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    repo.run("push", "--quiet", "origin", "main");
+    expect(run(["--check"]).output.errs).toEqual([
+      "The release pull request's versions and notes are not what main now plans.",
+      "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now.",
+    ]);
   });
 
   it("shows where it would open on a dry run, and refuses a pre-release", () => {
