@@ -3,6 +3,7 @@
  * versions it has released, and its commits since. Pure; the steps read git.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import {
@@ -38,11 +39,14 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
 
 /**
  * The manifest at `path` from its text; throws, naming the file, when it holds
- * no name or version a release can use, one with build metadata too.
+ * no name or version a release can use, one with build metadata too. A part
+ * whose version lives in its tags reads only its name: never published, its
+ * version the placeholder until its tags say otherwise.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
-export function parseManifest(path: string, text: string): Manifest {
+export function parseManifest(path: string, text: string, fromTags = false): Manifest {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -53,6 +57,7 @@ export function parseManifest(path: string, text: string): Manifest {
   if (typeof name !== "string" || !PACKAGE_NAME.test(name)) {
     throw new Error(`${path} names no package`);
   }
+  if (fromTags) return { name, version: "0.0.0", npm: false };
   if (typeof version !== "string" || parseVersion(version) === null) {
     throw new Error(`${path} holds no version`);
   }
@@ -162,6 +167,7 @@ export interface PlanOptions {
  * commit since.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function planPart(state: PartState, options: PlanOptions): PartPlan {
   const { part, manifest, released } = state;
@@ -180,7 +186,12 @@ export function planPart(state: PartState, options: PlanOptions): PartPlan {
   // The version follows everything since the latest release that is no
   // pre-release, whatever the entry lists.
   const sinceStable = state.sinceStable.map(changeOf);
-  const { version, reasons } = nextVersion(stable.at(-1) ?? null, sinceStable, pre);
+  const { version, reasons } = nextVersion(
+    stable.at(-1) ?? null,
+    sinceStable,
+    pre,
+    part.firstVersion
+  );
   return {
     status: "release",
     part,

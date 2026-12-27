@@ -7,6 +7,7 @@
  * tests need neither.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { rmSync } from "node:fs";
@@ -38,6 +39,7 @@ import {
   withVersion,
 } from "./release-pr-plan.ts";
 import { hasRelease } from "./release-steps.ts";
+import type { Settings } from "./settings.ts";
 import { parseVersion } from "./version.ts";
 
 /**
@@ -92,7 +94,7 @@ export function releaseFiles(
   repository: string
 ): FileChange[] {
   const { part, manifest } = release;
-  const path = `${part.folder}/CHANGELOG.md`;
+  const path = part.changelog;
   let changelog = showFile(git, ref, path);
   if (changelog === null) {
     const prefix = tagPrefixOf(part, manifest);
@@ -211,10 +213,13 @@ export function editedByHand(git: Git, tip: string, ref: string, paths: string[]
 
 /**
  * The whole command once the options are read: plan at the fetched branch,
- * refuse while a release is unfinished, then print, or commit, push and open
- * the pull request, rebuilding over changes made by hand only when forced.
+ * refuse while a release is unfinished, then print, or open the pull request:
+ * from the tool's own commit, rebuilding over changes made by hand only when
+ * forced, or, promoted, from the branch itself into the release branch, with
+ * nothing committed. Then it is labelled and put on the board, as set.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function openRelease(
   deps: Deps,
@@ -224,6 +229,11 @@ export function openRelease(
   const { git } = deps;
   const { branch, ref } = fetchBranch(git);
   const { settings, plans } = planAt(git, ref, options.pre, deps.today());
+  const promoted = settings.promoteTo !== null;
+  if (promoted && options.pre !== null) {
+    output.err("A promoted release takes no pre-release: its versions live in tags only it makes.");
+    return 1;
+  }
   for (const line of report(plans)) output.out(line);
   const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
   if (waiting.length > 0) {
@@ -237,41 +247,168 @@ export function openRelease(
     output.out("Nothing to release.");
     return 0;
   }
-  const files = releases.flatMap((release) => releaseFiles(git, ref, release, settings.repository));
-  const head = branchName(branch);
+  const files = promoted
+    ? []
+    : releases.flatMap((release) => releaseFiles(git, ref, release, settings.repository));
+  // Promoted, the release is the branch itself; committed, a branch of the tool's own.
+  const head = promoted ? branch : branchName(branch);
+  const base = settings.promoteTo ?? branch;
   const title = releaseTitle(releases);
   const body = releaseBody(releases);
   if (options.dryRun) {
-    output.out(`Would open ${head}: ${title}`);
+    output.out(`Would open ${head} into ${base}: ${title}`);
     for (const file of files) output.out(`Would write ${file.path}`);
     return 0;
   }
-  const open = openPull(deps, settings.repository, head);
-  const tip = open === null ? null : fetchTip(git, head);
-  const changelogs = settings.parts.map((part) => `:(top)${part.folder}/CHANGELOG.md`);
-  if (tip !== null && !options.force && editedByHand(git, tip, ref, changelogs)) {
-    output.err(
-      `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
-    );
-    return 1;
+  const open = openPull(deps, settings.repository, head, base);
+  // Read before anything is opened, so a board it cannot use leaves no release half filed.
+  const board = settings.board === null ? null : boardOf(deps, settings.board);
+  const labels = settings.labelsExcept === null ? [] : releaseLabels(deps, settings, releases);
+  if (!promoted) {
+    const tip = open === null ? null : fetchTip(git, head);
+    const changelogs = settings.parts.map((part) => `:(top)${part.changelog}`);
+    if (tip !== null && !options.force && editedByHand(git, tip, ref, changelogs)) {
+      output.err(
+        `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
+      );
+      return 1;
+    }
+    const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
+    // The branch is the tool's own: opening the release again replaces it, as it was read.
+    const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
+    gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
   }
-  const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
-  // The branch is the tool's own: opening the release again replaces it, as it was read.
-  const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
-  gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
   const args =
     open === null
-      ? ["pr", "create", "--repo", settings.repository, "--base", branch, "--head", head]
+      ? ["pr", "create", "--repo", settings.repository, "--base", base, "--head", head]
       : ["pr", "edit", open, "--repo", settings.repository];
-  const done = deps.gh([...args, "--title", title, "--body-file", "-"], body);
+  const labelling =
+    labels.length === 0 ? [] : [open === null ? "--label" : "--add-label", labels.join(",")];
+  const done = deps.gh([...args, ...labelling, "--title", title, "--body-file", "-"], body);
   if (!done.ok) {
     output.err(
       `${head} is pushed, but its pull request could not be opened: ${done.stderr.trim()}`
     );
     return 1;
   }
-  output.out(open === null ? `Opened ${done.stdout.trim()}` : `Rebuilt ${open}`);
+  const url = open ?? done.stdout.trim();
+  if (board !== null) putOnBoard(deps, board, url);
+  output.out(open === null ? `Opened ${url}` : `Rebuilt ${open}`);
   return 0;
+}
+
+/**
+ * GitHub's CLI's JSON answer to `args`; throws with what it said when it fails.
+ *
+ * decisions/052-release-apps.md
+ */
+function ghJson(deps: Pick<Deps, "gh">, args: readonly string[]): unknown {
+  const ran = deps.gh(args);
+  if (!ran.ok) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${ran.stderr.trim()}`);
+  return JSON.parse(ran.stdout);
+}
+
+/**
+ * The issues and pull requests a number names, and through a pull request the
+ * issues it closes, each with its labels.
+ *
+ * decisions/052-release-apps.md
+ */
+const LABELS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issueOrPullRequest(number: $number) {
+      ... on Issue { labels(first: 100) { nodes { name } } }
+      ... on PullRequest { closingIssuesReferences(first: 50) { nodes { labels(first: 100) { nodes { name } } } } }
+    }
+  }
+}`;
+
+/**
+ * The labels the release pull request takes: those of the issues its commits
+ * name, directly or through a pull request that closes them, the settings'
+ * kinds left out. A number that is neither names nothing; any other failure
+ * throws, so a release is never labelled from an answer it could not read.
+ *
+ * decisions/052-release-apps.md
+ */
+export function releaseLabels(
+  deps: Deps,
+  settings: Settings,
+  releases: readonly Release[]
+): string[] {
+  const [owner, name] = settings.repository.split("/") as [string, string];
+  const numbers = new Set(
+    releases.flatMap(({ changes }) =>
+      changes.flatMap((change) => [
+        ...change.issues,
+        ...(change.pull === null ? [] : [change.pull]),
+      ])
+    )
+  );
+  const labels = [...numbers].flatMap((number) => {
+    const args = ["api", "graphql", "-f", `query=${LABELS_QUERY}`, "-f", `owner=${owner}`];
+    const ran = deps.gh([...args, "-f", `name=${name}`, "-F", `number=${number}`]);
+    if (!ran.ok && ran.stderr.includes("Could not resolve to an issue or pull request")) return [];
+    if (!ran.ok)
+      throw new Error(`GitHub could not say what #${number} is labelled: ${ran.stderr.trim()}`);
+    type Labelled = { labels: { nodes: { name: string }[] } };
+    const found = (
+      JSON.parse(ran.stdout) as {
+        data: {
+          repository: {
+            issueOrPullRequest: Labelled & { closingIssuesReferences?: { nodes: Labelled[] } };
+          };
+        };
+      }
+    ).data.repository.issueOrPullRequest;
+    const issues = found.closingIssuesReferences?.nodes ?? [found];
+    return issues.flatMap((issue) => issue.labels.nodes.map((label) => label.name));
+  });
+  const except = new Set(settings.labelsExcept);
+  return [...new Set(labels)].filter((label) => !except.has(label)).sort();
+}
+
+/**
+ * The ids of the board the settings name and of its status option; throws when
+ * the board has no such status.
+ *
+ * decisions/052-release-apps.md
+ */
+export function boardOf(
+  deps: Pick<Deps, "gh">,
+  board: NonNullable<Settings["board"]>
+): { project: string; field: string; option: string } & NonNullable<Settings["board"]> {
+  const where = [String(board.number), "--owner", board.owner, "--format", "json"];
+  const project = ghJson(deps, ["project", "view", ...where]) as { id: string };
+  const { fields } = ghJson(deps, ["project", "field-list", ...where]) as {
+    fields: { id: string; name: string; options?: { id: string; name: string }[] }[];
+  };
+  const status = fields.find((field) => field.name === "Status");
+  const option = status?.options?.find((candidate) => candidate.name === board.status);
+  if (status === undefined || option === undefined) {
+    throw new Error(`the board ${board.owner}/${board.number} has no status ${board.status}`);
+  }
+  return { ...board, project: project.id, field: status.id, option: option.id };
+}
+
+/**
+ * Puts the pull request at `url` on the board, in its status.
+ *
+ * decisions/052-release-apps.md
+ */
+function putOnBoard(deps: Pick<Deps, "gh">, board: ReturnType<typeof boardOf>, url: string): void {
+  const where = [String(board.number), "--owner", board.owner, "--format", "json"];
+  const item = ghJson(deps, ["project", "item-add", ...where, "--url", url]) as { id: string };
+  const edit = ["--id", item.id, "--project-id", board.project, "--field-id", board.field];
+  ghJson(deps, [
+    "project",
+    "item-edit",
+    ...edit,
+    "--single-select-option-id",
+    board.option,
+    "--format",
+    "json",
+  ]);
 }
 
 /**
@@ -316,11 +453,18 @@ export function withoutRelease(
 }
 
 /**
- * The open release pull request of `head`, or `null` when there is none.
+ * The open release pull request from `head` into `base`, or `null` when there
+ * is none.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
-export function openPull(deps: Deps, repository: string, head: string): string | null {
+export function openPull(
+  deps: Deps,
+  repository: string,
+  head: string,
+  base: string
+): string | null {
   const listed = deps.gh([
     "pr",
     "list",
@@ -328,6 +472,8 @@ export function openPull(deps: Deps, repository: string, head: string): string |
     repository,
     "--head",
     head,
+    "--base",
+    base,
     "--state",
     "open",
     "--json",
@@ -385,12 +531,12 @@ export function checkRelease(deps: Deps, output: Output): number {
     plans,
     ({ part }): Proposed => ({
       version: versionAt("HEAD", part.manifest),
-      changelog: showFile(git, "HEAD", `${part.folder}/CHANGELOG.md`),
+      changelog: showFile(git, "HEAD", part.changelog),
     })
   );
   const allowed = new Set(
     plans.flatMap(({ part, status }) =>
-      status === "release" ? [part.manifest, `${part.folder}/CHANGELOG.md`] : [part.manifest]
+      status === "release" ? [part.manifest, part.changelog] : [part.manifest]
     )
   );
   const others = gitOutput(git, ["diff", "--no-relative", "--name-only", `${ref}...HEAD`])

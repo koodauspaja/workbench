@@ -3,6 +3,7 @@
  * release. git is passed in, so the tests need no repository of their own.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -99,10 +100,12 @@ const FIELD = "\u001f";
  * repository's top whatever folder git runs in.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function pathspecs(part: PartSettings): string[] {
   return [
-    ...part.paths.map((path) => `:(top)${path}`),
+    // `.`, the whole repository, is the top itself.
+    ...part.paths.map((path) => `:(top)${path === "." ? "" : path}`),
     ...part.exclude.map((path) => `:(top,exclude)${path}`),
   ];
 }
@@ -160,6 +163,7 @@ export function mergedTags(git: Git, ref: string): string[] {
  * that is no pre-release.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function partState(
   git: Git,
@@ -170,10 +174,12 @@ export function partState(
   const text = showFile(git, ref, part.manifest);
   if (text === null)
     return { part, manifest: null, released: [], sinceLatest: [], sinceStable: [] };
-  const manifest = parseManifest(part.manifest, text);
+  const fromTags = part.versionFrom === "tags";
+  const manifest = parseManifest(part.manifest, text, fromTags);
   const prefix = tagPrefixOf(part, manifest);
   const released = releasedVersions(tags, prefix);
   const latest = released.at(-1);
+  if (fromTags && latest !== undefined) manifest.version = formatVersion(latest);
   const stable = released.findLast((version) => version.pre.length === 0);
   const tagOf = (version: typeof latest) =>
     version === undefined ? null : `${prefix}${formatVersion(version)}`;

@@ -28,8 +28,11 @@ import type { PartSettings } from "../settings.ts";
 const part = (folder: string): PartSettings => ({
   folder,
   manifest: `${folder}/package.json`,
+  changelog: `${folder}/CHANGELOG.md`,
   paths: [folder],
   exclude: [],
+  versionFrom: "manifest",
+  firstVersion: "0.1.0",
   tagPrefix: null,
 });
 
@@ -146,8 +149,8 @@ describe("staleness", () => {
       ...plan,
       changes: [
         ...plan.changes,
-        { kind: "fix", description: "Mend", pull: 21 },
-        { kind: "other", description: "Tidy", pull: null },
+        { kind: "fix", description: "Mend", pull: 21, issues: [] },
+        { kind: "other", description: "Tidy", pull: null, issues: [] },
       ],
     };
     expect(

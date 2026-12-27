@@ -3,6 +3,7 @@
  * GitHub's CLI given by the test.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { existsSync, readdirSync, rmSync } from "node:fs";
@@ -216,7 +217,7 @@ describe("runCommand", () => {
     const { code, output } = run(["--dry-run"]);
     expect(code).toBe(0);
     expect(output.outs.slice(-3)).toEqual([
-      "Would open release/main: chore: release app 0.1.0",
+      "Would open release/main into main: chore: release app 0.1.0",
       "Would write app/package.json",
       "Would write app/CHANGELOG.md",
     ]);
@@ -591,5 +592,147 @@ describe("the defaults", () => {
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     expect(await startCommand()).toBe(1);
     expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});
+
+describe("a promoted release", () => {
+  /**
+   * The app's settings: the whole repository, its version in its `v` tags,
+   * releases promoted into `release`, with `more` beside them.
+   *
+   * decisions/052-release-apps.md
+   */
+  function promoted(more: Record<string, unknown> = {}) {
+    repo.commit("feat: the app (#2)", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v" }],
+        ...more,
+      }),
+      "package.json": JSON.stringify({ name: "app", private: true }),
+    });
+    repo.run("push", "--quiet", "origin", "main");
+  }
+
+  /**
+   * A GraphQL answer: an issue with `labels`, or a pull request closing issues
+   * with theirs.
+   *
+   * decisions/052-release-apps.md
+   */
+  const labelled = (found: unknown) =>
+    ok(JSON.stringify({ data: { repository: { issueOrPullRequest: found } } }));
+  const labels = (...names: string[]) => ({ labels: { nodes: names.map((name) => ({ name })) } });
+
+  it("opens the pull request from main into the release branch, committing nothing", () => {
+    promoted();
+    const { code, output } = run([]);
+    expect([code, output.outs.at(-1)]).toEqual([
+      0,
+      "Opened https://github.com/example/project/pull/9",
+    ]);
+    expect(written()?.args.slice(0, 8)).toEqual([
+      "pr",
+      "create",
+      "--repo",
+      "example/project",
+      "--base",
+      "release",
+      "--head",
+      "main",
+    ]);
+    expect(written()?.input).toContain("## app (first release) → 0.1.0");
+    expect(repo.run("ls-remote", "--heads", "origin", "release/main")).toBe("");
+  });
+
+  it("shows where it would open on a dry run, and refuses a pre-release", () => {
+    promoted();
+    expect(run(["--dry-run"]).output.outs.at(-1)).toBe(
+      "Would open main into release: chore: release app 0.1.0"
+    );
+    expect(run(["--pre", "rc"]).output.errs).toEqual([
+      "A promoted release takes no pre-release: its versions live in tags only it makes.",
+    ]);
+  });
+
+  it("takes the labels of the issues it closes, the kinds left out, and goes on the board", () => {
+    promoted({
+      labels: { except: ["chore"] },
+      board: { project: "example/2", status: "In Progress" },
+    });
+    const graphql: Ran[] = [
+      labelled({ closingIssuesReferences: { nodes: [labels("ui", "chore")] } }),
+      {
+        ok: false,
+        stdout: "",
+        stderr: "Could not resolve to an issue or pull request with the number of 1.",
+      },
+    ];
+    const given = deps();
+    const gh = given.gh;
+    given.gh = (args, input) => {
+      if (args[0] === "api") return graphql.shift() as Ran;
+      return gh(args, input);
+    };
+    ghAnswers["project view"] = ok('{"id":"P1"}');
+    ghAnswers["project field-list"] = ok(
+      '{"fields":[{"id":"F1","name":"Status","options":[{"id":"O1","name":"In Progress"}]}]}'
+    );
+    ghAnswers["project item-add"] = ok('{"id":"I1"}');
+    ghAnswers["project item-edit"] = ok("{}");
+    expect(run([], given).code).toBe(0);
+    expect(written()?.args).toContain("ui");
+    expect(ghCalls.at(-1)?.args).toEqual([
+      "project",
+      "item-edit",
+      "--id",
+      "I1",
+      "--project-id",
+      "P1",
+      "--field-id",
+      "F1",
+      "--single-select-option-id",
+      "O1",
+      "--format",
+      "json",
+    ]);
+  });
+
+  it("adds the labels when it rebuilds the one open", () => {
+    promoted({ labels: { except: [] } });
+    repo.commit("chore: tidy, naming nothing", { "notes.txt": "n" });
+    repo.run("push", "--quiet", "origin", "main");
+    ghAnswers["pr list"] = ok('[{"url":"https://github.com/example/project/pull/9"}]');
+    ghAnswers["api graphql"] = labelled(labels("ui"));
+    expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
+    expect(written()?.args.slice(0, 7)).toEqual([
+      "pr",
+      "edit",
+      "https://github.com/example/project/pull/9",
+      "--repo",
+      "example/project",
+      "--add-label",
+      "ui",
+    ]);
+  });
+
+  it("opens nothing when it cannot read a label or use the board", () => {
+    promoted({ labels: { except: [] } });
+    ghAnswers["api graphql"] = { ok: false, stdout: "", stderr: "rate limited" };
+    expect(run([]).output.errs).toEqual([
+      "Could not open the release: GitHub could not say what #1 is labelled: rate limited",
+    ]);
+    promoted({ board: { project: "example/2", status: "Shipping" } });
+    ghAnswers["project view"] = ok('{"id":"P1"}');
+    ghAnswers["project field-list"] = ok('{"fields":[{"id":"F1","name":"Status","options":[]}]}');
+    expect(run([]).output.errs).toEqual([
+      "Could not open the release: the board example/2 has no status Shipping",
+    ]);
+    ghAnswers["project view"] = { ok: false, stdout: "", stderr: "no access" };
+    expect(run([]).output.errs).toEqual([
+      "Could not open the release: gh project view failed: no access",
+    ]);
+    expect(written()).toBeUndefined();
   });
 });

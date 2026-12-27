@@ -4,6 +4,7 @@
  * commands read the commits.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { type Bump, formatVersion, parseVersion, raise, type Version } from "./version.ts";
@@ -34,15 +35,17 @@ export const KINDS = ["breaking", "feature", "fix", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
- * What one commit changed: its kind, a sentence, and the pull request it was
- * merged in, when its subject names one.
+ * What one commit changed: its kind, a sentence, the pull request it was
+ * merged in, when its subject names one, and the issues it names before it.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export interface Change {
   kind: Kind;
   description: string;
   pull: number | null;
+  issues: number[];
 }
 
 /**
@@ -108,6 +111,7 @@ export function isReleaseCommit(commit: Commit): boolean {
  * conventional commit too, is another change, never nothing.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function changeOf(commit: Commit): Change {
   const groups = CONVENTIONAL.exec(commit.subject)?.groups;
@@ -123,6 +127,7 @@ export function changeOf(commit: Commit): Change {
     kind,
     description: text.charAt(0).toUpperCase() + text.slice(1),
     pull: pulls.at(-1) ?? null,
+    issues: pulls.slice(0, -1),
   };
 }
 
@@ -182,21 +187,23 @@ export function bumpOf(changes: Change[], released: Version): { bump: Bump; reas
 
 /**
  * The version after `released`, the latest release, for `changes`; a part
- * never released starts at 0.1.0. A pre-release is the next version with
+ * never released starts at `first`, 0.1.0 unless its settings name another. A pre-release is the next version with
  * `-<id>.<n>`, `n` one more than any pre-release of it already released.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function nextVersion(
   released: Version | null,
   changes: Change[],
-  pre: PreRelease | null = null
+  pre: PreRelease | null = null,
+  first = "0.1.0"
 ): NextVersion {
   let base: Version;
   const reasons: string[] = [];
   if (released === null) {
-    base = { major: 0, minor: 1, patch: 0, pre: [] };
-    reasons.push("the first release is 0.1.0");
+    base = parseVersion(first) as Version;
+    reasons.push(`the first release is ${first}`);
   } else {
     const { bump, reasons: why } = bumpOf(changes, released);
     base = raise(released, bump);
@@ -229,9 +236,10 @@ const HEADINGS: Record<Kind, string> = {
 /**
  * One release's changelog entry: its version and date as the heading, which
  * Renovate finds the entry by, then its changes by kind, breaking changes
- * first, each linking its pull request.
+ * first, each linking the issues its subject names and its pull request.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function changelogEntry(
   version: string,
@@ -240,13 +248,18 @@ export function changelogEntry(
   repository: string
 ): string {
   const sections = KINDS.flatMap((kind) => {
+    const link = (number: number, kind: string) =>
+      `[#${number}](https://github.com/${repository}/${kind}/${number})`;
     const lines = changes
       .filter((change) => change.kind === kind)
-      .map((change) =>
-        change.pull === null
+      .map((change) => {
+        // A squash merge appends the pull request; an issue the subject names comes before it.
+        const links = change.issues.map((issue) => link(issue, "issues"));
+        if (change.pull !== null) links.push(link(change.pull, "pull"));
+        return links.length === 0
           ? `- ${change.description}`
-          : `- ${change.description} ([#${change.pull}](https://github.com/${repository}/pull/${change.pull}))`
-      );
+          : `- ${change.description} (${links.join(", ")})`;
+      });
     return lines.length === 0 ? [] : [`### ${HEADINGS[kind]}\n\n${lines.join("\n")}`];
   });
   const body = sections.length === 0 ? "No commit changed this part." : sections.join("\n\n");

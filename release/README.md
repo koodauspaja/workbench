@@ -12,9 +12,9 @@ npm install --save-dev --save-exact @koodauspaja/release
 | Command | What it does | Needs |
 |---|---|---|
 | `koodauspaja-next-version [--json] [--pre <id>] [<commit>]` | prints each part's next version, why, and the changes going into it, at `HEAD` or the commit named; `--json` gives the same as data | git |
-| `koodauspaja-release-pr [--dry-run] [--pre <id>] [--force]` | fetches the branch releases are made from, and opens a pull request from `release/<branch>` that writes each changed part's new version into its manifest and a new entry at the top of its `CHANGELOG.md`, or rebuilds the one open; `--dry-run` shows it all and opens nothing; `--force` rebuilds it over changes made on it by hand | git, and GitHub's CLI signed in |
+| `koodauspaja-release-pr [--dry-run] [--pre <id>] [--force]` | fetches the branch releases are made from, and opens a pull request from `release/<branch>` that writes each changed part's new version into its manifest and a new entry at the top of its `CHANGELOG.md`, or rebuilds the one open; for an app, opens the pull request from the branch into its release branch instead, committing nothing; `--dry-run` shows it all and opens nothing; `--force` rebuilds it over changes made on it by hand | git, and GitHub's CLI signed in |
 | `koodauspaja-release-pr --check` | in CI, on the release pull request: fails while its versions, or the pull requests its changelog entries list, are not what the branch it merges into now plans, while a part has commits there since the release was opened, or while it changes any file but a manifest's version or the changelog of a part it releases | git, with every commit fetched |
-| `koodauspaja-release` | in the release workflow: for each part whose manifest names a version not yet released, publishes it to npm, tags the commit and writes its GitHub release from its changelog entry | git, GitHub's CLI with `GH_TOKEN`, and npm for an npm part |
+| `koodauspaja-release` | in the release workflow: for each part whose manifest names a version not yet released, publishes it to npm, tags the commit and writes its GitHub release from its changelog entry; for an app, on its release branch, tags each changed part at the merge with the version its commits give | git, GitHub's CLI with `GH_TOKEN`, and npm for an npm part |
 
 The release pull request's commit is made on a branch of its own, so the
 working tree, its changes and the branch checked out are left as they are.
@@ -42,8 +42,13 @@ pull requests each entry lists.
 |---|---|---|
 | `repository` | (required) | `owner/name`, which the changelog's links point into |
 | `branch` | `main` | the branch releases are made from |
-| `parts[].folder` | (required) | the part's folder, where its `CHANGELOG.md` is kept |
+| `promoteTo` | none | the branch releases are promoted into, for an app; see [An app](#an-app) |
+| `labels` | none | `{ "except": [...] }`: the release pull request takes the labels of the issues its commits name, directly or through a pull request closing them, all but these |
+| `board` | none | `{ "project": "owner/number", "status": "In Progress" }`: the release pull request is put on this board, in this status |
+| `parts[].folder` | (required) | the part's folder, where its `CHANGELOG.md` is kept; `.` for the whole repository |
 | `parts[].manifest` | `<folder>/package.json` | the JSON file holding its `name` and `version` |
+| `parts[].versionFrom` | `manifest` | where its version lives: its `manifest`, or its `tags` |
+| `parts[].firstVersion` | `0.1.0` | its first release's version |
 | `parts[].paths` | `[<folder>]` | the paths whose commits count towards its next release |
 | `parts[].exclude` | `[]` | paths among those whose commits do not, such as its tests |
 | `parts[].tagPrefix` | `<name>--v` | put before the version to make its tag: `app--v1.2.0` |
@@ -74,8 +79,8 @@ commit since its latest release is not released.
 ## The changelog
 
 Each release's entry is headed with its version and date, then lists its
-changes by kind, breaking changes first, each linking the pull request its
-subject names. When a part has no `CHANGELOG.md` yet, its first release pull
+changes by kind, breaking changes first, each linking the issues its subject
+names and the pull request a squash merge appends. When a part has no `CHANGELOG.md` yet, its first release pull
 request writes the entries of every release it already has, from its tags.
 Renovate reads the entry for the version it proposes from the folder an npm
 package's `repository.directory` names, so a project's update pull request
@@ -94,7 +99,8 @@ manifest's `files`.
    GitHub's **Update branch** does not. An entry edited on the pull request
    is only rebuilt over with `--force`, after which the edit is made again.
 
-A rerun of the workflow finishes what a failed run started. A version below one
+Every tag is annotated, naming GitHub's Actions bot in a workflow. A rerun of
+the workflow finishes what a failed run started. A version below one
 already released is refused, and the other parts are still released. A version
 is tagged on the commit that set it, and a later run, as after a cancelled
 one, releases it only while the part's paths are as that commit has them. A pre-release is published under npm's `next` dist-tag, never
@@ -115,6 +121,32 @@ commit fetched so each part's history since its latest release is there:
   if: startsWith(github.head_ref, 'release/')
   run: npx koodauspaja-release-pr --check
 ```
+
+## An app
+
+An app is deployed, not published: its version lives in its tags, and a
+release promotes its main branch into a branch production deploys from.
+
+```json
+{
+  "repository": "example/app",
+  "promoteTo": "release",
+  "labels": { "except": ["enhancement", "chore", "bug"] },
+  "board": { "project": "example/2", "status": "In Progress" },
+  "parts": [{ "folder": ".", "versionFrom": "tags", "tagPrefix": "v" }]
+}
+```
+
+`npx koodauspaja-release-pr` then opens a pull request from `main` into
+`release`, with each part's next version and notes in its body, and commits
+nothing: merge it with a merge commit, so the released commit keeps the hash it
+had on `main`. Run `koodauspaja-release` on pushes to `release`, as the last
+job, after the project's own gates: it tags each changed part at the merge
+commit, its version and notes computed there from the commits since its latest
+tag, and refuses to run on any other branch. Every part's version lives in its
+tags; a promoted release takes no pre-release. A hotfix merged straight into
+`release` is merged back into `main` before the next release, or that release
+plans from the tag before it.
 
 ## In the release workflow
 

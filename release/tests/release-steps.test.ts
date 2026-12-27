@@ -4,6 +4,7 @@
  * one, an older version refused without stopping the others.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import {
   defaultDeps,
   runCommand,
   startCommand,
+  taggerOf,
   USAGE,
   versionCommit,
 } from "../release-steps.ts";
@@ -80,6 +82,7 @@ function deps(): Deps {
   return {
     git: repo.git,
     today: () => "2026-12-25",
+    tagger: {},
     npm: (args) => answer("npm", args, args[0] === "view" ? failed("npm error code E404") : ok()),
     gh: (args, input) => {
       if (input !== undefined) calls.push(`notes: ${input}`);
@@ -436,5 +439,71 @@ describe("the defaults", () => {
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     expect(await startCommand()).toBe(1);
     expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});
+
+describe("a promoted app", () => {
+  /**
+   * The app's settings: the whole repository, its version in its `v` tags,
+   * releases promoted into `release`.
+   *
+   * decisions/052-release-apps.md
+   */
+  function promoted() {
+    repo.commit("feat: the app (#2)", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v" }],
+      }),
+      "package.json": JSON.stringify({ name: "app", private: true }),
+    });
+  }
+
+  it("tags its first release on the commit, annotated, and writes its release from its commits", () => {
+    promoted();
+    const { code, output } = run([], { GITHUB_REF_NAME: "release" });
+    expect([code, output.outs]).toEqual([0, ["the repository: v0.1.0: tag, release"]]);
+    expect(repo.run("cat-file", "-t", "v0.1.0")).toBe("tag");
+    expect(repo.run("rev-list", "-n", "1", "v0.1.0")).toBe(repo.run("rev-parse", "HEAD"));
+    expect(calls.filter((call) => call.startsWith("npm"))).toEqual([]);
+    expect(calls.find((call) => call.startsWith("notes:"))).toContain("- The app ([#2]");
+  });
+
+  it("raises the version from the commits since its latest tag", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    expect(run().output.outs).toEqual(["the repository: v0.2.0: tag, release"]);
+  });
+
+  it("finishes a release whose tag is on the commit, and skips one done", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    expect(run().output.outs).toEqual(["the repository: v0.1.0: release"]);
+    answers["gh release view"] = ok("{}");
+    expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
+    repo.commit("chore: release app 0.1.0", { "notes.txt": "n" });
+    expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
+  });
+
+  it("releases only from the release branch", () => {
+    promoted();
+    expect(run([], { GITHUB_REF_NAME: "main" }).output.errs).toEqual([
+      "Could not release: releases are promoted into release, not made from main",
+    ]);
+  });
+
+  it("names the tagger it is given, GitHub's Actions bot in a workflow", () => {
+    promoted();
+    const given = {
+      ...deps(),
+      tagger: { GIT_COMMITTER_NAME: "Bot", GIT_COMMITTER_EMAIL: "bot@example.com" },
+    };
+    const env = { GITHUB_SHA: repo.run("rev-parse", "HEAD") };
+    expect(runCommand(["node", "release"], env, given, recorder())).toBe(0);
+    expect(repo.run("for-each-ref", "--format=%(taggername)", "refs/tags/v0.1.0")).toBe("Bot");
+    expect(taggerOf({ GITHUB_ACTIONS: "true" }).GIT_COMMITTER_NAME).toBe("github-actions[bot]");
+    expect(taggerOf({})).toEqual({});
   });
 });

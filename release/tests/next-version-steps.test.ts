@@ -2,6 +2,7 @@
  * Reading each part from a real repository, and the print command.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,7 @@ import {
   mergedTags,
   partCommits,
   partState,
+  pathspecs,
   planAt,
   readOptions,
   runCommand,
@@ -48,6 +50,9 @@ const app: PartSettings = {
   paths: ["app"],
   exclude: ["app/tests"],
   tagPrefix: null,
+  changelog: "app/CHANGELOG.md",
+  versionFrom: "manifest",
+  firstVersion: "0.1.0",
 };
 
 let repo: Repo;
@@ -141,6 +146,17 @@ describe("reading git", () => {
 });
 
 describe("partState", () => {
+  it("takes a version in tags from the latest tag, over the whole repository", () => {
+    const whole = { ...app, folder: ".", manifest: "app/package.json", paths: ["."], exclude: [] };
+    const fromTags = { ...whole, versionFrom: "tags" as const, tagPrefix: "v" };
+    repo.run("tag", "v1.2.0");
+    repo.commit("fix: mend (#2)", { "other.txt": "o" });
+    const state = partState(repo.git, "HEAD", fromTags, ["v1.2.0"]);
+    expect(state.manifest?.version).toBe("1.2.0");
+    expect(state.sinceLatest.map((commit) => commit.subject)).toEqual(["fix: mend (#2)"]);
+    expect(pathspecs(fromTags)).toEqual([":(top)"]);
+  });
+
   it("has nothing for a part without a manifest", () => {
     const lib = {
       ...app,

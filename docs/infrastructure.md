@@ -81,7 +81,8 @@ hand only with `--force`.
 `.github/workflows/release.yml`, on every push to `main`, runs the release
 tool from source (`node release/release.ts`): each part listed in
 `release-parts.json` whose manifest names a version not yet released is
-published, tagged `<name>--v<version>` and given a GitHub release from its
+published, tagged `<name>--v<version>` with an annotated tag naming
+`github-actions[bot]`, and given a GitHub release from its
 `CHANGELOG.md`. npm organisation `koodauspaja`, free public plan;
 `@koodauspaja/presets`, `@koodauspaja/checks` and `@koodauspaja/release` are
 published by trusted publishing from that workflow, with publishing by token
