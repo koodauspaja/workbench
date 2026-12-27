@@ -1,8 +1,10 @@
 /**
- * What every check shares: where it writes, the verdict it gives, and how it
- * runs as a command while staying importable by its tests.
+ * What every check and release command shares: where it writes, the verdict a
+ * check gives, and how each runs as a command while staying importable by its
+ * tests.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/027-release-tool.md
  */
 
 /**

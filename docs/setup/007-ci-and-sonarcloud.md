@@ -62,7 +62,7 @@ Open a pull request. Four checks run, and Sourcery's beside them:
 
 | Check | Runs | Fails when |
 |---|---|---|
-| `Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify` | as `npm run verify` would |
+| `Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify`; on a release pull request, from a `release/` branch, with every commit fetched, also `node release/release-pr.ts --check` (setup 009) | as `npm run verify` would, or a release pull request no longer holds what `main` plans |
 | `SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| main <commit>>`, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
 | `Commit messages` | the pull request text workflow, on a pull request only, run again when the pull request is edited: `node checks/commit-subject.ts <base>..<head>` on every commit it adds, and `--subject` on its title, which a squash merge makes the subject on `main` | a subject or the title names the review it answers instead of the change (`CLAUDE.md`) |
 | `Issue checkboxes` | the same workflow and runs, with a read-only token for issues and pull requests: the exact npm, `npm ci --ignore-scripts --omit=dev` for its Markdown parser, then `node checks/issue-boxes.ts <pull request number>`, which also runs by hand with `GITHUB_REPOSITORY` set. An edit to an issue starts nothing, so a box ticked after the pull request opened needs the job re-run | a box on an issue the pull request closes is neither ticked nor explained after an em dash in bold (`CLAUDE.md`) |
@@ -78,8 +78,8 @@ interface still counts: a finding that is wrong for the code is ignored in
 project being public, and names every finding it fails on.
 
 Coverage needs no Sonar limit: the first check already fails below 100%.
-SonarCloud measures coverage over the same files as Vitest, the three parts,
-so the two cannot disagree.
+SonarCloud measures coverage over the same files as Vitest, the parts and the
+code they share, so the two cannot disagree.
 
 **Both checks run only for the people named in setup 001's
 `OWNER_USERNAME` and `COLLABORATOR_USERNAME`, and for Renovate**: both the

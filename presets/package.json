@@ -23,7 +23,8 @@
     "biome-base.json",
     "tsconfig-base.json",
     "renovate-base.json",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "exports": {
     "./biome": "./biome-base.json",

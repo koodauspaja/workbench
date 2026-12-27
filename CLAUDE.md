@@ -47,10 +47,12 @@ These are written so they can move into the plugin unchanged, once it exists.
   sentence it is acting on, in the same message. The quote is evidence, not a
   password: it has to read plainly as an instruction.
 - **Every change goes through an issue, a branch and a pull request.** Nothing
-  is committed to `main` directly, documentation included. The exception is
-  Renovate's dependency pull requests, which have no issue: they pass the same
-  checks, and a human merges them. A fix that one needs in order to pass is a
-  commit on that pull request's own branch, with no issue either.
+  is committed to `main` directly, documentation included. The exceptions are
+  Renovate's dependency pull requests and the release pull request
+  `koodauspaja-release-pr` opens, which have no issue: a release holds only
+  what came through its own. They pass the same checks, get no card, and a
+  human merges them. A fix that a Renovate pull request needs in order to pass
+  is a commit on that pull request's own branch, with no issue either.
 - **Every issue has its kind label and the Issue Type that pairs with it**:
   `enhancement` → Feature, `chore` → Task, `bug` → Bug. `gh issue create`
   cannot set the type, so it is set right after:
@@ -63,7 +65,7 @@ These are written so they can move into the plugin unchanged, once it exists.
   pull request opens: the `Issue checkboxes` check fails on a bare one, and an
   edit to the issue does not run it again, so a late tick needs a re-run.
 - **A pull request links its issue with a closing keyword**: `Closes #N`, never
-  a bare `#N`; Renovate's pull requests have no issue to link. GitHub also
+  a bare `#N`; Renovate's and release pull requests have no issue to link. GitHub also
   reads the keyword in a squash commit body, so a merge that must not close the
   issue does not contain the phrase in any form.
 - **A commit's subject says what the commit changes**, in words a reader of
@@ -184,8 +186,9 @@ to the others. There are no spec files: the issue is the specification.
   `Sourcery review`
   (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
   step, and this file names them when they do.
-- **A release** is a version bump in a part's manifest, in a normal pull
-  request; merging it publishes the part, tags it `<name>--v<version>` and
+- **A release** is the pull request `npm run release:pr` opens from `main`:
+  each changed part's version, computed from its commits, and its changelog
+  entry. Merging it publishes each part, tags it `<name>--v<version>` and
   writes its GitHub release (`docs/setup/009-releases.md`).
 - **A green check is not a review.** Until a script reads Sourcery's verdict,
   the review's body is (`docs/setup/004-sourcery-setup.md`, *What is easy to

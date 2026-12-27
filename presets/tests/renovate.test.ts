@@ -122,10 +122,16 @@ describe("renovate-base.json", () => {
   });
 
   // decisions/025-releases.md
+  // decisions/027-release-tool.md
   it("proposes workbench's own releases without the 14-day wait", () => {
     expect(rules).toContainEqual(
       expect.objectContaining({
-        matchPackageNames: ["@koodauspaja/presets", "@koodauspaja/checks", "koodauspaja/workbench"],
+        matchPackageNames: [
+          "@koodauspaja/presets",
+          "@koodauspaja/checks",
+          "@koodauspaja/release",
+          "koodauspaja/workbench",
+        ],
         minimumReleaseAge: null,
       })
     );

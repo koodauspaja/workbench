@@ -6,8 +6,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Output } from "../../shared/command.ts";
 import { type Deps, defaultDeps, runCheck, startCheck, USAGE } from "../commit-subject-steps.ts";
-import type { Output } from "../lib/command.ts";
 
 /**
  * An output that keeps what was written.

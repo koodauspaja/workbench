@@ -9,7 +9,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ANSWER_LIMIT_MS, fetchJson } from "../../lib/http.ts";
+import { ANSWER_LIMIT_MS, fetchJson } from "../http.ts";
 
 /**
  * A local server: `/ok` answers with the `Accept` header it was sent, `/missing` is a 404, `/silent` never answers,

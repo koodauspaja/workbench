@@ -6,7 +6,7 @@
  * decisions/019-strict-sonar-gate.md
  */
 
-import type { Verdict } from "./lib/command.ts";
+import type { Verdict } from "../shared/command.ts";
 
 /**
  * A pull request, or `main`, optionally at the commit its analysis must be of.

@@ -8,7 +8,7 @@
  * decisions/033-publish-checks.md
  */
 
-import { runWhenMain } from "./lib/command.ts";
+import { runWhenMain } from "../shared/command.ts";
 import { startGate } from "./sonar-gate-steps.ts";
 
 runWhenMain(import.meta.main, startGate);

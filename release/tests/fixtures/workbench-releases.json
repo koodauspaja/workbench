@@ -1,0 +1,41 @@
+[
+  {
+    "part": "presets",
+    "previous": null,
+    "version": "0.1.0",
+    "subjects": [
+      "chore: add the tooling, on shared presets, and npm run verify (#12)",
+      "chore: propose dependency updates weekly through a shared Renovate preset (#23)",
+      "chore: release each part on a version bump, publishing the presets to npm (#26)"
+    ]
+  },
+  {
+    "part": "presets",
+    "previous": "0.1.0",
+    "version": "0.1.1",
+    "subjects": ["chore: give both npm packages a README and keywords, released as 0.1.1 (#40)"]
+  },
+  {
+    "part": "checks",
+    "previous": null,
+    "version": "0.1.0",
+    "subjects": [
+      "feat: fail CI while SonarCloud holds any finding for the pull request or for main (#34)",
+      "feat: refuse a commit subject or title that names the review instead of the change (#35)",
+      "feat: fail a pull request while a box on the issue it closes is neither ticked nor explained (#36)",
+      "chore: publish the checks package to npm, one command per check (#38)"
+    ]
+  },
+  {
+    "part": "checks",
+    "previous": "0.1.0",
+    "version": "0.1.1",
+    "subjects": ["chore: give both npm packages a README and keywords, released as 0.1.1 (#40)"]
+  },
+  {
+    "part": "checks",
+    "previous": "0.1.1",
+    "version": "0.1.2",
+    "subjects": ["chore: fail a check whose API request does not answer within 30 seconds (#41)"]
+  }
+]

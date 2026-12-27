@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": false,
     "rewriteRelativeImportExtensions": true,
-    "rootDir": ".",
+    "rootDir": "..",
     "outDir": "dist"
   },
   "include": ["*.ts", "lib/*.ts"]

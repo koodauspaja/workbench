@@ -15,7 +15,10 @@
     "test:shuffle": "vitest run --sequence.shuffle",
     "test:watch": "vitest",
     "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run test:shuffle",
-    "build:checks": "tsc -p checks/tsconfig.build.json"
+    "build:checks": "tsc -p checks/tsconfig.build.json",
+    "build:release": "tsc -p release/tsconfig.build.json",
+    "release:next": "node release/next-version.ts",
+    "release:pr": "node release/release-pr.ts"
   },
   "dependencies": {
     "mdast-util-from-markdown": "2.1.0",

@@ -146,14 +146,14 @@ The repository's page from Step 3, **Review rules** tab:
 - A new or changed comment is followed by the paths of the decision records behind it, oldest first. The paths go on the file's header comment and on each top-level declaration's doc comment, which cites a record of its own whatever the header cites; a field's comment, a method's and a comment inside a function are covered by the declaration they sit in, and need none of their own. The paths do not count toward a comment's three lines. Do not flag the order of the paths.
 ```
 
-**Repository rule 3, tests**: `plugin/**,checks/**,presets/**`
+**Repository rule 3, tests**: `plugin/**,checks/**,presets/**,release/**,shared/**`
 ```
-- New or changed behaviour in a check script, a hook or a preset has a test in the same pull request that fails without it, covering the normal case and each edge case the code handles. A skill's wording, a document, or a configuration value with no behaviour of its own needs none.
+- New or changed behaviour in a check script, the release tool, the code they share, a hook or a preset has a test in the same pull request that fails without it, covering the normal case and each edge case the code handles. A skill's wording, a document, or a configuration value with no behaviour of its own needs none.
 ```
 
-**Repository rule 4, shared, not one project's**: `plugin/**,checks/**,presets/**`
+**Repository rule 4, shared, not one project's**: `plugin/**,checks/**,presets/**,release/**,shared/**`
 ```
-- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
+- Everything here is shared by several projects, so it must not hard-code one project's names, paths, domain terms, services or values. What projects differ on comes from the project's own configuration or from arguments, with a default that suits any project. A project's name in a test fixture or a documented example is not a finding. Neither are the organisation's own names, the `@koodauspaja` package scope, the `koodauspaja-` command prefix and the `koodauspaja` plugin marketplace, nor workbench's own, its repository `koodauspaja/workbench`, its release tags (`presets--v…`, `checks--v…`, `release--v…`, `workbench--v…`) and its packages, where a part names its own home, in its manifest, README or comments, or a preset or the plugin's configuration names them to take workbench's releases. A check's target repository still comes from configuration, never a default of workbench's.
 ```
 
 **Repository rule 5, how the repository is run**: `**`

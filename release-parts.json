@@ -1,0 +1,22 @@
+{
+  "repository": "koodauspaja/workbench",
+  "branch": "main",
+  "parts": [
+    { "folder": "presets", "exclude": ["presets/tests"] },
+    {
+      "folder": "checks",
+      "paths": ["checks", "shared"],
+      "exclude": ["checks/tests", "shared/tests"]
+    },
+    {
+      "folder": "release",
+      "paths": ["release", "shared"],
+      "exclude": ["release/tests", "shared/tests"]
+    },
+    {
+      "folder": "plugin",
+      "manifest": "plugin/.claude-plugin/plugin.json",
+      "exclude": ["plugin/tests"]
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 /**
  * The published presets: every file the manifest publishes exists, the README
- * among them, and the package names keywords for npm's search.
+ * and the changelog among them, and the package names keywords for npm's
+ * search.
  *
  * decisions/037-package-readmes.md
+ * decisions/027-release-tool.md
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -24,8 +26,9 @@ const folder = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
 
 describe("presets/package.json", () => {
-  it("publishes its README, and only files that exist", () => {
+  it("publishes its README and changelog, and only files that exist", () => {
     expect(manifest.files).toContain("README.md");
+    expect(manifest.files).toContain("CHANGELOG.md");
     for (const file of manifest.files) expect(existsSync(join(folder, file)), file).toBe(true);
   });
 

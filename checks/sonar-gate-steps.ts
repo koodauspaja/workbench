@@ -13,8 +13,8 @@ import {
   processOutput,
   type ReadJson,
   type Verdict,
-} from "./lib/command.ts";
-import { fetchJson } from "./lib/http.ts";
+} from "../shared/command.ts";
+import { fetchJson } from "../shared/http.ts";
 import { readProperty } from "./lib/sonar-properties.ts";
 import {
   analysedRevision,

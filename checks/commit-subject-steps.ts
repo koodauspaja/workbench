@@ -8,9 +8,9 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { type Output, processOutput } from "../shared/command.ts";
+import { gitPath } from "../shared/executable.ts";
 import { type Offender, processPhrase, refusal, subjectOf } from "./commit-subject-plan.ts";
-import { type Output, processOutput } from "./lib/command.ts";
-import { gitPath } from "./lib/executable.ts";
 
 /**
  * What the check reads through.
