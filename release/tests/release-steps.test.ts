@@ -282,6 +282,24 @@ describe("runCommand", () => {
     expect(versionCommit(repo.git, "lib/m.json", "0.2.0", later)).toBe(raised);
   });
 
+  it("finds the commit that set a version in a manifest marked binary", () => {
+    repo.commit("chore: mark it", { ".gitattributes": "lib/m.json -diff\n" });
+    const versioned = repo.commit("chore: version it", { "lib/m.json": '{"version":"0.1.0"}' });
+    const later = repo.commit("chore: later", { "other.txt": "o" });
+    expect(versionCommit(repo.git, "lib/m.json", "0.1.0", later)).toBe(versioned);
+  });
+
+  it("refuses a prefix a part sets beside another's, even while its manifest is broken", () => {
+    repo.commit("chore: a second part", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        parts: [{ folder: "app" }, { folder: "lib", tagPrefix: "app--v" }],
+      }),
+      "lib/package.json": "{",
+    });
+    expect(run().output.errs).toEqual(["Could not release: two parts are tagged app--v…"]);
+  });
+
   it("fails only the part whose manifest cannot be used", () => {
     repo.commit("chore: a second part", {
       "release-parts.json": JSON.stringify({

@@ -87,7 +87,8 @@ export function releasedVersions(tags: readonly string[], prefix: string): Versi
 
 /**
  * The tag prefix two parts share, which would make one's tags the other's
- * releases, or `undefined`.
+ * releases, or `undefined`; a part without a usable manifest shares only the
+ * prefix it sets.
  *
  * decisions/027-release-tool.md
  */
@@ -95,7 +96,7 @@ export function repeatedTagPrefix(
   states: readonly Pick<PartState, "part" | "manifest">[]
 ): string | undefined {
   const prefixes = states.flatMap(({ part, manifest }) =>
-    manifest === null ? [] : [tagPrefixOf(part, manifest)]
+    manifest === null ? [part.tagPrefix ?? []].flat() : [tagPrefixOf(part, manifest)]
   );
   return prefixes.find((prefix, index) => prefixes.indexOf(prefix) !== index);
 }

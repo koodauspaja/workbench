@@ -115,7 +115,8 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 export function versionCommit(git: Git, path: string, version: string, commit: string): string {
   // A bracket is literal in any regular expression git reads.
   const field = `"version"[[:space:]]*:[[:space:]]*"${version.replaceAll(/[.+]/g, "[$&]")}"`;
-  const args = ["log", "--format=%H %P", `-G${field}`, commit, "--", `:(top)${path}`];
+  // As text whatever .gitattributes says, or a manifest marked binary has no lines to match.
+  const args = ["log", "--format=%H %P", "--text", "--no-textconv", `-G${field}`, commit, "--"];
   // The top-level version at `ref`, none when the manifest there is not JSON.
   const at = (ref: string) => {
     const text = showFile(git, ref, path) ?? "null";
@@ -125,7 +126,7 @@ export function versionCommit(git: Git, path: string, version: string, commit: s
       return undefined;
     }
   };
-  const found = gitOutput(git, args)
+  const found = gitOutput(git, [...args, `:(top)${path}`])
     .split("\n")
     .map((line) => line.split(" "))
     .find(
