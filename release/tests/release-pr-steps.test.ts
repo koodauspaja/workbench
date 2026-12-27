@@ -10,15 +10,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../shared/process.ts";
-import {
-  type Deps,
-  defaultDeps,
-  runCommand,
-  startCommand,
-  USAGE,
-  untagged,
-} from "../release-pr-steps.ts";
-import { type PartSettings, parseSettings } from "../settings.ts";
+import { type Deps, defaultDeps, runCommand, startCommand, USAGE } from "../release-pr-steps.ts";
 import { makeRepo, manifest, type Repo, recorder } from "./repo.ts";
 
 /**
@@ -672,7 +664,7 @@ describe("a promoted release", () => {
     ]);
   });
 
-  it("opens nothing, and fails its check, while the release branch has commits no tag covers", () => {
+  it("lists a commit on the release branch no tag covers, and checks from the merge", () => {
     promoted();
     repo.run("fetch", "--quiet", "origin", "release");
     repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
@@ -683,16 +675,27 @@ describe("a promoted release", () => {
     repo.run("switch", "--quiet", "main");
     repo.commit("feat: more (#3)", { "src/a.ts": "a" });
     repo.run("push", "--quiet", "origin", "main");
-    const waiting = "Not released yet: app on release.";
-    expect(run([]).output.errs[0]).toMatch(new RegExp(`^${waiting}`));
-    expect(run(["--check"]).output.errs).toEqual([`${waiting} Rerun its release before this one.`]);
+    expect(run([]).code).toBe(0);
+    const body = written()?.input as string;
+    expect(body).toContain("A hotfix whose release never ran");
+    ghAnswers["pr list"] = ok(
+      JSON.stringify([{ url: "https://github.com/example/project/pull/9", body }])
+    );
+    repo.run("switch", "--quiet", "-c", "pull", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge main into release", "main");
+    expect(run(["--check"]).output.outs).toEqual(["The release matches main."]);
   });
 
-  it("finds nothing untagged for a part with no manifest yet", () => {
+  it("says when main does not merge into the release branch", () => {
     promoted();
-    const settings = parseSettings(repo.run("show", "HEAD:release-parts.json"));
-    const part = settings.parts[0] as PartSettings;
-    expect(untagged(repo.git, settings, [{ status: "no-manifest", part }])).toEqual([]);
+    repo.run("fetch", "--quiet", "origin", "release");
+    repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
+    repo.commit("fix: on release (#5)", { "package.json": "{}" });
+    repo.run("push", "--quiet", "origin", "promoting:release");
+    repo.run("switch", "--quiet", "main");
+    expect(run([]).output.errs).toEqual([
+      "Could not open the release: origin/main does not merge into origin/release without conflicts",
+    ]);
   });
 
   it("passes its check while its body is what main plans, and fails it once main moves on", () => {

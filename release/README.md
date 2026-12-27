@@ -131,8 +131,11 @@ rebuilds it. A rebuild edits only the body, so trigger the workflow on
 check to run again. Plans for an app need the release branch fetched:
 `koodauspaja-release-pr` fetches it, while `koodauspaja-next-version` fails
 without it, so a job running that after a shallow checkout fetches it first.
-Neither opens a release while the release branch has commits no tag covers,
-such as a hotfix whose release did not finish.
+The release pull request is planned from the merge it will make, built with
+nothing checked out, so a commit on `release` that no tag covers, such as a
+hotfix whose release did not finish, is listed too; after something lands on
+`release`, run `npx koodauspaja-release-pr` again, since a change to the base
+starts no check.
 
 ## An app
 

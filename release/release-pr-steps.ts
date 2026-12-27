@@ -228,18 +228,16 @@ export function openRelease(
 ): number {
   const { git } = deps;
   const { branch, ref } = fetchBranch(git);
-  const { settings, plans } = planAt(git, ref, options.pre, deps.today());
-  const promoted = settings.promoteTo !== null;
+  const { promoteTo } = settingsAt(git, ref);
+  const at = promoteTo === null ? ref : promotion(git, ref, promoteTo);
+  const { settings, plans } = planAt(git, at, options.pre, deps.today());
+  const promoted = promoteTo !== null;
   if (promoted && options.pre !== null) {
     output.err("A promoted release takes no pre-release: its versions live in tags only it makes.");
     return 1;
   }
   for (const line of report(plans)) output.out(line);
-  const waiting = [
-    ...unfinished(plans),
-    ...withoutRelease(deps, settings.repository, plans),
-    ...untagged(git, settings, plans),
-  ];
+  const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
   if (waiting.length > 0) {
     output.err(
       `Not released yet: ${waiting.join(", ")}. Let its release finish, or rerun it, before opening the next.`
@@ -454,24 +452,18 @@ export function withoutRelease(
 }
 
 /**
- * Promoted, the parts with commits on the release branch that no tag covers:
- * a release there not finished, which the next would ship unlisted, and which
- * a plan from the main branch would leave out.
+ * The merge of `ref` into the release branch, built in git's object store with
+ * nothing checked out, so a promoted release is planned from what its merge
+ * will hold, the release branch's own commits included.
  *
  * decisions/052-release-apps.md
  */
-export function untagged(git: Git, settings: Settings, plans: readonly PartPlan[]): string[] {
-  if (settings.promoteTo === null) return [];
-  const release = `origin/${settings.promoteTo}`;
-  return plans.flatMap((plan) => {
-    // Before its first release, the release branch holds only the history a first release lists.
-    if (plan.status !== "release" && plan.status !== "unchanged") return [];
-    if (plan.released === null) return [];
-    const tag = `${tagPrefixOf(plan.part, plan.manifest)}${plan.released}`;
-    return partCommits(git, tag, release, plan.part).length === 0
-      ? []
-      : [`${plan.manifest.name} on ${settings.promoteTo}`];
-  });
+export function promotion(git: Git, ref: string, promoteTo: string): string {
+  const release = `origin/${promoteTo}`;
+  const merged = git(["merge-tree", "--write-tree", release, ref]);
+  if (!merged.ok) throw new Error(`${ref} does not merge into ${release} without conflicts`);
+  const tree = merged.stdout.split("\n")[0] as string;
+  return gitOutput(git, ["commit-tree", tree, "-p", release, "-p", ref, "-m", "promotion"]).trim();
 }
 
 /**
@@ -530,7 +522,7 @@ export function checkRelease(deps: Deps, output: Output): number {
   const { git } = deps;
   const { ref } = fetchBranch(git);
   const settings = settingsAt(git, ref);
-  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings, ref);
+  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings);
   const versionAt = (commit: string, manifest: string) => {
     const text = showFile(git, commit, manifest);
     return text === null ? null : parseManifest(manifest, text).version;
@@ -588,21 +580,17 @@ export function checkRelease(deps: Deps, output: Output): number {
 
 /**
  * In CI, on a promoted release pull request, whose head is the main branch
- * itself: fails when its body is not the one the merge would now give, so a
+ * itself, checked out as its merge: fails when its body is not the one that
+ * merge now gives, so a
  * pull request merged into the main branch while it was open never ships
  * under a version nobody read.
  *
  * decisions/052-release-apps.md
  */
-function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: string): number {
-  // From the fetched branch, as the body was written, never from the pull request's merge.
-  const { plans } = planAt(deps.git, ref, null, deps.today());
+function checkPromoted(deps: Deps, output: Output, settings: Settings): number {
+  // HEAD is the pull request's merge, as the body was planned from a merge.
+  const { plans } = planAt(deps.git, "HEAD", null, deps.today());
   const releases = plans.filter((plan): plan is Release => plan.status === "release");
-  const waiting = untagged(deps.git, settings, plans);
-  if (waiting.length > 0) {
-    output.err(`Not released yet: ${waiting.join(", ")}. Rerun its release before this one.`);
-    return 1;
-  }
   const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
   if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
     output.out(`The release matches ${settings.branch}.`);
