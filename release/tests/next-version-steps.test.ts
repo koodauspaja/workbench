@@ -213,6 +213,11 @@ describe("planAt and the tag prefixes", () => {
     const output = recorder();
     expect(runCommand(["node", "next-version"], deps(), output)).toBe(0);
     expect(output.outs.join("\n")).toContain("fix: On release only (#9)");
+    const refused = recorder();
+    expect(runCommand(["node", "next-version", "--pre", "rc"], deps(), refused)).toBe(1);
+    expect(refused.errs).toEqual([
+      "Could not plan the release: a promoted release takes no pre-release: its versions live in tags only it makes",
+    ]);
   });
 
   it("refuses to plan a promoted release without the release branch fetched", () => {

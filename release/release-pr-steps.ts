@@ -21,6 +21,7 @@ import {
   defaultDeps as nextVersionDeps,
   type Options,
   type Deps as PlanDeps,
+  PROMOTED_PRE,
   partCommits,
   planAt,
   promotion,
@@ -236,7 +237,7 @@ export function openRelease(
   const { plans } = planAt(git, at, options.pre, deps.today());
   const promoted = promoteTo !== null;
   if (promoted && options.pre !== null) {
-    output.err("A promoted release takes no pre-release: its versions live in tags only it makes.");
+    output.err(`${PROMOTED_PRE.charAt(0).toUpperCase()}${PROMOTED_PRE.slice(1)}.`);
     return 1;
   }
   for (const line of report(plans)) output.out(line);

@@ -261,6 +261,14 @@ export function promotion(git: Git, ref: string, promoteTo: string): string {
 }
 
 /**
+ * Why a promoted release takes no pre-release.
+ *
+ * decisions/052-release-apps.md
+ */
+export const PROMOTED_PRE =
+  "a promoted release takes no pre-release: its versions live in tags only it makes";
+
+/**
  * How to run the command.
  *
  * decisions/027-release-tool.md
@@ -329,6 +337,7 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
   }
   try {
     const { promoteTo } = settingsAt(deps.git, options.ref);
+    if (promoteTo !== null && options.pre !== null) throw new Error(PROMOTED_PRE);
     const at = promoteTo === null ? options.ref : promotion(deps.git, options.ref, promoteTo);
     const { plans } = planAt(deps.git, at, options.pre, deps.today());
     if (options.json) output.out(JSON.stringify(plans, null, 2));
