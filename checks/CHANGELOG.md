@@ -2,6 +2,16 @@
 
 The releases of `@koodauspaja/checks`, newest first.
 
+## 0.2.0 (2026-12-27)
+
+### Features
+
+- Release a project's parts with one tool, each version computed from its commits ([#48](https://github.com/koodauspaja/workbench/pull/48))
+
+### Other changes
+
+- Justify every decision on its own merits, naming no other project ([#47](https://github.com/koodauspaja/workbench/pull/47))
+
 ## 0.1.2 (2026-12-25)
 
 ### Other changes

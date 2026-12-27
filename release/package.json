@@ -1,6 +1,6 @@
 {
   "name": "@koodauspaja/release",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Releases a project's parts: each part's next version from its commits, the release pull request with versions and changelogs written, then publishing, tagging and the GitHub release.",
   "keywords": [
     "release",

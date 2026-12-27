@@ -1,6 +1,6 @@
 {
   "name": "@koodauspaja/checks",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Checks koodauspaja's projects share: the strict SonarCloud gate, commit subjects, and the boxes on a pull request's issues.",
   "keywords": [
     "sonarcloud",
