@@ -234,6 +234,33 @@ export function planAt(
 }
 
 /**
+ * The merge of `ref` into the release branch, built in git's object store with
+ * nothing checked out, so a promoted release is planned from what its merge
+ * will hold, the release branch's own commits included.
+ *
+ * decisions/052-release-apps.md
+ */
+export function promotion(git: Git, ref: string, promoteTo: string): string {
+  const release = `origin/${promoteTo}`;
+  const merged = git(["merge-tree", "--write-tree", release, ref]);
+  if (!merged.ok) {
+    throw new Error(
+      `${ref} does not merge into ${release}: ${merged.stderr.trim() || "they conflict"}`
+    );
+  }
+  const tree = merged.stdout.split("\n")[0] as string;
+  // Never pushed, so it needs no one's identity, only one git accepts.
+  const who = { GIT_AUTHOR_NAME: "promotion", GIT_AUTHOR_EMAIL: "promotion@example.com" };
+  const env = {
+    ...who,
+    GIT_COMMITTER_NAME: who.GIT_AUTHOR_NAME,
+    GIT_COMMITTER_EMAIL: who.GIT_AUTHOR_EMAIL,
+  };
+  const args = ["commit-tree", tree, "-p", release, "-p", ref, "-m", "promotion"];
+  return gitOutput(git, args, undefined, env).trim();
+}
+
+/**
  * How to run the command.
  *
  * decisions/027-release-tool.md
@@ -301,7 +328,9 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
     return 1;
   }
   try {
-    const { plans } = planAt(deps.git, options.ref, options.pre, deps.today());
+    const { promoteTo } = settingsAt(deps.git, options.ref);
+    const at = promoteTo === null ? options.ref : promotion(deps.git, options.ref, promoteTo);
+    const { plans } = planAt(deps.git, at, options.pre, deps.today());
     if (options.json) output.out(JSON.stringify(plans, null, 2));
     else for (const line of report(plans)) output.out(line);
     return 0;

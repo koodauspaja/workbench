@@ -694,7 +694,7 @@ describe("a promoted release", () => {
     repo.run("push", "--quiet", "origin", "promoting:release");
     repo.run("switch", "--quiet", "main");
     expect(run([]).output.errs).toEqual([
-      "Could not open the release: origin/main does not merge into origin/release without conflicts",
+      "Could not open the release: origin/main does not merge into origin/release: they conflict",
     ]);
   });
 

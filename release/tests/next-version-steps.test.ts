@@ -16,6 +16,7 @@ import {
   partState,
   pathspecs,
   planAt,
+  promotion,
   readOptions,
   runCommand,
   settingsAt,
@@ -192,6 +193,28 @@ describe("planAt", () => {
 });
 
 describe("planAt and the tag prefixes", () => {
+  it("plans a promoted app from its merge, made under an identity of its own", () => {
+    repo.commit("chore: promote", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v", manifest: "app/package.json" }],
+      }),
+    });
+    repo.run("update-ref", "refs/remotes/origin/release", "HEAD~1");
+    repo.run("switch", "--quiet", "-c", "hot", "HEAD~1");
+    repo.commit("fix: on release only (#9)", { "hot.txt": "h" });
+    repo.run("update-ref", "refs/remotes/origin/release", "HEAD");
+    repo.run("switch", "--quiet", "main");
+    const merge = promotion(repo.git, "HEAD", "release");
+    expect(repo.run("log", "-1", "--format=%an %ae", merge)).toBe(
+      "promotion promotion@example.com"
+    );
+    const output = recorder();
+    expect(runCommand(["node", "next-version"], deps(), output)).toBe(0);
+    expect(output.outs.join("\n")).toContain("fix: On release only (#9)");
+  });
+
   it("refuses to plan a promoted release without the release branch fetched", () => {
     repo.commit("chore: promote", {
       "release-parts.json": JSON.stringify({
