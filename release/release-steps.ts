@@ -64,11 +64,16 @@ export const USAGE = "Usage: koodauspaja-release, with GH_TOKEN, from the commit
 const COMMIT = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /**
- * The registry a part is published to and looked for on.
+ * npm's settings naming its registry for the package `name`, and for its
+ * scope, which npm reads first, whatever any .npmrc says.
  *
  * decisions/027-release-tool.md
  */
-const NPM_REGISTRY = "https://registry.npmjs.org/";
+function registryOf(name: string): string[] {
+  const registry = "https://registry.npmjs.org/";
+  const scope = /^@[^/]+/.exec(name)?.[0];
+  return [`--registry=${registry}`, ...(scope ? [`--${scope}:registry=${registry}`] : [])];
+}
 
 /**
  * Whether npm has `name` at `version`. A package npm does not know has none;
@@ -78,7 +83,7 @@ const NPM_REGISTRY = "https://registry.npmjs.org/";
  */
 export function onNpm(deps: Deps, manifest: Manifest): boolean {
   const version = `${manifest.name}@${manifest.version}`;
-  const viewed = deps.npm(["view", version, "version", `--registry=${NPM_REGISTRY}`]);
+  const viewed = deps.npm(["view", version, "version", ...registryOf(manifest.name)]);
   if (viewed.ok) return viewed.stdout.trim() !== "";
   if (viewed.stderr.includes("E404")) return false;
   throw new Error(
@@ -99,7 +104,7 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 }
 
 /**
- * The newest commit up to `commit` that changed how often `path` sets a
+ * The newest commit up to `commit` that touched a line of `path` setting a
  * version to `version`, however spaced, whose manifest's top-level version is
  * it and whose parent's is not: the release commit that set it, never one
  * that only reformatted it or changed a nested version; `commit` when none
@@ -110,20 +115,23 @@ export function hasRelease(deps: Pick<Deps, "gh">, repository: string, tag: stri
 export function versionCommit(git: Git, path: string, version: string, commit: string): string {
   // A bracket is literal in any regular expression git reads.
   const field = `"version"[[:space:]]*:[[:space:]]*"${version.replaceAll(/[.+]/g, "[$&]")}"`;
-  const args = ["log", "--format=%H %P", "--pickaxe-regex", `-S${field}`, commit, "--"];
-  const found = gitOutput(git, [...args, `:(top)${path}`])
+  const args = ["log", "--format=%H %P", `-G${field}`, commit, "--", `:(top)${path}`];
+  // The top-level version at `ref`, none when the manifest there is not JSON.
+  const at = (ref: string) => {
+    const text = showFile(git, ref, path) ?? "null";
+    try {
+      return (JSON.parse(text) as { version?: unknown } | null)?.version;
+    } catch {
+      return undefined;
+    }
+  };
+  const found = gitOutput(git, args)
     .split("\n")
     .map((line) => line.split(" "))
-    .find(([candidate, parent]) => {
-      const at = (ref: string) => {
-        try {
-          return (JSON.parse(showFile(git, ref, path) ?? "null") as { version?: unknown }).version;
-        } catch {
-          return undefined;
-        }
-      };
-      return candidate && at(candidate) === version && (!parent || at(parent) !== version);
-    });
+    .find(
+      ([candidate, parent]) =>
+        candidate && at(candidate) === version && (!parent || at(parent) !== version)
+    );
   return found?.[0] ?? commit;
 }
 
@@ -161,20 +169,16 @@ export function releaseState(
     ? gitOutput(deps.git, ["rev-list", "-n", "1", `refs/tags/${tag}`]).trim()
     : null;
   const setBy = tagged ?? versionCommit(deps.git, part.manifest, manifest.version, commit);
-  const differs =
-    setBy !== commit &&
-    gitOutput(deps.git, ["diff", "--name-only", setBy, commit, "--", ...pathspecs(part)]).trim() !==
-      "";
+  const diff = ["diff", "--name-only", setBy, commit, "--", ...pathspecs(part)];
   return {
-    part,
+    ...none,
     manifest,
     released,
-    commit,
     tagged,
     setBy,
     onNpm: manifest.npm ? onNpm(deps, manifest) : null,
     hasRelease: tagged !== null && hasRelease(deps, settings.repository, tag),
-    differs,
+    differs: gitOutput(deps.git, diff).trim() !== "",
   };
 }
 
@@ -229,7 +233,7 @@ function doStep(
     const ran = deps.npm([
       "publish",
       "--ignore-scripts",
-      `--registry=${NPM_REGISTRY}`,
+      ...registryOf((state.manifest as Manifest).name),
       ...tag,
       folder,
     ]);
@@ -312,9 +316,13 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
     if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit id`);
     // A tag on a branch not merged is no release of this commit's.
     const tags = mergedTags(deps.git, commit);
+    // A manifest that cannot be used fails its own part, below, and no other.
     const manifests = settings.parts.map((part) => {
-      const text = deps.readFile(part.manifest);
-      return { part, manifest: text === null ? null : parseManifest(part.manifest, text) };
+      try {
+        return { part, manifest: parseManifest(part.manifest, deps.readFile(part.manifest) ?? "") };
+      } catch {
+        return { part, manifest: null };
+      }
     });
     const repeated = repeatedTagPrefix(manifests);
     if (repeated !== undefined) throw new Error(`two parts are tagged ${repeated}…`);

@@ -128,8 +128,8 @@ describe("runCommand", () => {
     const { code, output } = run();
     expect(code).toBe(0);
     expect(calls).toEqual([
-      "npm view @example/app@0.1.0 version --registry=https://registry.npmjs.org/",
-      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ ${resolve("app")}`,
+      "npm view @example/app@0.1.0 version --registry=https://registry.npmjs.org/ --@example:registry=https://registry.npmjs.org/",
+      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ --@example:registry=https://registry.npmjs.org/ ${resolve("app")}`,
       "notes: ### Features\n\n- Start",
       "gh release create app--v0.1.0 --repo example/project --verify-tag --title app--v0.1.0 --notes-file -",
     ]);
@@ -145,7 +145,7 @@ describe("runCommand", () => {
     repo.commit("feat: try (#2)", { "app/package.json": manifest("@example/app", "0.2.0-rc.1") });
     expect(run().code).toBe(0);
     expect(calls).toContain(
-      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ --tag next ${resolve("app")}`
+      `npm publish --ignore-scripts --registry=https://registry.npmjs.org/ --@example:registry=https://registry.npmjs.org/ --tag next ${resolve("app")}`
     );
     expect(calls.at(-1)).toMatch(/--notes-file - --prerelease$/);
     expect(calls).toContain(
@@ -278,7 +278,24 @@ describe("runCommand", () => {
     expect(versionCommit(repo.git, "lib/m.json", "0.1.0", versioned)).toBe(versioned);
     set("chore: nest", '{"version":"0.1.0","nested":{"version":"0.2.0"}}');
     const raised = set("chore: raise", '{"version":"0.2.0","nested":{}}');
-    expect(versionCommit(repo.git, "lib/m.json", "0.2.0", raised)).toBe(raised);
+    const later = repo.commit("chore: later", { "other.txt": "o" });
+    expect(versionCommit(repo.git, "lib/m.json", "0.2.0", later)).toBe(raised);
+  });
+
+  it("fails only the part whose manifest cannot be used", () => {
+    repo.commit("chore: a second part", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        parts: [{ folder: "app" }, { folder: "lib" }],
+      }),
+      "lib/package.json": manifest("lib", "0.1.0+b"),
+    });
+    const { code, output } = run();
+    expect(code).toBe(1);
+    expect(output.outs).toEqual(["app: app--v0.1.0: publish, tag, release"]);
+    expect(output.errs).toEqual([
+      "lib: failed: lib/package.json: a release version has no build metadata",
+    ]);
   });
 
   it("refuses two parts tagged alike", () => {
