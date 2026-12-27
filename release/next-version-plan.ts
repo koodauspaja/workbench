@@ -78,13 +78,14 @@ export function tagPrefixOf(part: PartSettings, manifest: Manifest): string {
 
 /**
  * The versions among `tags` that start with `prefix`, oldest first; a tag
- * whose rest is no version is not a release.
+ * whose rest is no version, or one with build metadata, is not a release.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function releasedVersions(tags: readonly string[], prefix: string): Version[] {
   return tags
-    .filter((tag) => tag.startsWith(prefix))
+    .filter((tag) => tag.startsWith(prefix) && !tag.includes("+"))
     .map((tag) => parseVersion(tag.slice(prefix.length)))
     .filter((version): version is Version => version !== null)
     .sort(compareVersions);

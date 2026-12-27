@@ -85,12 +85,13 @@ export function releaseTitle(releases: readonly Release[]): string {
 }
 
 /**
- * The pull request's body: what merging it does, then each part's version,
- * why, and its changelog entry.
+ * The pull request's body: what merging it does, which for a promoted release
+ * publishes nothing, then each part's version, why, and its changelog entry.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
-export function releaseBody(releases: readonly Release[]): string {
+export function releaseBody(releases: readonly Release[], promoted = false): string {
   const parts = releases.map((release) => {
     const entry = release.entry.split("\n").slice(1).join("\n").trim();
     return [
@@ -100,7 +101,9 @@ export function releaseBody(releases: readonly Release[]): string {
     ].join("\n\n");
   });
   return [
-    "Merging this pull request releases each part below: publishes it, tags it and writes its GitHub release.",
+    promoted
+      ? "Merging this pull request into the release branch releases each part below: tags it and writes its GitHub release."
+      : "Merging this pull request releases each part below: publishes it, tags it and writes its GitHub release.",
     "Opened by `koodauspaja-release-pr`. A release pull request has no issue: everything in it came through its own.",
     ...parts,
   ].join("\n\n");

@@ -90,6 +90,9 @@ describe("the pull request", () => {
   it("says what merging does, then each part's version, why, and its entry", () => {
     const body = releaseBody([one[0] as Release, three[2] as Release]);
     expect(body).toContain("Merging this pull request releases each part below");
+    expect(releaseBody([one[0] as Release], true)).toContain(
+      "Merging this pull request into the release branch releases each part below: tags it"
+    );
     expect(body).toContain("A release pull request has no issue");
     expect(body).toContain(
       "## @example/app 0.1.0 → 0.2.0\n\nWhy this version: 1 feature(s); minor from 0.1.0."

@@ -41,7 +41,7 @@ import {
   withVersion,
 } from "./release-pr-plan.ts";
 import { hasRelease } from "./release-steps.ts";
-import type { Settings } from "./settings.ts";
+import type { PartSettings, Settings } from "./settings.ts";
 import { parseVersion } from "./version.ts";
 
 /**
@@ -234,7 +234,7 @@ export function openRelease(
   const settings = settingsAt(git, ref);
   const { promoteTo } = settings;
   const at = promoteTo === null ? ref : promotion(git, ref, promoteTo);
-  const { plans } = planAt(git, at, options.pre, deps.today());
+  const { plans } = planAt(git, at, options.pre, deps.today(), settings);
   const promoted = promoteTo !== null;
   if (promoted && options.pre !== null) {
     output.err(`${PROMOTED_PRE.charAt(0).toUpperCase()}${PROMOTED_PRE.slice(1)}.`);
@@ -260,7 +260,7 @@ export function openRelease(
   const head = promoted ? branch : branchName(branch);
   const base = settings.promoteTo ?? branch;
   const title = releaseTitle(releases);
-  const body = releaseBody(releases);
+  const body = releaseBody(releases, promoted);
   if (options.dryRun) {
     output.out(`Would open ${head} into ${base}: ${title}`);
     for (const file of files) output.out(`Would write ${file.path}`);
@@ -270,27 +270,82 @@ export function openRelease(
   // Read before anything is opened, so a board it cannot use leaves no release half filed.
   const board = settings.board === null ? null : boardOf(deps, settings.board);
   const labels = settings.labelsExcept === null ? [] : releaseLabels(deps, settings, releases);
-  if (!promoted) {
-    const tip = open === null ? null : fetchTip(git, head);
-    const changelogs = settings.parts.map((part) => `:(top)${part.changelog}`);
-    if (tip !== null && !options.force && editedByHand(git, tip, ref, changelogs)) {
-      output.err(
-        `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
-      );
-      return 1;
-    }
-    const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
-    // The branch is the tool's own: opening the release again replaces it, as it was read.
-    const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
-    gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
+  const pushed =
+    promoted ||
+    pushRelease(deps, output, { ref, head, open, force: options.force, files, title, body });
+  if (!pushed) return 1;
+  const pull = { settings, head, base, open, title, body, labels };
+  return fileRelease(deps, output, pull, board);
+}
+
+/**
+ * Commits the release on the tool's own branch and pushes it, replacing the
+ * branch as it was read; refuses, answering false, over a changelog edited on
+ * the open release by hand unless forced.
+ *
+ * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
+ */
+function pushRelease(
+  deps: Deps,
+  output: Output,
+  release: {
+    ref: string;
+    head: string;
+    open: string | null;
+    force: boolean;
+    files: FileChange[];
+    title: string;
+    body: string;
   }
+): boolean {
+  const { git } = deps;
+  const { ref, head, open } = release;
+  const tip = open === null ? null : fetchTip(git, head);
+  const changelogs = settingsAt(git, ref).parts.map((part) => `:(top)${part.changelog}`);
+  if (tip !== null && !release.force && editedByHand(git, tip, ref, changelogs)) {
+    output.err(
+      `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
+    );
+    return false;
+  }
+  const commit = commitFiles(deps, ref, release.files, `${release.title}\n\n${release.body}\n`);
+  const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
+  gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
+  return true;
+}
+
+/**
+ * Opens the release pull request, or rebuilds the one open, labelled, then
+ * puts it on the board, as set.
+ *
+ * decisions/052-release-apps.md
+ */
+function fileRelease(
+  deps: Deps,
+  output: Output,
+  pull: {
+    settings: Settings;
+    head: string;
+    base: string;
+    open: string | null;
+    title: string;
+    body: string;
+    labels: string[];
+  },
+  board: ReturnType<typeof boardOf> | null
+): number {
+  const { settings, head, base, open, labels } = pull;
   const args =
     open === null
       ? ["pr", "create", "--repo", settings.repository, "--base", base, "--head", head]
       : ["pr", "edit", open, "--repo", settings.repository];
   const labelling =
     labels.length === 0 ? [] : [open === null ? "--label" : "--add-label", labels.join(",")];
-  const done = deps.gh([...args, ...labelling, "--title", title, "--body-file", "-"], body);
+  const done = deps.gh(
+    [...args, ...labelling, "--title", pull.title, "--body-file", "-"],
+    pull.body
+  );
   if (!done.ok) {
     output.err(
       `${head} is pushed, but its pull request could not be opened: ${done.stderr.trim()}`
@@ -362,16 +417,21 @@ export function releaseLabels(
       JSON.parse(ran.stdout) as {
         data: {
           repository: {
-            issueOrPullRequest: Labelled & { closingIssuesReferences?: { nodes: Labelled[] } };
+            issueOrPullRequest:
+              | (Labelled & { closingIssuesReferences?: { nodes: Labelled[] } })
+              | null;
           };
         };
       }
     ).data.repository.issueOrPullRequest;
+    if (found === null) return [];
     const issues = found.closingIssuesReferences?.nodes ?? [found];
     return issues.flatMap((issue) => issue.labels.nodes.map((label) => label.name));
   });
   const except = new Set(settings.labelsExcept);
-  return [...new Set(labels)].filter((label) => !except.has(label)).sort();
+  return [...new Set(labels)]
+    .filter((label) => !except.has(label))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /**
@@ -548,13 +608,7 @@ export function checkRelease(deps: Deps, output: Output): number {
   for (const part of settings.parts) {
     if (made !== null && partCommits(git, made.base, ref, part).length > 0)
       problems.push(`${part.folder}: changed on ${ref} since the release was opened`);
-    const before = showFile(git, ref, part.manifest);
-    const after = showFile(git, "HEAD", part.manifest);
-    if (before === null && after !== null) problems.push(`${part.manifest}: a release adds none`);
-    if (before === null || after === null || before === after) continue;
-    const from = parseManifest(part.manifest, before).version;
-    if (withVersion(before, from, parseManifest(part.manifest, after).version) !== after)
-      problems.push(`${part.manifest}: a release changes only its version`);
+    problems.push(...manifestProblems(git, ref, part));
   }
   if (problems.length === 0) {
     output.out(`The release matches ${ref}.`);
@@ -568,6 +622,22 @@ export function checkRelease(deps: Deps, output: Output): number {
 }
 
 /**
+ * What a release pull request does to a part's manifest that a release never
+ * does: add one, or change anything in it but its version.
+ *
+ * decisions/027-release-tool.md
+ */
+function manifestProblems(git: Git, ref: string, part: PartSettings): string[] {
+  const before = showFile(git, ref, part.manifest);
+  const after = showFile(git, "HEAD", part.manifest);
+  if (before === null) return after === null ? [] : [`${part.manifest}: a release adds none`];
+  if (after === null || before === after) return [];
+  const from = parseManifest(part.manifest, before).version;
+  const changed = withVersion(before, from, parseManifest(part.manifest, after).version) !== after;
+  return changed ? [`${part.manifest}: a release changes only its version`] : [];
+}
+
+/**
  * In CI, on a promoted release pull request, whose head is the main branch
  * itself: fails when its body is not the one its merge now gives, so a
  * pull request merged into the main branch while it was open never ships
@@ -578,10 +648,10 @@ export function checkRelease(deps: Deps, output: Output): number {
 function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: string): number {
   // The merge the body was planned from, of the fetched branches, whatever is checked out.
   const merge = promotion(deps.git, ref, settings.promoteTo as string);
-  const { plans } = planAt(deps.git, merge, null, deps.today());
+  const { plans } = planAt(deps.git, merge, null, deps.today(), settings);
   const releases = plans.filter((plan): plan is Release => plan.status === "release");
   const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
-  if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
+  if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases, true).trim()) {
     output.out(`The release matches ${settings.branch}.`);
     return 0;
   }

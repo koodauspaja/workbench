@@ -119,6 +119,7 @@ describe("tags", () => {
       "app--v0.2.0-rc.1",
       "app--vnext",
       "app--v0.1.0",
+      "app--v0.3.0+build",
     ];
     expect(
       releasedVersions(tags, "app--v").map((version) =>

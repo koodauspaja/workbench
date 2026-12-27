@@ -111,6 +111,7 @@ function recordOf(value: unknown): Record<string, unknown> | null {
  * The settings a part may have.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 const PART_KEYS = new Set([
   "folder",
@@ -126,6 +127,7 @@ const PART_KEYS = new Set([
  * The settings the file may have at its top.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 const SETTINGS_KEYS = new Set(["repository", "branch", "promoteTo", "labels", "board", "parts"]);
 
@@ -172,7 +174,10 @@ function partOf(value: unknown, index: number): PartSettings {
   if (versionFrom !== "manifest" && versionFrom !== "tags") {
     throw new Error(`${where}.versionFrom must be manifest or tags`);
   }
-  if (typeof firstVersion !== "string" || parseVersion(firstVersion)?.pre.length !== 0) {
+  // The placeholder is never released, and build metadata orders nothing.
+  const unusable =
+    typeof firstVersion !== "string" || firstVersion === "0.0.0" || firstVersion.includes("+");
+  if (unusable || parseVersion(firstVersion)?.pre.length !== 0) {
     throw new Error(`${where}.firstVersion must be a version, such as 1.0.0`);
   }
   const paths = pathsOf(part.paths, [folder], `${where}.paths`);

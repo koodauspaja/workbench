@@ -492,7 +492,7 @@ describe("--check", () => {
   });
 
   it("fails a release that adds a manifest, or changes a part's changelog it does not release", () => {
-    const parts = [{ folder: "app" }, { folder: "lib" }];
+    const parts = [{ folder: "app" }, { folder: "lib" }, { folder: "docs" }];
     repo.commit("chore: add lib", {
       "release-parts.json": JSON.stringify({ repository: "example/project", parts }),
     });
@@ -727,13 +727,16 @@ describe("a promoted release", () => {
       labels: { except: ["chore"] },
       board: { project: "example/2", status: "In Progress" },
     });
+    repo.commit("chore: tidy (#3)", { "notes.txt": "n" });
+    repo.run("push", "--quiet", "origin", "main");
     const graphql: Ran[] = [
-      labelled({ closingIssuesReferences: { nodes: [labels("ui", "chore")] } }),
+      labelled({ closingIssuesReferences: { nodes: [labels("ui", "chore", "api")] } }),
       {
         ok: false,
         stdout: "",
         stderr: "Could not resolve to an issue or pull request with the number of 1.",
       },
+      labelled(null),
     ];
     const given = deps();
     const gh = given.gh;
@@ -748,7 +751,9 @@ describe("a promoted release", () => {
     ghAnswers["project item-add"] = ok('{"id":"I1"}');
     ghAnswers["project item-edit"] = ok("{}");
     expect(run([], given).code).toBe(0);
-    expect(written()?.args).toContain("ui");
+    const pull = written()?.args ?? [];
+    const at = pull.indexOf("--label");
+    expect(pull.slice(at, at + 2)).toEqual(["--label", "api,ui"]);
     expect(ghCalls.at(-1)?.args).toEqual([
       "project",
       "item-edit",

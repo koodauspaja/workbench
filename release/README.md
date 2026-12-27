@@ -73,7 +73,8 @@ the commits that touched the part's paths since its latest release:
 | anything else, a subject that is no conventional commit included | the patch |
 
 A dependency update, scope `deps`, raises only the patch, whatever its type. A
-part's first release is 0.1.0. Merge commits are left out. A part with no
+part's first release is 0.1.0, or the `firstVersion` its settings name, never
+`0.0.0` or one with build metadata. Merge commits are left out. A part with no
 commit since its latest release is not released.
 
 ## The changelog
@@ -155,7 +156,7 @@ release promotes its main branch into a branch production deploys from.
 `npx koodauspaja-release-pr` then opens a pull request from `main` into
 `release`, with each part's next version and notes in its body, and commits
 nothing: merge it with a merge commit, so the released commit keeps the hash it
-had on `main`. Run `koodauspaja-release` on pushes to `release`, as the last
+had on `main`; a squashed promotion is refused. Run `koodauspaja-release` on pushes to `release`, as the last
 job, after the project's own gates: it tags each changed part at the merge
 commit, its version and notes computed there from the commits since its latest
 tag, and refuses a commit that is not on `release`. A release is planned from

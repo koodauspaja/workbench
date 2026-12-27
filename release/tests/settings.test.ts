@@ -160,6 +160,16 @@ describe("parseSettings", () => {
       "firstVersion must be",
     ],
     [
+      "the placeholder as a first version",
+      text({ parts: [{ folder: "a", firstVersion: "0.0.0" }] }),
+      "firstVersion must be",
+    ],
+    [
+      "build metadata in a first version",
+      text({ parts: [{ folder: "a", firstVersion: "1.0.0+b" }] }),
+      "firstVersion must be",
+    ],
+    [
       "a release branch that is the main one",
       text({ promoteTo: "main" }),
       "promoteTo must be a branch other than main",

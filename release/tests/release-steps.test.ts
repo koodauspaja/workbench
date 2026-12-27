@@ -495,9 +495,11 @@ describe("a promoted app", () => {
     expect(run().output.outs).toEqual(["the repository: v0.1.0: release"]);
     answers["gh release view"] = ok("{}");
     expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
-    repo.commit("chore: release app 0.1.0", { "notes.txt": "n" });
+    const squashed = repo.commit("chore: release app 0.2.0 (#5)", { "notes.txt": "n" });
     onRelease();
-    expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
+    expect(run().output.errs).toEqual([
+      `Could not release: ${squashed} squashed its promotion: merge a release with a merge commit, then rerun`,
+    ]);
   });
 
   it("releases only a commit on the release branch", () => {
