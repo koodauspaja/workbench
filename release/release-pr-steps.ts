@@ -235,7 +235,11 @@ export function openRelease(
     return 1;
   }
   for (const line of report(plans)) output.out(line);
-  const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
+  const waiting = [
+    ...unfinished(plans),
+    ...withoutRelease(deps, settings.repository, plans),
+    ...untagged(git, settings, plans),
+  ];
   if (waiting.length > 0) {
     output.err(
       `Not released yet: ${waiting.join(", ")}. Let its release finish, or rerun it, before opening the next.`
@@ -450,6 +454,27 @@ export function withoutRelease(
 }
 
 /**
+ * Promoted, the parts with commits on the release branch that no tag covers:
+ * a release there not finished, which the next would ship unlisted, and which
+ * a plan from the main branch would leave out.
+ *
+ * decisions/052-release-apps.md
+ */
+export function untagged(git: Git, settings: Settings, plans: readonly PartPlan[]): string[] {
+  if (settings.promoteTo === null) return [];
+  const release = `origin/${settings.promoteTo}`;
+  return plans.flatMap((plan) => {
+    // Before its first release, the release branch holds only the history a first release lists.
+    if (plan.status !== "release" && plan.status !== "unchanged") return [];
+    if (plan.released === null) return [];
+    const tag = `${tagPrefixOf(plan.part, plan.manifest)}${plan.released}`;
+    return partCommits(git, tag, release, plan.part).length === 0
+      ? []
+      : [`${plan.manifest.name} on ${settings.promoteTo}`];
+  });
+}
+
+/**
  * The open release pull request from `head` into `base`, its URL and body, or
  * `null` when there is none; one from a fork's branch of that name is not it.
  *
@@ -573,6 +598,11 @@ function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: stri
   // From the fetched branch, as the body was written, never from the pull request's merge.
   const { plans } = planAt(deps.git, ref, null, deps.today());
   const releases = plans.filter((plan): plan is Release => plan.status === "release");
+  const waiting = untagged(deps.git, settings, plans);
+  if (waiting.length > 0) {
+    output.err(`Not released yet: ${waiting.join(", ")}. Rerun its release before this one.`);
+    return 1;
+  }
   const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
   if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
     output.out(`The release matches ${settings.branch}.`);

@@ -123,13 +123,16 @@ commit fetched so each part's history since its latest release is there:
 ```
 
 For an app, run it on the release pull request, `if: github.head_ref ==
-'main'`, with every commit fetched and `GH_TOKEN` set: it fails while the pull
+'main' && github.event.pull_request.head.repo.full_name == github.repository`,
+with every commit fetched and `GH_TOKEN` set: it fails while the pull
 request's body is not what `main` now plans, until `npx koodauspaja-release-pr`
 rebuilds it. A rebuild edits only the body, so trigger the workflow on
 `pull_request` with `types: [opened, synchronize, reopened, edited]` for the
 check to run again. Plans for an app need the release branch fetched:
-`koodauspaja-release-pr` fetches it, and `koodauspaja-next-version` says when
-it is missing.
+`koodauspaja-release-pr` fetches it, while `koodauspaja-next-version` fails
+without it, so a job running that after a shallow checkout fetches it first.
+Neither opens a release while the release branch has commits no tag covers,
+such as a hotfix whose release did not finish.
 
 ## An app
 

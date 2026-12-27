@@ -10,7 +10,15 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../shared/process.ts";
-import { type Deps, defaultDeps, runCommand, startCommand, USAGE } from "../release-pr-steps.ts";
+import {
+  type Deps,
+  defaultDeps,
+  runCommand,
+  startCommand,
+  USAGE,
+  untagged,
+} from "../release-pr-steps.ts";
+import { type PartSettings, parseSettings } from "../settings.ts";
 import { makeRepo, manifest, type Repo, recorder } from "./repo.ts";
 
 /**
@@ -662,6 +670,29 @@ describe("a promoted release", () => {
       "  1 feature(s); minor from 0.1.0",
       "  feature: More (#3)",
     ]);
+  });
+
+  it("opens nothing, and fails its check, while the release branch has commits no tag covers", () => {
+    promoted();
+    repo.run("fetch", "--quiet", "origin", "release");
+    repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge main into release", "main");
+    repo.run("tag", "v0.1.0");
+    repo.commit("fix: a hotfix whose release never ran (#4)", { "src/hot.ts": "h" });
+    repo.run("push", "--quiet", "--tags", "origin", "promoting:release");
+    repo.run("switch", "--quiet", "main");
+    repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    repo.run("push", "--quiet", "origin", "main");
+    const waiting = "Not released yet: app on release.";
+    expect(run([]).output.errs[0]).toMatch(new RegExp(`^${waiting}`));
+    expect(run(["--check"]).output.errs).toEqual([`${waiting} Rerun its release before this one.`]);
+  });
+
+  it("finds nothing untagged for a part with no manifest yet", () => {
+    promoted();
+    const settings = parseSettings(repo.run("show", "HEAD:release-parts.json"));
+    const part = settings.parts[0] as PartSettings;
+    expect(untagged(repo.git, settings, [{ status: "no-manifest", part }])).toEqual([]);
   });
 
   it("passes its check while its body is what main plans, and fails it once main moves on", () => {
