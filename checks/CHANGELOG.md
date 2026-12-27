@@ -2,6 +2,24 @@
 
 The releases of `@koodauspaja/checks`, newest first.
 
+## 0.2.0 (2026-12-27)
+
+### Features
+
+- Release a project's parts with one tool, each version computed from its commits ([#48](https://github.com/koodauspaja/workbench/pull/48))
+
+### Upgrading
+
+The checks' commands keep their names, but each command's file moved from `dist/` to `dist/checks/`. A job that runs a check from the unpacked package by its file, as the README's step does, reads the file from the package's own command list instead, so it follows any later move too:
+
+```bash
+node "$RUNNER_TEMP/package/$(node -p "require('$RUNNER_TEMP/package/package.json').bin['koodauspaja-sonar-gate']")"
+```
+
+### Other changes
+
+- Justify every decision on its own merits, naming no other project ([#47](https://github.com/koodauspaja/workbench/pull/47))
+
 ## 0.1.2 (2026-12-25)
 
 ### Other changes
