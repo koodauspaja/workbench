@@ -192,6 +192,19 @@ describe("planAt", () => {
 });
 
 describe("planAt and the tag prefixes", () => {
+  it("refuses to plan a promoted release without the release branch fetched", () => {
+    repo.commit("chore: promote", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v", manifest: "app/package.json" }],
+      }),
+    });
+    expect(() => planAt(repo.git, "HEAD", null, "2026-12-27")).toThrow(
+      "no refs/remotes/origin/release: fetch the branch releases are promoted into"
+    );
+  });
+
   it("refuses two parts tagged alike", () => {
     repo.commit("chore: a second part", {
       "release-parts.json": JSON.stringify({

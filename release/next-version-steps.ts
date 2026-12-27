@@ -216,8 +216,12 @@ export function planAt(
   const tags = new Set(mergedTags(git, ref));
   // Promoted, a release is tagged on the release branch's merge, which the main
   // branch never holds; the commits from that tag to `ref` are what is new.
+  // Without it, a plan would start from a tag already superseded, so it fails instead.
   const release = `refs/remotes/origin/${settings.promoteTo}`;
-  if (settings.promoteTo !== null && git(["rev-parse", "--verify", "--quiet", release]).ok) {
+  if (settings.promoteTo !== null) {
+    if (!git(["rev-parse", "--verify", "--quiet", release]).ok) {
+      throw new Error(`no ${release}: fetch the branch releases are promoted into`);
+    }
     for (const tag of mergedTags(git, release)) tags.add(tag);
   }
   const states = settings.parts.map((part) => partState(git, ref, part, [...tags]));

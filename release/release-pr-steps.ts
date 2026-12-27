@@ -260,7 +260,7 @@ export function openRelease(
     for (const file of files) output.out(`Would write ${file.path}`);
     return 0;
   }
-  const open = openPull(deps, settings.repository, head, base);
+  const open = openPull(deps, settings.repository, head, base)?.url ?? null;
   // Read before anything is opened, so a board it cannot use leaves no release half filed.
   const board = settings.board === null ? null : boardOf(deps, settings.board);
   const labels = settings.labelsExcept === null ? [] : releaseLabels(deps, settings, releases);
@@ -450,8 +450,8 @@ export function withoutRelease(
 }
 
 /**
- * The open release pull request from `head` into `base`, or `null` when there
- * is none.
+ * The open release pull request from `head` into `base`, its URL and body, or
+ * `null` when there is none; one from a fork's branch of that name is not it.
  *
  * decisions/027-release-tool.md
  * decisions/052-release-apps.md
@@ -461,25 +461,17 @@ export function openPull(
   repository: string,
   head: string,
   base: string
-): string | null {
-  const listed = deps.gh([
-    "pr",
-    "list",
-    "--repo",
-    repository,
-    "--head",
-    head,
-    "--base",
-    base,
-    "--state",
-    "open",
-    "--json",
-    "url",
-  ]);
+): { url: string; body: string } | null {
+  const fields = ["--state", "open", "--json", "url,body,isCrossRepository"];
+  const where = ["--repo", repository, "--head", head, "--base", base];
+  const listed = deps.gh(["pr", "list", ...where, ...fields]);
   if (!listed.ok)
     throw new Error(`GitHub could not list the pull requests of ${head}: ${listed.stderr.trim()}`);
-  const pulls = JSON.parse(listed.stdout) as { url: string }[];
-  return pulls[0]?.url ?? null;
+  const pulls = JSON.parse(listed.stdout) as (Record<"url" | "body", string> & {
+    isCrossRepository?: boolean;
+  })[];
+  // A fork's branch of the same name is never the release.
+  return pulls.find((pull) => pull.isCrossRepository !== true) ?? null;
 }
 
 /**
@@ -513,7 +505,7 @@ export function checkRelease(deps: Deps, output: Output): number {
   const { git } = deps;
   const { ref } = fetchBranch(git);
   const settings = settingsAt(git, ref);
-  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings);
+  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings, ref);
   const versionAt = (commit: string, manifest: string) => {
     const text = showFile(git, commit, manifest);
     return text === null ? null : parseManifest(manifest, text).version;
@@ -577,24 +569,12 @@ export function checkRelease(deps: Deps, output: Output): number {
  *
  * decisions/052-release-apps.md
  */
-function checkPromoted(deps: Deps, output: Output, settings: Settings): number {
-  const { plans } = planAt(deps.git, "HEAD", null, deps.today());
+function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: string): number {
+  // From the fetched branch, as the body was written, never from the pull request's merge.
+  const { plans } = planAt(deps.git, ref, null, deps.today());
   const releases = plans.filter((plan): plan is Release => plan.status === "release");
-  const where = ["--head", settings.branch, "--base", settings.promoteTo as string];
-  const listed = ghJson(deps, [
-    "pr",
-    "list",
-    "--repo",
-    settings.repository,
-    ...where,
-    "--state",
-    "open",
-    "--json",
-    "body",
-  ]) as {
-    body: string;
-  }[];
-  if (listed[0]?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
+  const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
+  if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases).trim()) {
     output.out(`The release matches ${settings.branch}.`);
     return 0;
   }

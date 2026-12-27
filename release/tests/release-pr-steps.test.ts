@@ -731,6 +731,17 @@ describe("a promoted release", () => {
     ]);
   });
 
+  it("never takes a fork's branch of the same name for the release", () => {
+    promoted();
+    ghAnswers["pr list"] = ok(
+      JSON.stringify([
+        { url: "https://github.com/example/project/pull/8", body: "", isCrossRepository: true },
+        { url: "https://github.com/example/project/pull/9", body: "", isCrossRepository: false },
+      ])
+    );
+    expect(run([]).output.outs.at(-1)).toBe("Rebuilt https://github.com/example/project/pull/9");
+  });
+
   it("adds the labels when it rebuilds the one open", () => {
     promoted({ labels: { except: [] } });
     repo.commit("chore: tidy, naming nothing", { "notes.txt": "n" });

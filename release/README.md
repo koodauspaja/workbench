@@ -122,9 +122,14 @@ commit fetched so each part's history since its latest release is there:
   run: npx koodauspaja-release-pr --check
 ```
 
-For an app, run it on the pull request into the release branch, with every
-commit fetched and `GH_TOKEN` set: it fails while the pull request's body is not
-what `main` now plans, until `npx koodauspaja-release-pr` rebuilds it.
+For an app, run it on the release pull request, `if: github.head_ref ==
+'main'`, with every commit fetched and `GH_TOKEN` set: it fails while the pull
+request's body is not what `main` now plans, until `npx koodauspaja-release-pr`
+rebuilds it. A rebuild edits only the body, so trigger the workflow on
+`pull_request` with `types: [opened, synchronize, reopened, edited]` for the
+check to run again. Plans for an app need the release branch fetched:
+`koodauspaja-release-pr` fetches it, and `koodauspaja-next-version` says when
+it is missing.
 
 ## An app
 
