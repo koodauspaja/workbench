@@ -60,8 +60,11 @@ The organisation's own names, and workbench's own where a part names its home
 or a preset or the plugin's configuration takes workbench's releases, are what
 every project shares, not one project's, so the rule says they are not findings:
 Sourcery had raised them, and each was answered as by design
-(`decisions/029-block-5-own-names.md`). A check's target repository still
-comes from configuration: a check falling back to workbench's is a finding.
+(`decisions/029-block-5-own-names.md`). A part's changelog is one of those
+places: it is the part's own release history, published with its package, and
+each entry the release tool writes links its pull requests in the repository.
+A check's target repository still comes from configuration: a check falling
+back to workbench's is a finding.
 
 **Repository rule 5 is context, not a check.** Without it, a reviewer that
 assumes a typical service raises findings about a second writer, a fork's pull
