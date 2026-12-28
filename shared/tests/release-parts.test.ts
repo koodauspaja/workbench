@@ -9,7 +9,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+/**
+ * The repository's root, which every path in `release-parts.json` is relative to.
+ *
+ * decisions/058-shared-paths.md
+ */
 const root = resolve(import.meta.dirname, "../..");
+
+/**
+ * A path with `/` between its parts, as `release-parts.json` writes it, on any system.
+ *
+ * decisions/058-shared-paths.md
+ */
+const slashed = (path: string) => path.replaceAll("\\", "/");
 
 /**
  * The TypeScript files under `folder`, its tests and its build left out.
@@ -18,7 +30,8 @@ const root = resolve(import.meta.dirname, "../..");
  */
 function sources(folder: string): string[] {
   return readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
-    .filter((path) => path.endsWith(".ts") && !/(^|\/)(tests|dist|node_modules)\//.test(path))
+    .map(slashed)
+    .filter((path) => /\.[mc]?tsx?$/.test(path) && !/(^|\/)(tests|dist|node_modules)\//.test(path))
     .map((path) => join(folder, path));
 }
 
@@ -31,8 +44,10 @@ function reached(files: string[]): string[] {
   const found = new Set<string>();
   const queue = [...files];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    for (const [, target] of readFileSync(join(root, file), "utf8").matchAll(/from "(\.[^"]+)"/g)) {
-      const path = relative(root, resolve(root, dirname(file), target as string));
+    // `from "…"`, `import "…"` and `import("…")`, in either quotes.
+    const imports = /(?:\bfrom|\bimport)\s*\(?\s*["'](\.[^"']+)["']/g;
+    for (const [, target] of readFileSync(join(root, file), "utf8").matchAll(imports)) {
+      const path = slashed(relative(root, resolve(root, dirname(file), target as string)));
       if (path.startsWith("shared/") && !found.has(path)) queue.push(path);
       if (path.startsWith("shared/")) found.add(path);
     }
