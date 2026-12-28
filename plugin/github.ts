@@ -99,9 +99,10 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
  * decisions/057-plugin-tightening.md
  */
 export function printable(text: string): string {
-  return text.replaceAll(/[\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) =>
-    char === "\\" ? "\\\\" : `\\u{${(char.codePointAt(0) as number).toString(16)}}`
-  );
+  return text.replaceAll(/[\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
+    const code = (char.codePointAt(0) as number).toString(16);
+    return char === "\\" ? String.raw`\\` : String.raw`\u{${code}}`;
+  });
 }
 
 /**
