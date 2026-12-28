@@ -49,8 +49,9 @@ this skill, they hold.
 
    It passes only with a full review of the head, or the quick check over
    nothing but documentation since a full review the head is ahead of, and
-   with none of Sourcery's threads left unanswered; threads too many for it
-   to read whole it refuses to judge, and those are read on GitHub. A green
+   with none of Sourcery's threads left unanswered; an unresolved thread with
+   more replies than it can read at once it refuses to judge, and that one is
+   read on GitHub. A green
    check is not a review: what the verdict reads is the review's body.
 2. **Answer every thread** of Sourcery's and of any person's: fix it, reply
    with the reason it stays as it is, or move it to an issue of its own and

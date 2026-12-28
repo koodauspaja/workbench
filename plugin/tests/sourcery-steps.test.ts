@@ -136,29 +136,28 @@ function thread(isResolved: boolean, logins: (string | null)[], more = false) {
  *
  * decisions/053-plugin.md
  */
-function pull(
-  reviews: string[],
-  threads: unknown[] = [],
-  runs: unknown[] = [],
-  more = false
-): Rule[] {
+function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []): Rule[] {
   return [
     [["repo", "nameWithOwner"], ok("example/project\n")],
     [["pulls/9", ".head.sha"], ok(`${HEAD}\n`)],
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
     [["check-runs"], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
-    [
-      ["reviewThreads"],
-      ok({
-        data: {
-          repository: {
-            pullRequest: { reviewThreads: { pageInfo: { hasNextPage: more }, nodes: threads } },
-          },
-        },
-      }),
-    ],
+    [["reviewThreads"], threadPage(threads, null)],
   ];
+}
+
+/**
+ * The GraphQL answer of one page of `threads`, followed by more from `cursor`
+ * unless it is null.
+ *
+ * decisions/053-plugin.md
+ */
+function threadPage(threads: unknown[], cursor: string | null) {
+  const pageInfo = { hasNextPage: cursor !== null, endCursor: cursor };
+  return ok({
+    data: { repository: { pullRequest: { reviewThreads: { pageInfo, nodes: threads } } } },
+  });
 }
 
 /**
@@ -214,12 +213,29 @@ describe("runCommand", () => {
     expect(output.errs).toContain("A full review of this head was dismissed, and does not count.");
   });
 
-  it("refuses to judge threads it could not read whole", () => {
-    const message =
-      "Could not read Sourcery's review: the pull request has more threads or replies than one read holds; read them on GitHub";
+  it("reads every page of threads", () => {
+    const rules = pull([apiReview(HEAD, FULL)]);
+    rules[5] = [
+      ["reviewThreads"],
+      [
+        threadPage([thread(true, ["someone"])], "C1"),
+        threadPage([thread(false, ["sourcery-ai"])], null),
+      ],
+    ];
+    const { gh, calls } = fakeGh(rules);
+    const output = recorder();
+    expect(runCommand(["node", "sourcery", "9"], gh, output)).toBe(1);
+    expect(output.errs).toContain("1 of Sourcery's threads are unanswered.");
+    const pages = calls.filter((call) => call.join(" ").includes("reviewThreads"));
+    expect(pages.map((call) => call.includes("after=C1"))).toEqual([false, true]);
+  });
+
+  it("refuses to judge an unresolved thread it could not read whole, but not a resolved one", () => {
     const reviews = [apiReview(HEAD, FULL)];
-    expect(run(pull(reviews, [], [], true)).output.errs).toEqual([message]);
-    expect(run(pull(reviews, [thread(false, ["someone"], true)])).output.errs).toEqual([message]);
+    expect(run(pull(reviews, [thread(false, ["someone"], true)])).output.errs).toEqual([
+      "Could not read Sourcery's review: an unresolved thread has more replies than one read holds; read it on GitHub",
+    ]);
+    expect(run(pull(reviews, [thread(true, ["sourcery-ai"], true)])).code).toBe(0);
   });
 
   it("refuses a review in no known shape, and a commit id that is none", () => {

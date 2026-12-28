@@ -40,14 +40,15 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    node "${CLAUDE_PLUGIN_ROOT}/plugin/start-work.ts" <issue> <branch>
    ```
 
-   It moves the issue's card through `Ready` to `In Progress`, then creates
-   the branch from the default branch as GitHub has it now. It refuses, and
+   It creates the branch from the default branch as GitHub has it now, and
+   moves the issue's card through `Ready` to `In Progress`. It refuses, and
    changes nothing, when git takes no branch by that name, when the branch
    exists already, when tracked files have changes, when the default branch
    cannot be fetched, when the issue is on no board with `Ready` and
    `In Progress` or on more than one, or when its card is already past
-   `In Progress`. A move that fails stops it before the branch. When it
-   refuses, say what it said, and do not start by hand.
+   `In Progress`. When git refuses the branch, the card stays where it was;
+   when a move fails, it undoes the branch. When it refuses, say what it
+   said, and do not start by hand.
 
 ## Once started
 

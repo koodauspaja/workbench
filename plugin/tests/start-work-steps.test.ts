@@ -96,6 +96,30 @@ describe("runCommand", () => {
     expect(calls).toEqual([]);
   });
 
+  it("undoes the branch when the card cannot move", () => {
+    const rules = repository("Backlog");
+    rules[3] = [["project", "item-edit"], failed("forbidden")];
+    const { given, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: gh project item-edit failed: forbidden"]);
+    expect(gits.slice(-3)).toEqual([
+      ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
+      ["checkout", "--quiet", "-"],
+      ["branch", "--quiet", "-D", "chore/7-tidy"],
+    ]);
+  });
+
+  it("leaves the card where it was when the branch cannot be made", () => {
+    const { given, calls } = deps(repository("Backlog"), (args) =>
+      args[0] === "switch" ? failed("would be overwritten") : ok("")
+    );
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: git switch failed: would be overwritten"]);
+    expect(calls.filter((call) => call[1] === "item-edit")).toEqual([]);
+  });
+
   it("leaves the card where it was when the fetch fails", () => {
     const { given, calls } = deps(repository("Backlog"), (args) =>
       args[0] === "fetch" ? failed("offline") : ok("")

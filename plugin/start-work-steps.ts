@@ -1,7 +1,7 @@
 /**
- * Starts work on an agreed issue: moves its card through `Ready` to
- * `In Progress`, then creates its branch from the default branch as GitHub
- * has it. The skill has checked the agreement and the start; GitHub's CLI and
+ * Starts work on an agreed issue: creates its branch from the default branch
+ * as GitHub has it, and moves its card through `Ready` to `In Progress`, the
+ * branch undone when the card cannot move. The skill has checked the agreement and the start; GitHub's CLI and
  * git are passed in, so the tests need neither.
  *
  * decisions/053-plugin.md
@@ -61,9 +61,10 @@ function checkBranch(deps: Deps, branch: string): void {
 }
 
 /**
- * Starts `issue` on `branch`. Everything the branch needs is checked and
- * fetched before the card moves, and a move that fails stops before the
- * branch, so the board shows neither more nor less than what has started.
+ * Starts `issue` on `branch`. Everything is read and checked before anything
+ * changes; then the branch is made, since git can refuse it for reasons no
+ * check foresees, and the card moved, the branch undone when a move fails, so
+ * the board never shows work started with no branch.
  *
  * decisions/053-plugin.md
  */
@@ -74,11 +75,20 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
-  for (const status of movesToStart(card.status)) {
-    setStatus(deps.gh, card, optionOf(card, status));
-    output.out(`#${issue} on ${card.board}: ${status}`);
-  }
+  const moves = movesToStart(card.status);
+  const options = moves.map((status) => optionOf(card, status));
   gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+  try {
+    moves.forEach((status, index) => {
+      setStatus(deps.gh, card, options[index] as string);
+      output.out(`#${issue} on ${card.board}: ${status}`);
+    });
+  } catch (error) {
+    // Tracked files had no changes, so going back cannot lose any.
+    gitText(deps, ["checkout", "--quiet", "-"]);
+    gitText(deps, ["branch", "--quiet", "-D", branch]);
+    throw error;
+  }
   output.out(`On ${branch}, from origin/${main}`);
 }
 

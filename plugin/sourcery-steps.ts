@@ -58,11 +58,11 @@ function commitId(text: string): string {
  *
  * decisions/053-plugin.md
  */
-const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      reviewThreads(first: 100) {
-        pageInfo { hasNextPage }
+      reviewThreads(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
         nodes { isResolved comments(first: 50) { pageInfo { hasNextPage } nodes { author { login } } } }
       }
     }
@@ -112,29 +112,6 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
       paths: files.map((file) => file.filename),
     };
   }
-  const [owner, name] = repository.split("/") as [string, string];
-  type Page<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
-  type Thread = { isResolved: boolean; comments: Page<{ author: { login: string } | null }> };
-  const page = (
-    graphql(gh, THREADS_QUERY, { owner, name, number: pull }) as {
-      repository: { pullRequest: { reviewThreads: Page<Thread> } };
-    }
-  ).repository.pullRequest.reviewThreads;
-  const threads = page.nodes;
-  // A thread not read is never counted as answered.
-  if (page.pageInfo.hasNextPage || threads.some((thread) => thread.comments.pageInfo.hasNextPage)) {
-    throw new Error(
-      "the pull request has more threads or replies than one read holds; read them on GitHub"
-    );
-  }
-  // GitHub names an app's login without its `[bot]` in GraphQL.
-  const isSourcery = (login: string | undefined) =>
-    login !== undefined && SOURCERY_LOGIN.startsWith(login);
-  const unanswered = threads.filter(
-    (thread) =>
-      !thread.isResolved &&
-      thread.comments.nodes.every((comment) => isSourcery(comment.author?.login))
-  ).length;
   return {
     pull,
     head,
@@ -142,8 +119,44 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
     check: check === undefined ? undefined : check.conclusion,
     dismissed: dismissedFull(reviews, head),
     since,
-    unanswered,
+    unanswered: unansweredThreads(gh, repository, pull),
   };
+}
+
+/**
+ * How many unresolved threads on pull request `pull` have no comment but
+ * Sourcery's, every page of threads read; an unresolved thread with more
+ * replies than one read holds is refused, never counted as answered.
+ *
+ * decisions/053-plugin.md
+ */
+function unansweredThreads(gh: Gh, repository: string, pull: number): number {
+  const [owner, name] = repository.split("/") as [string, string];
+  type Page<T> = { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: T[] };
+  type Thread = { isResolved: boolean; comments: Page<{ author: { login: string } | null }> };
+  const threads: Thread[] = [];
+  let after: string | null = null;
+  do {
+    const variables: Record<string, string | number> = { owner, name, number: pull };
+    if (after !== null) variables.after = after;
+    const page: Page<Thread> = (
+      graphql(gh, THREADS_QUERY, variables) as {
+        repository: { pullRequest: { reviewThreads: Page<Thread> } };
+      }
+    ).repository.pullRequest.reviewThreads;
+    threads.push(...page.nodes);
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after !== null);
+  const open = threads.filter((thread) => !thread.isResolved);
+  if (open.some((thread) => thread.comments.pageInfo.hasNextPage)) {
+    throw new Error("an unresolved thread has more replies than one read holds; read it on GitHub");
+  }
+  // GitHub names an app's login without its `[bot]` in GraphQL.
+  const isSourcery = (login: string | undefined) =>
+    login !== undefined && SOURCERY_LOGIN.startsWith(login);
+  return open.filter((thread) =>
+    thread.comments.nodes.every((comment) => isSourcery(comment.author?.login))
+  ).length;
 }
 
 /**
