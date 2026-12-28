@@ -179,28 +179,36 @@ export function enough(judged: Judged): boolean {
 }
 
 /**
+ * What changed since the last full review, as lines a person reads.
+ *
+ * decisions/053-plugin.md
+ */
+function changedLines(judged: Judged): string[] {
+  const { since } = judged;
+  if (since === undefined) {
+    return judged.kind === "full" ? [] : ["No full review came before it."];
+  }
+  const rebased = since.ahead ? "" : ", rebased since";
+  const more = since.complete ? "" : ", and possibly more";
+  return [
+    `Changed since the full review of ${since.commit.slice(0, 7)}${rebased}${more}:`,
+    ...since.paths.map((path) => `  ${isDocumentation(path) ? "documentation" : "code"}: ${path}`),
+  ];
+}
+
+/**
  * The verdict as lines a person reads, and whether it passes.
  *
  * decisions/053-plugin.md
  */
 export function verdict(judged: Judged): { passed: boolean; lines: string[] } {
   const passed = enough(judged);
-  const { since } = judged;
-  const changed =
-    since === undefined
-      ? judged.kind === "full"
-        ? []
-        : ["No full review came before it."]
-      : [
-          `Changed since the full review of ${since.commit.slice(0, 7)}${since.ahead ? "" : ", rebased since"}${since.complete ? "" : ", and possibly more"}:`,
-          ...since.paths.map(
-            (path) => `  ${isDocumentation(path) ? "documentation" : "code"}: ${path}`
-          ),
-        ];
+  const changed = changedLines(judged);
+  const review = judged.kind === "nothing" ? "no review" : `${judged.kind} review`;
   return {
     passed,
     lines: [
-      `#${judged.pull} at ${judged.head.slice(0, 7)}: ${judged.kind === "nothing" ? "no review" : `${judged.kind} review`}.`,
+      `#${judged.pull} at ${judged.head.slice(0, 7)}: ${review}.`,
       `Check-run: ${judged.check === undefined ? "none" : (judged.check ?? "running")}.`,
       ...(judged.dismissed
         ? ["A full review of this head was dismissed, and does not count."]

@@ -53,11 +53,8 @@ export function fakeGh(rules: Rule[]): { gh: Gh; calls: string[][] } {
     const rule = rules.find(([match]) => match.every((part) => joined.includes(part)));
     if (rule === undefined) return failed(`no rule for: ${joined}`);
     const [, answer] = rule;
-    return Array.isArray(answer)
-      ? answer.length > 1
-        ? (answer.shift() as Ran)
-        : (answer[0] as Ran)
-      : answer;
+    if (!Array.isArray(answer)) return answer;
+    return (answer.length > 1 ? answer.shift() : answer[0]) as Ran;
   };
   return { gh, calls };
 }

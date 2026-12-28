@@ -89,8 +89,10 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
       // Tracked files had no changes, so going back cannot lose any.
       gitText(deps, ["checkout", "--quiet", "-"]);
       gitText(deps, ["branch", "--quiet", "-D", branch]);
-    } catch (undo) {
-      throw new Error(`${message}, and ${branch} could not be undone: ${(undo as Error).message}`);
+    } catch (error_) {
+      throw new Error(
+        `${message}, and ${branch} could not be undone: ${(error_ as Error).message}`
+      );
     }
     throw error;
   }
