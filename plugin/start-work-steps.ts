@@ -84,9 +84,14 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
       output.out(`#${issue} on ${card.board}: ${status}`);
     });
   } catch (error) {
-    // Tracked files had no changes, so going back cannot lose any.
-    gitText(deps, ["checkout", "--quiet", "-"]);
-    gitText(deps, ["branch", "--quiet", "-D", branch]);
+    const { message } = error as Error;
+    try {
+      // Tracked files had no changes, so going back cannot lose any.
+      gitText(deps, ["checkout", "--quiet", "-"]);
+      gitText(deps, ["branch", "--quiet", "-D", branch]);
+    } catch (undo) {
+      throw new Error(`${message}, and ${branch} could not be undone: ${(undo as Error).message}`);
+    }
     throw error;
   }
   output.out(`On ${branch}, from origin/${main}`);
