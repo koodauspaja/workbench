@@ -105,6 +105,15 @@ function inBacklog(gh: Gh, card: Card): Card {
   if (card.status !== null || !card.options.some((option) => option.name === "Backlog")) {
     return card;
   }
+  return toBacklog(gh, card);
+}
+
+/**
+ * The card, put in `Backlog`; throws when its board has no such status.
+ *
+ * decisions/053-plugin.md
+ */
+function toBacklog(gh: Gh, card: Card): Card {
   setStatus(gh, card, optionOf(card, "Backlog"));
   return { ...card, status: "Backlog" };
 }
@@ -153,8 +162,12 @@ export function openIssue(
       deps.sleep(APART_MS);
       found = cardsOf(gh, repository, number);
     }
-    const cards = found.cards.length > 0 ? found.cards : [addToBoard(gh, repository, found.id)];
-    for (const card of cards.map((each) => inBacklog(gh, each))) {
+    // A card this command added met no board workflow, so it goes to `Backlog` or fails.
+    const cards =
+      found.cards.length > 0
+        ? found.cards.map((each) => inBacklog(gh, each))
+        : [toBacklog(gh, addToBoard(gh, repository, found.id))];
+    for (const card of cards) {
       output.out(`On ${card.board} in ${card.status ?? "no status"}`);
     }
   } catch (error) {
