@@ -13,6 +13,7 @@
 import { rmSync } from "node:fs";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
+import { runGh } from "../shared/programs.ts";
 import { addEntry, changelogEntry, changeOf, isReleaseVersion } from "./changelog-plan.ts";
 import { type PartPlan, parseManifest, report, tagPrefixOf } from "./next-version-plan.ts";
 import {
@@ -29,7 +30,6 @@ import {
   settingsAt,
   showFile,
 } from "./next-version-steps.ts";
-import { runGh } from "./programs.ts";
 import {
   branchName,
   type Proposed,

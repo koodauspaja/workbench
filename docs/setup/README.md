@@ -25,6 +25,7 @@ between two others.
 | 7 | [007-ci-and-sonarcloud.md](007-ci-and-sonarcloud.md) | CI running `npm run verify`, SonarCloud's analysis, and the checks a merge requires |
 | 8 | [008-renovate.md](008-renovate.md) | Renovate's weekly updates, on the shared preset |
 | 9 | [009-releases.md](009-releases.md) | Releasing each part with its own version, and how a project installs it |
+| 10 | [010-plugin.md](010-plugin.md) | The Claude Code plugin, its skills and their commands, and how a project takes it |
 
 ## Keeping these true
 

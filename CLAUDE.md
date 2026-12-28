@@ -184,8 +184,11 @@ to the others. There are no spec files: the issue is the specification.
   `main`, checks its commit subjects and title against the rule above, and
   checks the boxes on the issues it closes; a merge needs all four and
   `Sourcery review`
-  (`docs/setup/007-ci-and-sonarcloud.md`). Skills arrive with their own setup
-  step, and this file names them when they do.
+  (`docs/setup/007-ci-and-sonarcloud.md`).
+- **The plugin** `workbench` carries the skills every project shares:
+  `start-work`, `open-issue`, `self-review` and `open-pr`, and the commands
+  in `plugin/` they run (`docs/setup/010-plugin.md`). Until workbench
+  pins a release of its own plugin, here they are read and followed by hand.
 - **A release** is the pull request `npm run release:pr` opens from `main`:
   each changed part's version, computed from its commits, and its changelog
   entry. Merging it publishes each part, tags it `<name>--v<version>` and

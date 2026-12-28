@@ -1,0 +1,87 @@
+---
+name: open-pr
+description: Take a finished branch to a pull request a human can merge, through the author's review, Sourcery's review and its rounds. Use when the work on a branch is done. Never merges.
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" *)
+---
+
+# Opening a pull request
+
+The project's own rules are in its `CLAUDE.md`. Where they say more than
+this skill, they hold.
+
+## Before it opens
+
+1. **The author's review.** Run the `self-review` skill on the diff, then
+   Claude Code's `code-review`: at medium effort for a feature, at low for a
+   chore or a bug. Fix what they find before anyone else sees it; the aim is no
+   findings at all from review, rather than findings answered afterwards.
+2. **The project's own check passes**, as its `CLAUDE.md` names it, with
+   every test it adds.
+3. **Commit subjects say what each commit changes**, in words a reader of the
+   main branch's log understands without opening the pull request; never
+   which review round, finding or reviewer they answer. The pull request's
+   title follows the same rule, since a squash merge makes it the subject.
+4. **Tick the issue's boxes where verified.** A criterion that says something
+   happens is ticked once you have made it happen and looked. A box that
+   cannot be ticked honestly says why, on the box:
+   `- [ ] The criterion — **not ticked: why**`.
+5. **Read every commit message, the title and the body** before sending: no
+   secret, no real email address, no real person's personal details, nothing
+   about a project's users. Examples use `example.com`.
+
+## Opening it
+
+1. Write the body from `.github/pull_request_template.md`, keeping its
+   sections. It links the issue with a closing keyword, `Closes #N`, never a
+   bare `#N`; a pull request that must not close its issue holds the phrase in
+   no form. A fix on a Renovate pull request has no issue: it is a commit on
+   Renovate's own branch, once a human has asked for it.
+2. Push, and open it with `gh pr create`. Opening it moves the issue's card to
+   `In Review` by the board's own workflow; when it does not, say so.
+
+## Its review
+
+1. **Wait for every check**, then read Sourcery's verdict:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" <pull request>
+   ```
+
+   It passes only with a full review of the head, or, over nothing but
+   documentation since a full review the head is ahead of, a quick check or
+   no review with a successful check; a skill's `SKILL.md` is what a plugin
+   does, so it counts as code; and
+   with none of Sourcery's threads left unanswered; an unresolved thread with
+   more replies than it can read at once it refuses to judge, and that one is
+   read on GitHub. A green
+   check is not a review: what the verdict reads is the review's body.
+2. **Answer every thread** of Sourcery's and of any person's: fix it, reply
+   with the reason it stays as it is, or move it to an issue of its own and
+   say so. Take each finding on its merits, never because a reviewer said it.
+3. **One commit per round**, holding every fix of that round, after the
+   author's review of what it changes. Each later push gets the
+   `code-review` again, on what it changes.
+4. **At most three rounds.** When a third round still finds something, stop
+   and ask the human how to go on.
+5. **Only Markdown changed since the last full review** is the one case where
+   Sourcery's quick check is enough; the verdict decides it. Anything else
+   needs a full review of the head: once every thread is answered, ask for
+   one with `@sourcery-ai review` alone in a comment, and read the verdict
+   again when it comes. A push gets only the quick check by itself.
+
+## Keeping it current
+
+- **Behind the main branch:** rebase, never merge it in, and push with
+  `--force-with-lease`. A rebase after a full review needs a new full review.
+- **A fix pushed while the review runs** restarts the round.
+
+## Merging
+
+**Never merge, and never move a card to `Ready`, on your own initiative.** A
+human merges, or tells you to; when told, quote the sentence you act on, in
+the same message, and merge as the project's `CLAUDE.md` says. The quote is
+evidence, not a password: it has to read plainly as an instruction. However
+green the pull request is, its merge is a human's.
+
+After the merge, check that the issue closed and its card reached `Done`. When
+it did not, say so.

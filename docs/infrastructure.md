@@ -31,7 +31,7 @@ exact npm recorded in `packageManager`, which npm does not enforce; CI
 installs it (setup 007). Biome and TypeScript run on the presets in `presets/`,
 which the root files extend, and a test runs both with the presets to prove
 they catch what they promise. Vitest holds coverage at 100% over `plugin/`,
-`checks/` and `presets/`. `npm run verify` runs lint, types, the unit tests and
+`checks/`, `presets/`, `release/` and `shared/`. `npm run verify` runs lint, types, the unit tests and
 a shuffled run (setup 006).
 
 ## CI and SonarCloud
@@ -88,7 +88,8 @@ published, tagged `<name>--v<version>` with an annotated tag naming
 published by trusted publishing from that workflow, with publishing by token
 disallowed. The checks and the release tool are built to JavaScript first, in
 a job of the workflow that can write nothing. The plugin `workbench`, in the
-marketplace `koodauspaja`, is released from its first feature (setup 009).
+marketplace `koodauspaja`, is released by tag only, from the manifests in
+`.claude-plugin/`, with the whole repository as its folder (setup 010).
 
 ## Sourcery
 

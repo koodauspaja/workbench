@@ -13,6 +13,7 @@ import { dirname, resolve } from "node:path";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Env } from "../shared/executable.ts";
 import type { Ran } from "../shared/process.ts";
+import { runGh, runNpm } from "../shared/programs.ts";
 import { changelogEntry, changeOf, entryOf, nextVersion } from "./changelog-plan.ts";
 import {
   type Manifest,
@@ -31,7 +32,6 @@ import {
   defaultDeps as planDeps,
   showFile,
 } from "./next-version-steps.ts";
-import { runGh, runNpm } from "./programs.ts";
 import { type Decision, decide, type ReleaseState } from "./release-plan.ts";
 import { type PartSettings, parseSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
 import { compareVersions, formatVersion, parseVersion, type Version } from "./version.ts";

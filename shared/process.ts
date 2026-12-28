@@ -20,15 +20,17 @@ export interface Ran {
 }
 
 /**
- * How to run it: the folder, text for its standard input, and variables added
- * to this process's environment.
+ * How to run it: the folder, text for its standard input, variables added to
+ * this process's environment, and how long it may take before it is stopped.
  *
  * decisions/027-release-tool.md
+ * decisions/053-plugin.md
  */
 export interface RunOptions {
   cwd?: string;
   input?: string;
   env?: Env;
+  timeoutMs?: number;
 }
 
 /**
@@ -44,7 +46,12 @@ export function runFile(file: string, args: readonly string[], options: RunOptio
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(options.input === undefined ? {} : { input: options.input }),
     env: { ...process.env, ...options.env },
+    ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
   });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    const seconds = (options.timeoutMs as number) / 1000;
+    return { ok: false, stdout: "", stderr: `stopped after ${seconds} seconds with no answer` };
+  }
   // A program that never started has no streams, only the error.
   if (result.error !== undefined) return { ok: false, stdout: "", stderr: result.error.message };
   return { ok: result.status === 0, stdout: result.stdout, stderr: result.stderr };
