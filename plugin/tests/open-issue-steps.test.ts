@@ -161,13 +161,13 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("fails when the one board it adds the issue to has no Backlog", () => {
+  it("adds the issue to no board that has no Backlog", () => {
     const answer = JSON.parse(boards("Work").stdout);
     answer.data.repository.projectsV2.nodes[1].field = {
       id: "F2",
       options: [{ id: "T", name: "Todo" }],
     };
-    const { output } = run([
+    const { output, calls } = run([
       ...opened,
       [["graphql", "projectItems"], issueCards()],
       [["graphql", "projectsV2"], ok(answer)],
@@ -176,7 +176,10 @@ describe("runCommand", () => {
         ok({ data: { addProjectV2ItemById: { item: { id: "C9" } } } }),
       ],
     ]);
-    expect(output.errs[0]).toContain("but the board Work has no status Backlog");
+    expect(output.errs[0]).toContain(
+      "but the board Work has no status Backlog, so the issue was put on none"
+    );
+    expect(calls.some((call) => call.join(" ").includes("addProjectV2ItemById"))).toBe(false);
   });
 
   it("leaves a card alone on a board with no Backlog", () => {

@@ -78,13 +78,17 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
     throw new Error(`${repository} has ${boards.length} boards, so the issue was put on none`);
   }
   const board = boards[0] as Board;
+  const field = board.field as NonNullable<Board["field"]>;
+  // Refused before the card is added, so a refusal leaves the board as it was.
+  if (!field.options.some((option) => option.name === "Backlog")) {
+    throw new Error(`the board ${board.title} has no status Backlog, so the issue was put on none`);
+  }
   const mutation = `mutation($project: ID!, $content: ID!) {
     addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
   }`;
   const added = graphql(gh, mutation, { project: board.id, content }) as {
     addProjectV2ItemById: { item: { id: string } };
   };
-  const field = board.field as NonNullable<Board["field"]>;
   return {
     item: added.addProjectV2ItemById.item.id,
     project: board.id,
@@ -109,7 +113,7 @@ function inBacklog(gh: Gh, card: Card): Card {
 }
 
 /**
- * The card, put in `Backlog`; throws when its board has no such status.
+ * The card, put in `Backlog`, which its board has.
  *
  * decisions/053-plugin.md
  */
