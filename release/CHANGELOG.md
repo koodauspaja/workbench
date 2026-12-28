@@ -2,6 +2,12 @@
 
 The releases of `@koodauspaja/release`, newest first.
 
+## 0.2.0 (2026-12-28)
+
+### Features
+
+- Release an app whose version lives in its tags, by promoting its main branch ([#54](https://github.com/koodauspaja/workbench/pull/54))
+
 ## 0.1.0 (2026-12-27)
 
 ### Features
