@@ -96,12 +96,15 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
 }
 
 /**
- * The card, put in `Backlog` when nothing gave it a status.
+ * The card, put in `Backlog` when nothing gave it a status and its board has
+ * that status; a board without one keeps its own workflow.
  *
  * decisions/053-plugin.md
  */
 function inBacklog(gh: Gh, card: Card): Card {
-  if (card.status !== null) return card;
+  if (card.status !== null || !card.options.some((option) => option.name === "Backlog")) {
+    return card;
+  }
   setStatus(gh, card, optionOf(card, "Backlog"));
   return { ...card, status: "Backlog" };
 }
@@ -152,7 +155,7 @@ export function openIssue(
     }
     const cards = found.cards.length > 0 ? found.cards : [addToBoard(gh, repository, found.id)];
     for (const card of cards.map((each) => inBacklog(gh, each))) {
-      output.out(`On ${card.board} in ${card.status}`);
+      output.out(`On ${card.board} in ${card.status ?? "no status"}`);
     }
   } catch (error) {
     const message = `Opened ${url}, but ${(error as Error).message}; finish it there, and do not open it again`;

@@ -48,7 +48,8 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    `Ready` and `In Progress` or on more than one, or when its card is already
    past `In Progress`. When a move or the branch fails, it puts the card back
    where it was. When it refuses, say what it said, and do not start by
-   hand.
+   hand. When it was interrupted, run it again: it finds the card in
+   `In Progress` and makes the branch.
 
 ## Once started
 

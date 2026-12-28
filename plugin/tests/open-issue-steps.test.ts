@@ -161,6 +161,17 @@ describe("runCommand", () => {
     ]);
   });
 
+  it("leaves a card alone on a board with no Backlog", () => {
+    const answer = JSON.parse(issueCards(null).stdout);
+    answer.data.repository.issue.projectItems.nodes[0].project.field = {
+      id: "F2",
+      options: [{ id: "T", name: "Todo" }],
+    };
+    const { output, calls } = run([...opened, [["graphql", "projectItems"], ok(answer)]]);
+    expect(calls.some((call) => call[1] === "item-edit")).toBe(false);
+    expect(output.outs.at(-1)).toBe("On Board 0 in no status");
+  });
+
   it("puts every card a board gave no status in Backlog", () => {
     const { output, calls } = run([
       ...opened,

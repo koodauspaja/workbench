@@ -50,7 +50,7 @@ this skill, they hold.
    (Feature, Task or Bug), and waits for the board's auto-add to put it in
    `Backlog`. When nothing does, it puts it on the repository's one board in
    `Backlog` itself, and every card a board gave no status it puts in
-   `Backlog`. When anything fails once the issue exists, it says the issue
+   `Backlog`, on each board that has one. When anything fails once the issue exists, it says the issue
    was opened, with its link: finish that one, and never open it again. When
    the create itself fails, look at the repository's issues before trying
    again: GitHub may have opened it all the same.
