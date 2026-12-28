@@ -2,6 +2,7 @@
  * A part's plan from what git holds for it, and the report a person reads.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -29,6 +30,9 @@ const part: PartSettings = {
   paths: ["app"],
   exclude: [],
   tagPrefix: null,
+  changelog: "app/CHANGELOG.md",
+  versionFrom: "manifest",
+  firstVersion: "0.1.0",
 };
 
 /**
@@ -61,6 +65,16 @@ function state(version: string, released: string[], more: Partial<PartState> = {
  * decisions/027-release-tool.md
  */
 const options = { pre: null, date: "2026-12-25", repository: "example/project" };
+
+describe("parseManifest for a version in tags", () => {
+  it("reads only the name, never published", () => {
+    expect(parseManifest("package.json", '{"name":"app","private":true}', true)).toEqual({
+      name: "app",
+      version: "0.0.0",
+      npm: false,
+    });
+  });
+});
 
 describe("parseManifest", () => {
   it("reads the name and version, and whether npm publishes it", () => {
@@ -105,6 +119,7 @@ describe("tags", () => {
       "app--v0.2.0-rc.1",
       "app--vnext",
       "app--v0.1.0",
+      "app--v0.3.0+build",
     ];
     expect(
       releasedVersions(tags, "app--v").map((version) =>

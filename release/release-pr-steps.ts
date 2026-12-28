@@ -7,6 +7,7 @@
  * tests need neither.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { rmSync } from "node:fs";
@@ -20,8 +21,10 @@ import {
   defaultDeps as nextVersionDeps,
   type Options,
   type Deps as PlanDeps,
+  PROMOTED_PRE,
   partCommits,
   planAt,
+  promotion,
   readOptions,
   settingsAt,
   showFile,
@@ -38,6 +41,7 @@ import {
   withVersion,
 } from "./release-pr-plan.ts";
 import { hasRelease } from "./release-steps.ts";
+import type { PartSettings, Settings } from "./settings.ts";
 import { parseVersion } from "./version.ts";
 
 /**
@@ -92,7 +96,7 @@ export function releaseFiles(
   repository: string
 ): FileChange[] {
   const { part, manifest } = release;
-  const path = `${part.folder}/CHANGELOG.md`;
+  const path = part.changelog;
   let changelog = showFile(git, ref, path);
   if (changelog === null) {
     const prefix = tagPrefixOf(part, manifest);
@@ -211,10 +215,13 @@ export function editedByHand(git: Git, tip: string, ref: string, paths: string[]
 
 /**
  * The whole command once the options are read: plan at the fetched branch,
- * refuse while a release is unfinished, then print, or commit, push and open
- * the pull request, rebuilding over changes made by hand only when forced.
+ * refuse while a release is unfinished, then print, or open the pull request:
+ * from the tool's own commit, rebuilding over changes made by hand only when
+ * forced, or, promoted, from the branch itself into the release branch, with
+ * nothing committed. Then it is labelled and put on the board, as set.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function openRelease(
   deps: Deps,
@@ -223,7 +230,16 @@ export function openRelease(
 ): number {
   const { git } = deps;
   const { branch, ref } = fetchBranch(git);
-  const { settings, plans } = planAt(git, ref, options.pre, deps.today());
+  // The branch's settings say how to open it; the merge's, as the release will read them, plan it.
+  const settings = settingsAt(git, ref);
+  const { promoteTo } = settings;
+  const at = promoteTo === null ? ref : promotion(git, ref, promoteTo);
+  const { plans } = planAt(git, at, options.pre, deps.today());
+  const promoted = promoteTo !== null;
+  if (promoted && options.pre !== null) {
+    output.err(`${PROMOTED_PRE.charAt(0).toUpperCase()}${PROMOTED_PRE.slice(1)}.`);
+    return 1;
+  }
   for (const line of report(plans)) output.out(line);
   const waiting = [...unfinished(plans), ...withoutRelease(deps, settings.repository, plans)];
   if (waiting.length > 0) {
@@ -237,60 +253,244 @@ export function openRelease(
     output.out("Nothing to release.");
     return 0;
   }
-  const files = releases.flatMap((release) => releaseFiles(git, ref, release, settings.repository));
-  const head = branchName(branch);
+  const files = promoted
+    ? []
+    : releases.flatMap((release) => releaseFiles(git, ref, release, settings.repository));
+  // Promoted, the release is the branch itself; committed, a branch of the tool's own.
+  const head = promoted ? branch : branchName(branch);
+  const base = settings.promoteTo ?? branch;
   const title = releaseTitle(releases);
-  const body = releaseBody(releases);
+  const body = releaseBody(releases, promoted);
   if (options.dryRun) {
-    output.out(`Would open ${head}: ${title}`);
+    output.out(`Would open ${head} into ${base}: ${title}`);
     for (const file of files) output.out(`Would write ${file.path}`);
     return 0;
   }
-  const open = openPull(deps, settings.repository, head);
+  const open = openPull(deps, settings.repository, head, base)?.url ?? null;
+  // Read before anything is opened, so a board it cannot use leaves no release half filed.
+  const board = settings.board === null ? null : boardOf(deps, settings.board);
+  const labels = settings.labelsExcept === null ? [] : releaseLabels(deps, settings, releases);
+  const pushed =
+    promoted ||
+    pushRelease(deps, output, { ref, head, open, force: options.force, files, title, body });
+  if (!pushed) return 1;
+  const pull = { settings, head, base, open, title, body, labels };
+  return fileRelease(deps, output, pull, board);
+}
+
+/**
+ * Commits the release on the tool's own branch and pushes it, replacing the
+ * branch as it was read; refuses, answering false, over a changelog edited on
+ * the open release by hand unless forced.
+ *
+ * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
+ */
+function pushRelease(
+  deps: Deps,
+  output: Output,
+  release: {
+    ref: string;
+    head: string;
+    open: string | null;
+    force: boolean;
+    files: FileChange[];
+    title: string;
+    body: string;
+  }
+): boolean {
+  const { git } = deps;
+  const { ref, head, open } = release;
   const tip = open === null ? null : fetchTip(git, head);
-  const changelogs = settings.parts.map((part) => `:(top)${part.folder}/CHANGELOG.md`);
-  if (tip !== null && !options.force && editedByHand(git, tip, ref, changelogs)) {
+  const changelogs = settingsAt(git, ref).parts.map((part) => `:(top)${part.changelog}`);
+  if (tip !== null && !release.force && editedByHand(git, tip, ref, changelogs)) {
     output.err(
       `${head} holds changes made by hand, which a rebuild drops. Run again with --force, then make them again.`
     );
-    return 1;
+    return false;
   }
-  const commit = commitFiles(deps, ref, files, `${title}\n\n${body}\n`);
-  // The branch is the tool's own: opening the release again replaces it, as it was read.
+  const commit = commitFiles(deps, ref, release.files, `${release.title}\n\n${release.body}\n`);
   const lease = tip === null ? "--force" : `--force-with-lease=refs/heads/${head}:${tip}`;
   gitOutput(git, ["push", "--quiet", lease, "origin", `${commit}:refs/heads/${head}`]);
+  return true;
+}
+
+/**
+ * Opens the release pull request, or rebuilds the one open, labelled, then
+ * puts it on the board, as set.
+ *
+ * decisions/052-release-apps.md
+ */
+function fileRelease(
+  deps: Deps,
+  output: Output,
+  pull: {
+    settings: Settings;
+    head: string;
+    base: string;
+    open: string | null;
+    title: string;
+    body: string;
+    labels: string[];
+  },
+  board: ReturnType<typeof boardOf> | null
+): number {
+  const { settings, head, base, open, labels } = pull;
   const args =
     open === null
-      ? ["pr", "create", "--repo", settings.repository, "--base", branch, "--head", head]
+      ? ["pr", "create", "--repo", settings.repository, "--base", base, "--head", head]
       : ["pr", "edit", open, "--repo", settings.repository];
-  const done = deps.gh([...args, "--title", title, "--body-file", "-"], body);
+  const labelling =
+    labels.length === 0 ? [] : [open === null ? "--label" : "--add-label", labels.join(",")];
+  const done = deps.gh(
+    [...args, ...labelling, "--title", pull.title, "--body-file", "-"],
+    pull.body
+  );
   if (!done.ok) {
     output.err(
       `${head} is pushed, but its pull request could not be opened: ${done.stderr.trim()}`
     );
     return 1;
   }
-  output.out(open === null ? `Opened ${done.stdout.trim()}` : `Rebuilt ${open}`);
+  const url = open ?? done.stdout.trim();
+  if (board !== null) putOnBoard(deps, board, url);
+  output.out(open === null ? `Opened ${url}` : `Rebuilt ${open}`);
   return 0;
 }
 
 /**
+ * GitHub's CLI's JSON answer to `args`; throws with what it said when it fails.
+ *
+ * decisions/052-release-apps.md
+ */
+function ghJson(deps: Pick<Deps, "gh">, args: readonly string[]): unknown {
+  const ran = deps.gh(args);
+  if (!ran.ok) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${ran.stderr.trim()}`);
+  return JSON.parse(ran.stdout);
+}
+
+/**
+ * The issues and pull requests a number names, and through a pull request the
+ * issues it closes, each with its labels.
+ *
+ * decisions/052-release-apps.md
+ */
+const LABELS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issueOrPullRequest(number: $number) {
+      ... on Issue { labels(first: 100) { nodes { name } } }
+      ... on PullRequest { closingIssuesReferences(first: 50) { nodes { labels(first: 100) { nodes { name } } } } }
+    }
+  }
+}`;
+
+/**
+ * The labels the release pull request takes: those of the issues its commits
+ * name, directly or through a pull request that closes them, the settings'
+ * kinds left out. A number that is neither names nothing; any other failure
+ * throws, so a release is never labelled from an answer it could not read.
+ *
+ * decisions/052-release-apps.md
+ */
+export function releaseLabels(
+  deps: Deps,
+  settings: Settings,
+  releases: readonly Release[]
+): string[] {
+  const [owner, name] = settings.repository.split("/") as [string, string];
+  const numbers = new Set(
+    releases.flatMap(({ changes }) =>
+      changes.flatMap((change) => [
+        ...change.issues,
+        ...(change.pull === null ? [] : [change.pull]),
+      ])
+    )
+  );
+  const labels = [...numbers].flatMap((number) => {
+    const args = ["api", "graphql", "-f", `query=${LABELS_QUERY}`, "-f", `owner=${owner}`];
+    const ran = deps.gh([...args, "-f", `name=${name}`, "-F", `number=${number}`]);
+    if (!ran.ok && ran.stderr.includes("Could not resolve to an issue or pull request")) return [];
+    if (!ran.ok)
+      throw new Error(`GitHub could not say what #${number} is labelled: ${ran.stderr.trim()}`);
+    type Labelled = { labels: { nodes: { name: string }[] } };
+    const found = (
+      JSON.parse(ran.stdout) as {
+        data: {
+          repository: {
+            issueOrPullRequest:
+              | (Labelled & { closingIssuesReferences?: { nodes: Labelled[] } })
+              | null;
+          };
+        };
+      }
+    ).data.repository.issueOrPullRequest;
+    if (found === null) return [];
+    const issues = found.closingIssuesReferences?.nodes ?? [found];
+    return issues.flatMap((issue) => issue.labels.nodes.map((label) => label.name));
+  });
+  const except = new Set(settings.labelsExcept);
+  return [...new Set(labels)]
+    .filter((label) => !except.has(label))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The ids of the board the settings name and of its status option; throws when
+ * the board has no such status.
+ *
+ * decisions/052-release-apps.md
+ */
+export function boardOf(
+  deps: Pick<Deps, "gh">,
+  board: NonNullable<Settings["board"]>
+): { project: string; field: string; option: string } & NonNullable<Settings["board"]> {
+  const where = [String(board.number), "--owner", board.owner, "--format", "json"];
+  const project = ghJson(deps, ["project", "view", ...where]) as { id: string };
+  const { fields } = ghJson(deps, ["project", "field-list", ...where]) as {
+    fields: { id: string; name: string; options?: { id: string; name: string }[] }[];
+  };
+  const status = fields.find((field) => field.name === "Status");
+  const option = status?.options?.find((candidate) => candidate.name === board.status);
+  if (status === undefined || option === undefined) {
+    throw new Error(`the board ${board.owner}/${board.number} has no status ${board.status}`);
+  }
+  return { ...board, project: project.id, field: status.id, option: option.id };
+}
+
+/**
+ * Puts the pull request at `url` on the board, in its status.
+ *
+ * decisions/052-release-apps.md
+ */
+function putOnBoard(deps: Pick<Deps, "gh">, board: ReturnType<typeof boardOf>, url: string): void {
+  const where = [String(board.number), "--owner", board.owner, "--format", "json"];
+  const item = ghJson(deps, ["project", "item-add", ...where, "--url", url]) as { id: string };
+  const edit = ["--id", item.id, "--project-id", board.project, "--field-id", board.field];
+  ghJson(deps, [
+    "project",
+    "item-edit",
+    ...edit,
+    "--single-select-option-id",
+    board.option,
+    "--format",
+    "json",
+  ]);
+}
+
+/**
  * Fetches the branch releases are made from, as the settings at `HEAD` name
- * it, into its remote-tracking ref whatever the clone's fetch settings, with
- * every tag.
+ * it, and the one they are promoted into, into their remote-tracking refs
+ * whatever the clone's fetch settings, with every tag.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function fetchBranch(git: Git): { branch: string; ref: string } {
-  const { branch } = settingsAt(git, "HEAD");
+  const { branch, promoteTo } = settingsAt(git, "HEAD");
   const ref = `origin/${branch}`;
-  gitOutput(git, [
-    "fetch",
-    "--quiet",
-    "--tags",
-    "origin",
-    `+refs/heads/${branch}:refs/remotes/${ref}`,
-  ]);
+  const branches = promoteTo === null ? [branch] : [branch, promoteTo];
+  const refspecs = branches.map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`);
+  gitOutput(git, ["fetch", "--quiet", "--tags", "origin", ...refspecs]);
   return { branch, ref };
 }
 
@@ -316,27 +516,28 @@ export function withoutRelease(
 }
 
 /**
- * The open release pull request of `head`, or `null` when there is none.
+ * The open release pull request from `head` into `base`, its URL and body, or
+ * `null` when there is none; one from a fork's branch of that name is not it.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
-export function openPull(deps: Deps, repository: string, head: string): string | null {
-  const listed = deps.gh([
-    "pr",
-    "list",
-    "--repo",
-    repository,
-    "--head",
-    head,
-    "--state",
-    "open",
-    "--json",
-    "url",
-  ]);
+export function openPull(
+  deps: Deps,
+  repository: string,
+  head: string,
+  base: string
+): { url: string; body: string } | null {
+  const fields = ["--state", "open", "--json", "url,body,isCrossRepository"];
+  const where = ["--repo", repository, "--head", head, "--base", base];
+  const listed = deps.gh(["pr", "list", ...where, ...fields]);
   if (!listed.ok)
     throw new Error(`GitHub could not list the pull requests of ${head}: ${listed.stderr.trim()}`);
-  const pulls = JSON.parse(listed.stdout) as { url: string }[];
-  return pulls[0]?.url ?? null;
+  const pulls = JSON.parse(listed.stdout) as (Record<"url" | "body", string> & {
+    isCrossRepository?: boolean;
+  })[];
+  // A fork's branch of the same name is never the release.
+  return pulls.find((pull) => pull.isCrossRepository !== true) ?? null;
 }
 
 /**
@@ -364,11 +565,13 @@ function preOf(versions: readonly (string | null)[]): string | null {
  * would list. Opening the release again rebuilds it.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function checkRelease(deps: Deps, output: Output): number {
   const { git } = deps;
   const { ref } = fetchBranch(git);
   const settings = settingsAt(git, ref);
+  if (settings.promoteTo !== null) return checkPromoted(deps, output, settings, ref);
   const versionAt = (commit: string, manifest: string) => {
     const text = showFile(git, commit, manifest);
     return text === null ? null : parseManifest(manifest, text).version;
@@ -385,12 +588,12 @@ export function checkRelease(deps: Deps, output: Output): number {
     plans,
     ({ part }): Proposed => ({
       version: versionAt("HEAD", part.manifest),
-      changelog: showFile(git, "HEAD", `${part.folder}/CHANGELOG.md`),
+      changelog: showFile(git, "HEAD", part.changelog),
     })
   );
   const allowed = new Set(
     plans.flatMap(({ part, status }) =>
-      status === "release" ? [part.manifest, `${part.folder}/CHANGELOG.md`] : [part.manifest]
+      status === "release" ? [part.manifest, part.changelog] : [part.manifest]
     )
   );
   const others = gitOutput(git, ["diff", "--no-relative", "--name-only", `${ref}...HEAD`])
@@ -405,19 +608,56 @@ export function checkRelease(deps: Deps, output: Output): number {
   for (const part of settings.parts) {
     if (made !== null && partCommits(git, made.base, ref, part).length > 0)
       problems.push(`${part.folder}: changed on ${ref} since the release was opened`);
-    const before = showFile(git, ref, part.manifest);
-    const after = showFile(git, "HEAD", part.manifest);
-    if (before === null && after !== null) problems.push(`${part.manifest}: a release adds none`);
-    if (before === null || after === null || before === after) continue;
-    const from = parseManifest(part.manifest, before).version;
-    if (withVersion(before, from, parseManifest(part.manifest, after).version) !== after)
-      problems.push(`${part.manifest}: a release changes only its version`);
+    problems.push(...manifestProblems(git, ref, part));
   }
   if (problems.length === 0) {
     output.out(`The release matches ${ref}.`);
     return 0;
   }
   for (const problem of problems) output.err(problem);
+  output.err(
+    "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now."
+  );
+  return 1;
+}
+
+/**
+ * What a release pull request does to a part's manifest that a release never
+ * does: add one, or change anything in it but its version.
+ *
+ * decisions/027-release-tool.md
+ */
+function manifestProblems(git: Git, ref: string, part: PartSettings): string[] {
+  const before = showFile(git, ref, part.manifest);
+  const after = showFile(git, "HEAD", part.manifest);
+  if (before === null) return after === null ? [] : [`${part.manifest}: a release adds none`];
+  if (after === null || before === after) return [];
+  const from = parseManifest(part.manifest, before).version;
+  const changed = withVersion(before, from, parseManifest(part.manifest, after).version) !== after;
+  return changed ? [`${part.manifest}: a release changes only its version`] : [];
+}
+
+/**
+ * In CI, on a promoted release pull request, whose head is the main branch
+ * itself: fails when its body is not the one its merge now gives, so a
+ * pull request merged into the main branch while it was open never ships
+ * under a version nobody read.
+ *
+ * decisions/052-release-apps.md
+ */
+function checkPromoted(deps: Deps, output: Output, settings: Settings, ref: string): number {
+  // The merge the body was planned from, of the fetched branches, whatever is checked out.
+  const merge = promotion(deps.git, ref, settings.promoteTo as string);
+  const { plans } = planAt(deps.git, merge, null, deps.today());
+  const releases = plans.filter((plan): plan is Release => plan.status === "release");
+  const open = openPull(deps, settings.repository, settings.branch, settings.promoteTo as string);
+  if (open?.body.replaceAll("\r\n", "\n").trim() === releaseBody(releases, true).trim()) {
+    output.out(`The release matches ${settings.branch}.`);
+    return 0;
+  }
+  output.err(
+    `The release pull request's versions and notes are not what ${settings.branch} now plans.`
+  );
   output.err(
     "Run koodauspaja-release-pr again to rebuild the release from the branch as it is now."
   );

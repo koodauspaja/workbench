@@ -5,6 +5,7 @@
  * others. git, npm and GitHub's CLI are passed in, so the tests need none.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { dirname, resolve } from "node:path";
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Env } from "../shared/executable.ts";
 import type { Ran } from "../shared/process.ts";
-import { changelogEntry, changeOf, entryOf } from "./changelog-plan.ts";
+import { changelogEntry, changeOf, entryOf, nextVersion } from "./changelog-plan.ts";
 import {
   type Manifest,
   parseManifest,
@@ -43,10 +44,12 @@ import { compareVersions, formatVersion, parseVersion, type Version } from "./ve
 export interface Deps extends PlanDeps {
   /** GitHub's CLI, answering what it printed. */
   gh: (args: readonly string[], input?: string) => Ran;
-  /** npm, run in `cwd`. */
+  /** npm, run outside the checkout. */
   npm: (args: readonly string[]) => Ran;
   /** A file's text in the working tree, or `null` when there is none. */
   readFile: (path: string) => string | null;
+  /** Who an annotated tag names, as git's environment; empty for git's own identity. */
+  tagger: Record<string, string>;
 }
 
 /**
@@ -141,6 +144,7 @@ export function versionCommit(git: Git, path: string, version: string, commit: s
  * registries.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function releaseState(
   deps: Deps,
@@ -161,6 +165,9 @@ export function releaseState(
     differs: false,
   };
   if (text === null) return { ...none, manifest: null };
+  if (part.versionFrom === "tags") {
+    return tagState(deps, settings, part, commit, tags, parseManifest(part.manifest, text, true));
+  }
   const manifest = parseManifest(part.manifest, text);
   const prefix = tagPrefixOf(part, manifest);
   const tag = `${prefix}${manifest.version}`;
@@ -184,6 +191,53 @@ export function releaseState(
 }
 
 /**
+ * The state of a part whose version lives in its tags, released by promotion:
+ * a tag of its already on `commit` is the version, so a rerun finishes it;
+ * otherwise its commits since its latest tag give the next, as its release
+ * pull request planned; with none, its latest tag stands, already released.
+ *
+ * decisions/052-release-apps.md
+ */
+function tagState(
+  deps: Deps,
+  settings: Settings,
+  part: PartSettings,
+  commit: string,
+  tags: readonly string[],
+  read: Manifest
+): ReleaseState {
+  const prefix = tagPrefixOf(part, read);
+  const released = releasedVersions(tags, prefix);
+  const here = releasedVersions(
+    gitOutput(deps.git, ["tag", "--points-at", commit]).split("\n"),
+    prefix
+  );
+  const latest = released.at(-1);
+  const stable = released.findLast((version) => version.pre.length === 0);
+  const from = stable === undefined ? null : `${prefix}${formatVersion(stable)}`;
+  const changes = partCommits(deps.git, from, commit, part).map(changeOf);
+  const next = nextVersion(stable ?? null, changes, null, part.firstVersion).version;
+  const unchanged = changes.length === 0 && latest !== undefined ? formatVersion(latest) : next;
+  const version = here.length > 0 ? formatVersion(here.at(-1) as Version) : unchanged;
+  const tag = `${prefix}${version}`;
+  const tagged = tags.includes(tag)
+    ? gitOutput(deps.git, ["rev-list", "-n", "1", `refs/tags/${tag}`]).trim()
+    : null;
+  const diff = ["diff", "--name-only", tagged ?? commit, commit, "--", ...pathspecs(part)];
+  return {
+    part,
+    manifest: { ...read, version },
+    released,
+    commit,
+    tagged,
+    setBy: commit,
+    onNpm: null,
+    hasRelease: tagged !== null && hasRelease(deps, settings.repository, tag),
+    differs: gitOutput(deps.git, diff).trim() !== "",
+  };
+}
+
+/**
  * The GitHub release's notes: the version's entry in the part's changelog, or,
  * when it has none, an entry from the part's commits since the release before
  * it, so a version bumped by hand still says what it holds.
@@ -198,7 +252,7 @@ export function releaseNotes(
 ): string {
   const { part } = state;
   const manifest = state.manifest as Manifest;
-  const entry = entryOf(deps.readFile(`${part.folder}/CHANGELOG.md`) ?? "", version);
+  const entry = entryOf(deps.readFile(part.changelog) ?? "", version);
   if (entry !== null) return entry;
   const current = parseVersion(version) as Version;
   // A release lists what its pre-releases held, as its plan does.
@@ -218,6 +272,7 @@ export function releaseNotes(
  * Does one step of a part's release; throws with what failed.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 function doStep(
   deps: Deps,
@@ -241,7 +296,8 @@ function doStep(
     if (!ran.ok) throw new Error(`npm publish failed: ${ran.stderr.trim()}`);
   } else if (step === "tag") {
     // Untagged, so the version's own commit: a later run tags it, not itself.
-    gitOutput(deps.git, ["tag", tag, state.setBy]);
+    // Annotated, so the tag says who made it and when.
+    gitOutput(deps.git, ["tag", "-a", tag, "-m", tag, state.setBy], undefined, deps.tagger);
     gitOutput(deps.git, ["push", "--quiet", "origin", `refs/tags/${tag}`]);
   } else {
     const notes = releaseNotes(deps, settings, state, version);
@@ -269,6 +325,7 @@ function doStep(
  * Releases one part and answers whether it went well, saying what it did.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function releasePart(
   deps: Deps,
@@ -278,22 +335,23 @@ export function releasePart(
   tags: readonly string[],
   output: Output
 ): boolean {
+  const label = part.folder === "." ? "the repository" : part.folder;
   try {
     const state = releaseState(deps, settings, part, commit, tags);
     const decision = decide(state);
     if (decision.kind === "skip") {
-      output.out(`${part.folder}: ${decision.reason}`);
+      output.out(`${label}: ${decision.reason}`);
       return true;
     }
     if (decision.kind === "refuse") {
-      output.err(`${part.folder}: refused: ${decision.reason}`);
+      output.err(`${label}: refused: ${decision.reason}`);
       return false;
     }
     for (const step of decision.steps) doStep(deps, settings, state, decision, step);
-    output.out(`${part.folder}: ${decision.tag}: ${decision.steps.join(", ")}`);
+    output.out(`${label}: ${decision.tag}: ${decision.steps.join(", ")}`);
     return true;
   } catch (error) {
-    output.err(`${part.folder}: failed: ${(error as Error).message}`);
+    output.err(`${label}: failed: ${(error as Error).message}`);
     return false;
   }
 }
@@ -303,6 +361,7 @@ export function releasePart(
  * `HEAD`, and exits 1 when any part was refused or failed.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function runCommand(argv: readonly string[], env: Env, deps: Deps, output: Output): number {
   if (argv.length > 2) {
@@ -315,12 +374,31 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
     const settings = parseSettings(text);
     const commit = env.GITHUB_SHA || gitOutput(deps.git, ["rev-parse", "HEAD"]).trim();
     if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit id`);
+    // Promoted, a release is a commit on the release branch, never one elsewhere.
+    const release = `refs/remotes/origin/${settings.promoteTo}`;
+    const onRelease = ["merge-base", "--is-ancestor", commit, release];
+    if (settings.promoteTo !== null && !deps.git(onRelease).ok) {
+      throw new Error(
+        `${commit} is not on ${settings.promoteTo}, which releases are promoted into`
+      );
+    }
+    // Rewritten by a squash or a rebase, a promotion's commits are not the main
+    // branch's, so the next plan would count them again: a merge, or the main
+    // branch's own commit, is all a release branch takes.
+    const parents = gitOutput(deps.git, ["log", "-1", "--format=%P", commit]).trim().split(" ");
+    const main = ["merge-base", "--is-ancestor", commit, `refs/remotes/origin/${settings.branch}`];
+    if (settings.promoteTo !== null && parents.length === 1 && !deps.git(main).ok) {
+      throw new Error(
+        `${commit} is neither a merge nor ${settings.branch}'s: merge into ${settings.promoteTo} with a merge commit, then rerun`
+      );
+    }
     // A tag on a branch not merged is no release of this commit's.
     const tags = mergedTags(deps.git, commit);
     // A manifest that cannot be used fails its own part, below, and no other.
     const manifests = settings.parts.map((part) => {
       try {
-        return { part, manifest: parseManifest(part.manifest, deps.readFile(part.manifest) ?? "") };
+        const text = deps.readFile(part.manifest) ?? "";
+        return { part, manifest: parseManifest(part.manifest, text, part.versionFrom === "tags") };
       } catch {
         return { part, manifest: null };
       }
@@ -339,6 +417,21 @@ export function runCommand(argv: readonly string[], env: Env, deps: Deps, output
 }
 
 /**
+ * Who an annotated tag names: in a GitHub workflow, where git has no identity
+ * of its own, GitHub's Actions bot by its noreply address; elsewhere git's.
+ *
+ * decisions/052-release-apps.md
+ */
+export function taggerOf(env: Env): Record<string, string> {
+  if (env.GITHUB_ACTIONS !== "true") return {};
+  const name = "github-actions[bot]";
+  return {
+    GIT_COMMITTER_NAME: name,
+    GIT_COMMITTER_EMAIL: `41898282+${name}@users.noreply.github.com`,
+  };
+}
+
+/**
  * Runs git, GitHub's CLI and npm from their absolute paths, and reads files
  * from the folder it runs in.
  *
@@ -348,6 +441,7 @@ export const defaultDeps: Deps = {
   ...planDeps,
   gh: runGh,
   npm: runNpm,
+  tagger: taggerOf(process.env),
   readFile: (path) => {
     try {
       return readFileSync(path, "utf8");

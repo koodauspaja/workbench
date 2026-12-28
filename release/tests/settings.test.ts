@@ -3,6 +3,7 @@
  * wrong for anything it cannot use.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { readFileSync } from "node:fs";
@@ -23,13 +24,19 @@ describe("parseSettings", () => {
     expect(parseSettings(text({}))).toEqual({
       repository: "example/project",
       branch: "main",
+      promoteTo: null,
+      labelsExcept: null,
+      board: null,
       parts: [
         {
           folder: "app",
           manifest: "app/package.json",
+          changelog: "app/CHANGELOG.md",
           paths: ["app"],
           exclude: [],
           tagPrefix: null,
+          versionFrom: "manifest",
+          firstVersion: "0.1.0",
         },
       ],
     });
@@ -42,11 +49,33 @@ describe("parseSettings", () => {
       paths: ["plugin", "shared"],
       exclude: ["plugin/tests"],
       tagPrefix: "v",
+      firstVersion: "1.0.0",
     };
     expect(parseSettings(text({ branch: "trunk", parts: [part] }))).toEqual({
       repository: "example/project",
       branch: "trunk",
-      parts: [part],
+      promoteTo: null,
+      labelsExcept: null,
+      board: null,
+      parts: [{ ...part, changelog: "plugin/CHANGELOG.md", versionFrom: "manifest" }],
+    });
+  });
+
+  it("reads a promoted app's: the whole repository, its version from its tags, labels and a board", () => {
+    const app = { folder: ".", versionFrom: "tags", tagPrefix: "v" };
+    const settings = parseSettings(
+      text({
+        promoteTo: "release",
+        labels: { except: ["chore"] },
+        board: { project: "example/2", status: "In Progress" },
+        parts: [app],
+      })
+    );
+    expect(settings).toMatchObject({
+      promoteTo: "release",
+      labelsExcept: ["chore"],
+      board: { owner: "example", number: 2, status: "In Progress" },
+      parts: [{ ...app, manifest: "package.json", changelog: "CHANGELOG.md", paths: ["."] }],
     });
   });
 
@@ -114,6 +143,56 @@ describe("parseSettings", () => {
       "a path outside",
       text({ parts: [{ folder: "a", exclude: ["a/../b"] }] }),
       "parts[0].exclude must be a list",
+    ],
+    [
+      "a bad version source",
+      text({ parts: [{ folder: "a", versionFrom: "git" }] }),
+      "versionFrom must be",
+    ],
+    [
+      "a first version that is a pre-release",
+      text({ parts: [{ folder: "a", firstVersion: "1.0.0-rc.1" }] }),
+      "firstVersion must be",
+    ],
+    [
+      "a first version that is none",
+      text({ parts: [{ folder: "a", firstVersion: 1 }] }),
+      "firstVersion must be",
+    ],
+    [
+      "the placeholder as a first version",
+      text({ parts: [{ folder: "a", firstVersion: "0.0.0" }] }),
+      "firstVersion must be",
+    ],
+    [
+      "build metadata in a first version",
+      text({ parts: [{ folder: "a", firstVersion: "1.0.0+b" }] }),
+      "firstVersion must be",
+    ],
+    [
+      "a release branch that is the main one",
+      text({ promoteTo: "main" }),
+      "promoteTo must be a branch other than main",
+    ],
+    ["a release branch that is no branch", text({ promoteTo: "-x" }), "promoteTo must be"],
+    ["labels that list nothing", text({ labels: ["chore"] }), "labels must list"],
+    ["labels that are no names", text({ labels: { except: [1] } }), "labels must list"],
+    ["a board with no status", text({ board: { project: "example/2" } }), "board must name"],
+    [
+      "a board with no number",
+      text({ board: { project: "example", status: "Ready" } }),
+      "board must name",
+    ],
+    ["a board that is no object", text({ board: "example/2" }), "board must name"],
+    [
+      "a version in tags with nothing promoted",
+      text({ parts: [{ folder: "a", versionFrom: "tags" }] }),
+      "a takes its version from its tags, which needs promoteTo set",
+    ],
+    [
+      "a version in a manifest with releases promoted",
+      text({ promoteTo: "release" }),
+      "app takes its version from its manifest, which needs promoteTo unset",
     ],
     [
       "a folder listed twice",

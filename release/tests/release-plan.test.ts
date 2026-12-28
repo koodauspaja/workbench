@@ -21,6 +21,9 @@ const part: PartSettings = {
   paths: ["app"],
   exclude: [],
   tagPrefix: null,
+  changelog: "app/CHANGELOG.md",
+  versionFrom: "manifest",
+  firstVersion: "0.1.0",
 };
 
 /**

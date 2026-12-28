@@ -2,6 +2,7 @@
  * The version rules, one case each, and the changelog entries they write.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -50,7 +51,8 @@ describe("changeOf", () => {
       null,
     ],
   ])("reads %j as %s", (subject, kind, description, pull) => {
-    expect(changeOf({ subject, body: "" })).toEqual({ kind, description, pull });
+    const issues = subject.includes("(#3)") ? [3] : [];
+    expect(changeOf({ subject, body: "" })).toEqual({ kind, description, pull, issues });
   });
 
   it("takes a breaking change from the body's footer, whatever the type", () => {
@@ -109,11 +111,12 @@ describe("bumpOf", () => {
 });
 
 describe("nextVersion", () => {
-  it("starts a part never released at 0.1.0, whatever its commits", () => {
+  it("starts a part never released at 0.1.0, whatever its commits, or at the version it names", () => {
     expect(nextVersion(null, changes("feat!: x"))).toEqual({
       version: "0.1.0",
       reasons: ["the first release is 0.1.0"],
     });
+    expect(nextVersion(null, changes("fix: x"), null, "1.0.0").version).toBe("1.0.0");
   });
 
   it("raises the latest release", () => {
@@ -188,6 +191,14 @@ describe("changelogEntry", () => {
         "- Tidy ([#4](https://github.com/example/project/pull/4))",
         "",
       ].join("\n")
+    );
+  });
+
+  it("links an issue the subject names before its pull request", () => {
+    expect(
+      changelogEntry("1.0.0", "2026-12-25", changes("fix: mend (#3) (#7)"), "example/project")
+    ).toContain(
+      "- Mend ([#3](https://github.com/example/project/issues/3), [#7](https://github.com/example/project/pull/7))"
     );
   });
 

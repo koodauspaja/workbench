@@ -4,6 +4,7 @@
  * one, an older version refused without stopping the others.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import {
   defaultDeps,
   runCommand,
   startCommand,
+  taggerOf,
   USAGE,
   versionCommit,
 } from "../release-steps.ts";
@@ -80,6 +82,7 @@ function deps(): Deps {
   return {
     git: repo.git,
     today: () => "2026-12-25",
+    tagger: {},
     npm: (args) => answer("npm", args, args[0] === "view" ? failed("npm error code E404") : ok()),
     gh: (args, input) => {
       if (input !== undefined) calls.push(`notes: ${input}`);
@@ -436,5 +439,114 @@ describe("the defaults", () => {
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     expect(await startCommand()).toBe(1);
     expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});
+
+describe("a promoted app", () => {
+  /**
+   * The app's settings: the whole repository, its version in its `v` tags,
+   * releases promoted into `release`.
+   *
+   * decisions/052-release-apps.md
+   */
+  function promoted() {
+    repo.commit("feat: the app (#2)", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v" }],
+      }),
+      "package.json": JSON.stringify({ name: "app", private: true }),
+    });
+    onRelease();
+  }
+
+  /**
+   * Puts `HEAD` on origin's release branch, as a promotion would.
+   *
+   * decisions/052-release-apps.md
+   */
+  function onRelease() {
+    repo.run("push", "--quiet", "--force", "origin", "HEAD:main", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
+  }
+
+  it("tags its first release on the commit, annotated, and writes its release from its commits", () => {
+    promoted();
+    const { code, output } = run();
+    expect([code, output.outs]).toEqual([0, ["the repository: v0.1.0: tag, release"]]);
+    expect(repo.run("cat-file", "-t", "v0.1.0")).toBe("tag");
+    expect(repo.run("rev-list", "-n", "1", "v0.1.0")).toBe(repo.run("rev-parse", "HEAD"));
+    expect(calls.filter((call) => call.startsWith("npm"))).toEqual([]);
+    expect(calls.find((call) => call.startsWith("notes:"))).toContain("- The app ([#2]");
+  });
+
+  it("raises the version from the commits since its latest tag", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.commit("feat: more (#3)", { "src/a.ts": "a" });
+    onRelease();
+    expect(run().output.outs).toEqual(["the repository: v0.2.0: tag, release"]);
+  });
+
+  it("finishes a release whose tag is on the commit, and skips one done", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    expect(run().output.outs).toEqual(["the repository: v0.1.0: release"]);
+    answers["gh release view"] = ok("{}");
+    expect(run().output.outs).toEqual(["the repository: v0.1.0 is already released"]);
+    repo.run("switch", "--quiet", "-c", "squashing");
+    const squashed = repo.commit("feat: more, squashed (#5)", { "notes.txt": "n" });
+    repo.run("push", "--quiet", "--force", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/release:refs/remotes/origin/release");
+    expect(run().output.errs).toEqual([
+      `Could not release: ${squashed} is neither a merge nor main's: merge into release with a merge commit, then rerun`,
+    ]);
+  });
+
+  it("releases a promotion merged with a merge commit, tagging the merge", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.commit("fix: mend (#6)", { "src/m.ts": "m" });
+    repo.run("push", "--quiet", "origin", "HEAD:main");
+    repo.run("switch", "--quiet", "-c", "promoting", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge main into release", "main");
+    repo.run("push", "--quiet", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    expect(run().output.outs).toEqual(["the repository: v0.1.1: tag, release"]);
+    expect(repo.run("rev-list", "-n", "1", "v0.1.1")).toBe(repo.run("rev-parse", "HEAD"));
+  });
+
+  it("releases a hotfix merged into the release branch alone", () => {
+    promoted();
+    repo.run("tag", "v0.1.0");
+    repo.run("switch", "--quiet", "-c", "hotfix");
+    repo.commit("fix: hot (#7)", { "src/h.ts": "h" });
+    repo.run("switch", "--quiet", "-c", "releasing", "origin/release");
+    repo.run("merge", "--quiet", "--no-ff", "-m", "Merge hotfix into release", "hotfix");
+    repo.run("push", "--quiet", "origin", "HEAD:release");
+    repo.run("fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*");
+    expect(run().output.outs).toEqual(["the repository: v0.1.1: tag, release"]);
+  });
+
+  it("releases only a commit on the release branch", () => {
+    promoted();
+    const elsewhere = repo.commit("feat: not promoted (#4)", { "src/b.ts": "b" });
+    expect(run().output.errs).toEqual([
+      `Could not release: ${elsewhere} is not on release, which releases are promoted into`,
+    ]);
+  });
+
+  it("names the tagger it is given, GitHub's Actions bot in a workflow", () => {
+    promoted();
+    const given = {
+      ...deps(),
+      tagger: { GIT_COMMITTER_NAME: "Bot", GIT_COMMITTER_EMAIL: "bot@example.com" },
+    };
+    const env = { GITHUB_SHA: repo.run("rev-parse", "HEAD") };
+    expect(runCommand(["node", "release"], env, given, recorder())).toBe(0);
+    expect(repo.run("for-each-ref", "--format=%(taggername)", "refs/tags/v0.1.0")).toBe("Bot");
+    expect(taggerOf({ GITHUB_ACTIONS: "true" }).GIT_COMMITTER_NAME).toBe("github-actions[bot]");
+    expect(taggerOf({})).toEqual({});
   });
 });

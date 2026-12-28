@@ -2,6 +2,7 @@
  * Reading each part from a real repository, and the print command.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +14,9 @@ import {
   mergedTags,
   partCommits,
   partState,
+  pathspecs,
   planAt,
+  promotion,
   readOptions,
   runCommand,
   settingsAt,
@@ -48,6 +51,9 @@ const app: PartSettings = {
   paths: ["app"],
   exclude: ["app/tests"],
   tagPrefix: null,
+  changelog: "app/CHANGELOG.md",
+  versionFrom: "manifest",
+  firstVersion: "0.1.0",
 };
 
 let repo: Repo;
@@ -141,6 +147,17 @@ describe("reading git", () => {
 });
 
 describe("partState", () => {
+  it("takes a version in tags from the latest tag, over the whole repository", () => {
+    const whole = { ...app, folder: ".", manifest: "app/package.json", paths: ["."], exclude: [] };
+    const fromTags = { ...whole, versionFrom: "tags" as const, tagPrefix: "v" };
+    repo.run("tag", "v1.2.0");
+    repo.commit("fix: mend (#2)", { "other.txt": "o" });
+    const state = partState(repo.git, "HEAD", fromTags, ["v1.2.0"]);
+    expect(state.manifest?.version).toBe("1.2.0");
+    expect(state.sinceLatest.map((commit) => commit.subject)).toEqual(["fix: mend (#2)"]);
+    expect(pathspecs(fromTags)).toEqual([":(top)"]);
+  });
+
   it("has nothing for a part without a manifest", () => {
     const lib = {
       ...app,
@@ -176,6 +193,46 @@ describe("planAt", () => {
 });
 
 describe("planAt and the tag prefixes", () => {
+  it("plans a promoted app from its merge, made under an identity of its own", () => {
+    repo.commit("chore: promote", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v", manifest: "app/package.json" }],
+      }),
+    });
+    repo.run("update-ref", "refs/remotes/origin/release", "HEAD~1");
+    repo.run("switch", "--quiet", "-c", "hot", "HEAD~1");
+    repo.commit("fix: on release only (#9)", { "hot.txt": "h" });
+    repo.run("update-ref", "refs/remotes/origin/release", "HEAD");
+    repo.run("switch", "--quiet", "main");
+    const merge = promotion(repo.git, "HEAD", "release");
+    expect(repo.run("log", "-1", "--format=%an %ae", merge)).toBe(
+      "promotion promotion@example.com"
+    );
+    const output = recorder();
+    expect(runCommand(["node", "next-version"], deps(), output)).toBe(0);
+    expect(output.outs.join("\n")).toContain("fix: On release only (#9)");
+    const refused = recorder();
+    expect(runCommand(["node", "next-version", "--pre", "rc"], deps(), refused)).toBe(1);
+    expect(refused.errs).toEqual([
+      "Could not plan the release: a promoted release takes no pre-release: its versions live in tags only it makes",
+    ]);
+  });
+
+  it("refuses to plan a promoted release without the release branch fetched", () => {
+    repo.commit("chore: promote", {
+      "release-parts.json": JSON.stringify({
+        repository: "example/project",
+        promoteTo: "release",
+        parts: [{ folder: ".", versionFrom: "tags", tagPrefix: "v", manifest: "app/package.json" }],
+      }),
+    });
+    expect(() => planAt(repo.git, "HEAD", null, "2026-12-27")).toThrow(
+      "no refs/remotes/origin/release: fetch the branch releases are promoted into"
+    );
+  });
+
   it("refuses two parts tagged alike", () => {
     repo.commit("chore: a second part", {
       "release-parts.json": JSON.stringify({

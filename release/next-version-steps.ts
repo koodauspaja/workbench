@@ -3,6 +3,7 @@
  * release. git is passed in, so the tests need no repository of their own.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -99,10 +100,12 @@ const FIELD = "\u001f";
  * repository's top whatever folder git runs in.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function pathspecs(part: PartSettings): string[] {
   return [
-    ...part.paths.map((path) => `:(top)${path}`),
+    // `.`, the whole repository, is the top itself.
+    ...part.paths.map((path) => `:(top)${path === "." ? "" : path}`),
     ...part.exclude.map((path) => `:(top,exclude)${path}`),
   ];
 }
@@ -160,6 +163,7 @@ export function mergedTags(git: Git, ref: string): string[] {
  * that is no pre-release.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function partState(
   git: Git,
@@ -170,10 +174,12 @@ export function partState(
   const text = showFile(git, ref, part.manifest);
   if (text === null)
     return { part, manifest: null, released: [], sinceLatest: [], sinceStable: [] };
-  const manifest = parseManifest(part.manifest, text);
+  const fromTags = part.versionFrom === "tags";
+  const manifest = parseManifest(part.manifest, text, fromTags);
   const prefix = tagPrefixOf(part, manifest);
   const released = releasedVersions(tags, prefix);
   const latest = released.at(-1);
+  if (fromTags && latest !== undefined) manifest.version = formatVersion(latest);
   const stable = released.findLast((version) => version.pre.length === 0);
   const tagOf = (version: typeof latest) =>
     version === undefined ? null : `${prefix}${formatVersion(version)}`;
@@ -194,9 +200,11 @@ export function settingsAt(git: Git, ref: string): Settings {
 }
 
 /**
- * Every part's plan at `ref`.
+ * Every part's plan at `ref`, by the settings there, and, promoted, from the
+ * tags of the release branch too.
  *
  * decisions/027-release-tool.md
+ * decisions/052-release-apps.md
  */
 export function planAt(
   git: Git,
@@ -205,8 +213,18 @@ export function planAt(
   date: string
 ): { settings: Settings; plans: PartPlan[] } {
   const settings = settingsAt(git, ref);
-  const tags = mergedTags(git, ref);
-  const states = settings.parts.map((part) => partState(git, ref, part, tags));
+  const tags = new Set(mergedTags(git, ref));
+  // Promoted, a release is tagged on the release branch's merge, which the main
+  // branch never holds; the commits from that tag to `ref` are what is new.
+  // Without it, a plan would start from a tag already superseded, so it fails instead.
+  const release = `refs/remotes/origin/${settings.promoteTo}`;
+  if (settings.promoteTo !== null) {
+    if (!git(["rev-parse", "--verify", "--quiet", release]).ok) {
+      throw new Error(`no ${release}: fetch the branch releases are promoted into`);
+    }
+    for (const tag of mergedTags(git, release)) tags.add(tag);
+  }
+  const states = settings.parts.map((part) => partState(git, ref, part, [...tags]));
   const repeated = repeatedTagPrefix(states);
   if (repeated !== undefined) throw new Error(`two parts are tagged ${repeated}…`);
   const plans = states.map((state) =>
@@ -214,6 +232,41 @@ export function planAt(
   );
   return { settings, plans };
 }
+
+/**
+ * The merge of `ref` into the release branch, built in git's object store with
+ * nothing checked out, so a promoted release is planned from what its merge
+ * will hold, the release branch's own commits included.
+ *
+ * decisions/052-release-apps.md
+ */
+export function promotion(git: Git, ref: string, promoteTo: string): string {
+  const release = `origin/${promoteTo}`;
+  const merged = git(["merge-tree", "--write-tree", release, ref]);
+  if (!merged.ok) {
+    throw new Error(
+      `${ref} does not merge into ${release}: ${merged.stderr.trim() || "they conflict"}`
+    );
+  }
+  const tree = merged.stdout.split("\n")[0] as string;
+  // Never pushed, so it needs no one's identity, only one git accepts.
+  const who = { GIT_AUTHOR_NAME: "promotion", GIT_AUTHOR_EMAIL: "promotion@example.com" };
+  const env = {
+    ...who,
+    GIT_COMMITTER_NAME: who.GIT_AUTHOR_NAME,
+    GIT_COMMITTER_EMAIL: who.GIT_AUTHOR_EMAIL,
+  };
+  const args = ["commit-tree", tree, "-p", release, "-p", ref, "-m", "promotion"];
+  return gitOutput(git, args, undefined, env).trim();
+}
+
+/**
+ * Why a promoted release takes no pre-release.
+ *
+ * decisions/052-release-apps.md
+ */
+export const PROMOTED_PRE =
+  "a promoted release takes no pre-release: its versions live in tags only it makes";
 
 /**
  * How to run the command.
@@ -283,7 +336,11 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
     return 1;
   }
   try {
-    const { plans } = planAt(deps.git, options.ref, options.pre, deps.today());
+    const settings = settingsAt(deps.git, options.ref);
+    const { promoteTo } = settings;
+    if (promoteTo !== null && options.pre !== null) throw new Error(PROMOTED_PRE);
+    const at = promoteTo === null ? options.ref : promotion(deps.git, options.ref, promoteTo);
+    const { plans } = planAt(deps.git, at, options.pre, deps.today());
     if (options.json) output.out(JSON.stringify(plans, null, 2));
     else for (const line of report(plans)) output.out(line);
     return 0;
