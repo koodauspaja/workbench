@@ -96,6 +96,7 @@ export function issueCards(...statuses: (string | null)[]): Ran {
         issue: {
           id: "I1",
           projectItems: {
+            pageInfo: { hasNextPage: false },
             nodes: statuses.map((status, index) => ({
               id: `C${index}`,
               fieldValueByName: status === null ? null : { name: status },

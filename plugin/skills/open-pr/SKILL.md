@@ -49,7 +49,8 @@ this skill, they hold.
 
    It passes only with a full review of the head, or, over nothing but
    documentation since a full review the head is ahead of, a quick check or
-   no review with a successful check; and
+   no review with a successful check; a skill's `SKILL.md` is what a plugin
+   does, so it counts as code; and
    with none of Sourcery's threads left unanswered; an unresolved thread with
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green

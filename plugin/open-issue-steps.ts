@@ -47,7 +47,8 @@ const APART_MS = 2000;
  */
 const BOARDS_QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    projectsV2(first: 10) {
+    projectsV2(first: 20) {
+      pageInfo { hasNextPage }
       nodes { id title field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } }
     }
   }
@@ -66,11 +67,13 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
     title: string;
     field: { id: string; options: Card["options"] } | null;
   };
-  const boards = (
+  const { pageInfo, nodes } = (
     graphql(gh, BOARDS_QUERY, { owner, name }) as {
-      repository: { projectsV2: { nodes: Board[] } };
+      repository: { projectsV2: { pageInfo: { hasNextPage: boolean }; nodes: Board[] } };
     }
-  ).repository.projectsV2.nodes.filter((board) => board.field !== null);
+  ).repository.projectsV2;
+  if (pageInfo.hasNextPage) throw new Error(`${repository} has more boards than one read holds`);
+  const boards = nodes.filter((board) => board.field !== null);
   if (boards.length !== 1) {
     throw new Error(`${repository} has ${boards.length} boards, so the issue was put on none`);
   }
@@ -126,7 +129,15 @@ export function openIssue(
   const { label, type } = KINDS[issue.kind];
   const labels = [label, ...issue.labels].join(",");
   const create = ["issue", "create", "--repo", repository, "--title", issue.title];
-  const url = ghText(gh, [...create, "--body-file", issue.body, "--label", labels]).trim();
+  let url: string;
+  try {
+    url = ghText(gh, [...create, "--body-file", issue.body, "--label", labels]).trim();
+  } catch (error) {
+    const { message } = error as Error;
+    throw new Error(
+      `${message}; GitHub may have opened it all the same, so look before trying again`
+    );
+  }
   try {
     const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1] ?? Number.NaN);
     if (Number.isNaN(number)) throw new Error("GitHub's CLI answered no issue's address");
@@ -139,8 +150,10 @@ export function openIssue(
       deps.sleep(APART_MS);
       found = cardsOf(gh, repository, number);
     }
-    const card = inBacklog(gh, found.cards[0] ?? addToBoard(gh, repository, found.id));
-    output.out(`On ${card.board} in ${card.status}`);
+    const cards = found.cards.length > 0 ? found.cards : [addToBoard(gh, repository, found.id)];
+    for (const card of cards.map((each) => inBacklog(gh, each))) {
+      output.out(`On ${card.board} in ${card.status}`);
+    }
   } catch (error) {
     const message = `Opened ${url}, but ${(error as Error).message}; finish it there, and do not open it again`;
     throw new OpenedError(message);
@@ -154,7 +167,8 @@ export function openIssue(
  */
 export function runCommand(argv: readonly string[], deps: Deps, output: Output): number {
   const [kind = "", title = "", body = "", ...labels] = argv.slice(2);
-  if (!(kind in KINDS) || title.trim() === "" || body === "") {
+  // Only a Markdown body is sent, so a key or a settings file cannot be published as one.
+  if (!Object.hasOwn(KINDS, kind) || title.trim() === "" || !/\.md$/i.test(body)) {
     output.err(USAGE);
     return 1;
   }

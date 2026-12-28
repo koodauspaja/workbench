@@ -1,7 +1,7 @@
 /**
- * Starts work on an agreed issue: creates its branch from the default branch
- * as GitHub has it, and moves its card through `Ready` to `In Progress`, the
- * branch undone when the card cannot move. The skill has checked the agreement and the start; GitHub's CLI and
+ * Starts work on an agreed issue: moves its card through `Ready` to
+ * `In Progress`, then creates its branch from the default branch as GitHub
+ * has it, the card put back when the branch cannot be made. The skill has checked the agreement and the start; GitHub's CLI and
  * git are passed in, so the tests need neither.
  *
  * decisions/053-plugin.md
@@ -10,8 +10,8 @@
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
 import { runGh, runGit } from "../shared/programs.ts";
-import { cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
-import { cardsOf, type Gh, ghText, repositoryOf, setStatus } from "./github.ts";
+import { type Card, cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
+import { cardsOf, clearStatus, type Gh, ghText, repositoryOf, setStatus } from "./github.ts";
 
 /**
  * What the command runs through, passed in for the tests.
@@ -55,16 +55,30 @@ function checkBranch(deps: Deps, branch: string): void {
   if (deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok) {
     throw new Error(`${branch} exists already`);
   }
+  if (gitText(deps, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`]).trim() !== "") {
+    throw new Error(`${branch} exists already on origin`);
+  }
   if (gitText(deps, ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
     throw new Error("tracked files have changes; commit or stash them first");
   }
 }
 
 /**
+ * Puts `card` back in the status it was read in.
+ *
+ * decisions/053-plugin.md
+ */
+function restore(gh: Gh, card: Card): void {
+  if (card.status === null) clearStatus(gh, card);
+  else setStatus(gh, card, optionOf(card, card.status));
+}
+
+/**
  * Starts `issue` on `branch`. Everything is read and checked before anything
- * changes; then the branch is made, since git can refuse it for reasons no
- * check foresees, and the card moved, the branch undone when a move fails, so
- * the board never shows work started with no branch.
+ * changes; then the card moves and the branch is made, in the workflow's
+ * order. git can refuse a branch for reasons no check foresees, so when a
+ * move or the branch fails, the card goes back where it was, and the board
+ * never shows work started with no branch.
  *
  * decisions/053-plugin.md
  */
@@ -77,24 +91,26 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
   const moves = movesToStart(card.status);
   const options = moves.map((status) => optionOf(card, status));
-  gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+  let moved = false;
   try {
     moves.forEach((status, index) => {
       setStatus(deps.gh, card, options[index] as string);
+      moved = true;
       output.out(`#${issue} on ${card.board}: ${status}`);
     });
+    gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
   } catch (error) {
     const { message } = error as Error;
+    if (!moved) throw error;
+    const was = card.status ?? "no status";
     try {
-      // Tracked files had no changes, so going back cannot lose any.
-      gitText(deps, ["checkout", "--quiet", "-"]);
-      gitText(deps, ["branch", "--quiet", "-D", branch]);
+      restore(deps.gh, card);
     } catch (error_) {
       throw new Error(
-        `${message}, and ${branch} could not be undone: ${(error_ as Error).message}`
+        `${message}, and the card could not go back to ${was}: ${(error_ as Error).message}`
       );
     }
-    throw error;
+    throw new Error(`${message}; the card is back in ${was}`);
   }
   output.out(`On ${branch}, from origin/${main}`);
 }

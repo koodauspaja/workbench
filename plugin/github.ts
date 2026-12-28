@@ -75,7 +75,8 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
       id
-      projectItems(first: 10) {
+      projectItems(first: 20) {
+        pageInfo { hasNextPage }
         nodes {
           id
           fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
@@ -104,10 +105,19 @@ export function cardsOf(gh: Gh, repository: string, issue: number): { id: string
   };
   const found = (
     graphql(gh, CARDS_QUERY, { owner, name, number: issue }) as {
-      repository: { issue: { id: string; projectItems: { nodes: Node[] } } | null };
+      repository: {
+        issue: {
+          id: string;
+          projectItems: { pageInfo: { hasNextPage: boolean }; nodes: Node[] };
+        } | null;
+      };
     }
   ).repository.issue;
   if (found === null) throw new Error(`${repository} has no issue #${issue}`);
+  // A card not read could be the one to move, or make the choice ambiguous.
+  if (found.projectItems.pageInfo.hasNextPage) {
+    throw new Error(`#${issue} is on more boards than one read holds`);
+  }
   const cards = found.projectItems.nodes.flatMap((node): Card[] =>
     node.project.field === null
       ? []
@@ -131,6 +141,23 @@ export function cardsOf(gh: Gh, repository: string, issue: number): { id: string
  * decisions/053-plugin.md
  */
 export function setStatus(gh: Gh, card: Card, option: string): void {
-  const where = ["--id", card.item, "--project-id", card.project, "--field-id", card.field];
-  ghText(gh, ["project", "item-edit", ...where, "--single-select-option-id", option]);
+  ghText(gh, ["project", "item-edit", ...where(card), "--single-select-option-id", option]);
+}
+
+/**
+ * Takes a card's status away, leaving it in none.
+ *
+ * decisions/053-plugin.md
+ */
+export function clearStatus(gh: Gh, card: Card): void {
+  ghText(gh, ["project", "item-edit", ...where(card), "--clear"]);
+}
+
+/**
+ * The arguments naming a card's `Status` field to `gh project item-edit`.
+ *
+ * decisions/053-plugin.md
+ */
+function where(card: Card): string[] {
+  return ["--id", card.item, "--project-id", card.project, "--field-id", card.field];
 }

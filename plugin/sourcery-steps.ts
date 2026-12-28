@@ -100,7 +100,8 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
   const reviewed = lastFullReview(reviews, head);
   let since: Since | undefined;
   if (kind !== "full" && reviewed !== undefined) {
-    const compare = `${base}/compare/${commitId(reviewed)}...${head}`;
+    // With a paging parameter, GitHub lists the comparison's files whole, up to its limit.
+    const compare = `${base}/compare/${commitId(reviewed)}...${head}?per_page=1`;
     const { status, files = [] } = ghJson(gh, ["api", compare]) as {
       status: string;
       files?: { filename: string }[];
@@ -112,6 +113,11 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
       paths: files.map((file) => file.filename),
     };
   }
+  const unanswered = unansweredThreads(gh, repository, pull);
+  // A push while the verdict was read would have it judge a head no longer there.
+  if (ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".head.sha"]).trim() !== head) {
+    throw new Error("the pull request's head moved while it was read; run it again");
+  }
   return {
     pull,
     head,
@@ -119,7 +125,7 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
     check: check === undefined ? undefined : check.conclusion,
     dismissed: dismissedFull(reviews, head),
     since,
-    unanswered: unansweredThreads(gh, repository, pull),
+    unanswered,
   };
 }
 
@@ -153,7 +159,7 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
   }
   // GitHub names an app's login without its `[bot]` in GraphQL.
   const isSourcery = (login: string | undefined) =>
-    login !== undefined && SOURCERY_LOGIN.startsWith(login);
+    login === SOURCERY_LOGIN || `${login}[bot]` === SOURCERY_LOGIN;
   return open.filter((thread) =>
     thread.comments.nodes.every((comment) => isSourcery(comment.author?.login))
   ).length;

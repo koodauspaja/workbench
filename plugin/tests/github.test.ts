@@ -36,6 +36,15 @@ describe("reading GitHub", () => {
     ]);
   });
 
+  it("refuses to choose among cards it could not read whole", () => {
+    const answer = JSON.parse(issueCards("Ready").stdout);
+    answer.data.repository.issue.projectItems.pageInfo.hasNextPage = true;
+    const { gh } = fakeGh([[["graphql"], ok(answer)]]);
+    expect(() => cardsOf(gh, "example/project", 7)).toThrow(
+      "#7 is on more boards than one read holds"
+    );
+  });
+
   it("refuses an issue the repository does not have", () => {
     const { gh } = fakeGh([[["graphql"], ok({ data: { repository: { issue: null } } })]]);
     expect(() => cardsOf(gh, "example/project", 99)).toThrow("example/project has no issue #99");

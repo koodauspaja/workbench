@@ -44,16 +44,33 @@ function deps(rules: Rule[], git: (args: readonly string[]) => Ran = () => ok(""
   return { given, calls, gits };
 }
 
+/**
+ * The last argument of each card edit: the option set, or `--clear`.
+ *
+ * decisions/053-plugin.md
+ */
+const edits = (calls: string[][]) =>
+  calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1));
+
 describe("runCommand", () => {
   it("moves the card through Ready to In Progress, then creates the branch", () => {
     const { given, calls, gits } = deps(repository("Backlog"));
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
-    expect(calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1))).toEqual([
+    expect(calls.find((call) => call[1] === "item-edit")).toEqual([
+      "project",
+      "item-edit",
+      "--id",
+      "C0",
+      "--project-id",
+      "P0",
+      "--field-id",
+      "F1",
+      "--single-select-option-id",
       "R",
-      "IP",
     ]);
-    expect(gits.slice(3)).toEqual([
+    expect(edits(calls)).toEqual(["R", "IP"]);
+    expect(gits.slice(4)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
       ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
     ]);
@@ -96,39 +113,65 @@ describe("runCommand", () => {
     expect(calls).toEqual([]);
   });
 
-  it("undoes the branch when the card cannot move", () => {
-    const rules = repository("Backlog");
-    rules[3] = [["project", "item-edit"], failed("forbidden")];
-    const { given, gits } = deps(rules);
+  it("refuses a branch that exists already on origin", () => {
+    const { given, calls } = deps(repository("Backlog"), (args) =>
+      args[0] === "ls-remote" ? ok("abc\trefs/heads/chore/7-tidy\n") : ok("")
+    );
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
-    expect(output.errs).toEqual(["Could not start #7: gh project item-edit failed: forbidden"]);
-    expect(gits.slice(-3)).toEqual([
-      ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
-      ["checkout", "--quiet", "-"],
-      ["branch", "--quiet", "-D", "chore/7-tidy"],
-    ]);
+    expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already on origin"]);
+    expect(calls).toEqual([]);
   });
 
-  it("says what failed first when the branch cannot be undone either", () => {
-    const rules = repository("Backlog");
-    rules[3] = [["project", "item-edit"], failed("forbidden")];
-    const { given } = deps(rules, (args) => (args[0] === "checkout" ? failed("locked") : ok("")));
-    const output = recorder();
-    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
-    expect(output.errs).toEqual([
-      "Could not start #7: gh project item-edit failed: forbidden, and chore/7-tidy could not be undone: git checkout failed: locked",
-    ]);
-  });
-
-  it("leaves the card where it was when the branch cannot be made", () => {
+  it("puts the card back when the branch cannot be made", () => {
     const { given, calls } = deps(repository("Backlog"), (args) =>
       args[0] === "switch" ? failed("would be overwritten") : ok("")
     );
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
-    expect(output.errs).toEqual(["Could not start #7: git switch failed: would be overwritten"]);
-    expect(calls.filter((call) => call[1] === "item-edit")).toEqual([]);
+    expect(output.errs).toEqual([
+      "Could not start #7: git switch failed: would be overwritten; the card is back in Backlog",
+    ]);
+    expect(edits(calls)).toEqual(["R", "IP", "B"]);
+  });
+
+  it("clears the status of a card that had none when a move fails", () => {
+    const rules = repository(null);
+    rules[3] = [
+      ["project", "item-edit"],
+      [ok("{}"), failed("forbidden"), ok("{}")],
+    ];
+    const { given, calls } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual([
+      "Could not start #7: gh project item-edit failed: forbidden; the card is back in no status",
+    ]);
+    expect(edits(calls)).toEqual(["R", "IP", "--clear"]);
+  });
+
+  it("leaves the card alone when its first move fails", () => {
+    const rules = repository("Ready");
+    rules[3] = [["project", "item-edit"], failed("forbidden")];
+    const { given, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: gh project item-edit failed: forbidden"]);
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
+  });
+
+  it("says what failed first when the card cannot go back either", () => {
+    const rules = repository("Backlog");
+    rules[3] = [
+      ["project", "item-edit"],
+      [ok("{}"), ok("{}"), failed("locked")],
+    ];
+    const { given } = deps(rules, (args) => (args[0] === "switch" ? failed("x") : ok("")));
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual([
+      "Could not start #7: git switch failed: x, and the card could not go back to Backlog: gh project item-edit failed: locked",
+    ]);
   });
 
   it("leaves the card where it was when the fetch fails", () => {

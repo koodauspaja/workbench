@@ -16,7 +16,8 @@ this skill, they hold.
    does not do what it says. Use the project's own definitions where its
    `CLAUDE.md` gives them.
 2. **Its body** comes from the matching template in `.github/ISSUE_TEMPLATE/`,
-   with every section kept, written to a file.
+   with every section kept, written to a `.md` file; the command sends no
+   other kind.
 3. **Its title** follows the project's `CLAUDE.md`, under *Numbering* or
    wherever it names titles. Where it says nothing, a plain sentence saying
    what the work does, in words a reader of the board understands.
@@ -48,9 +49,11 @@ this skill, they hold.
    and the domain labels, sets the Issue Type that pairs with the kind
    (Feature, Task or Bug), and waits for the board's auto-add to put it in
    `Backlog`. When nothing does, it puts it on the repository's one board in
-   `Backlog` itself, and a card the board gave no status it puts in
+   `Backlog` itself, and every card a board gave no status it puts in
    `Backlog`. When anything fails once the issue exists, it says the issue
-   was opened, with its link: finish that one, and never open it again.
+   was opened, with its link: finish that one, and never open it again. When
+   the create itself fails, look at the repository's issues before trying
+   again: GitHub may have opened it all the same.
 3. **Say what it printed**: the issue's link, its type and where it is on the
    board.
 

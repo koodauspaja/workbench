@@ -62,6 +62,7 @@ describe("reviewKind and verdict", () => {
     const since = { commit: BEFORE, ahead: true, complete: true, paths: ["README.md"] };
     const failing: Partial<Judged>[] = [
       { kind: "quick", since: { ...since, paths: ["src/a.ts", "tests/x.md"] } },
+      { kind: "quick", since: { ...since, paths: ["plugin/skills/start/SKILL.md"] } },
       { kind: "quick", since: { ...since, ahead: false } },
       { kind: "quick", since: { ...since, complete: false } },
       { kind: "quick", since: undefined },
@@ -191,8 +192,10 @@ describe("runCommand", () => {
       apiReview(HEAD, null),
       apiReview(HEAD, "fixed", "COMMENTED", "2026-12-28T11:00:00Z", "someone"),
     ];
-    const { code, output } = run(pull(reviews, [], runs));
-    expect(code).toBe(0);
+    const { gh, calls } = fakeGh(pull(reviews, [], runs));
+    const output = recorder();
+    expect(runCommand(["node", "sourcery", "9"], gh, output)).toBe(0);
+    expect(calls.find((call) => call.join(" ").includes("compare/"))?.[1]).toMatch(/\?per_page=1$/);
     expect(output.outs).toContain("Check-run: success.");
     expect(output.outs).toContain("  documentation: docs/a.md");
   });
@@ -202,6 +205,8 @@ describe("runCommand", () => {
       thread(false, ["sourcery-ai"]),
       thread(false, ["sourcery-ai", "someone"]),
       thread(true, [null]),
+      thread(false, ["sourcery-ai[bot]"]),
+      thread(false, ["sourcery"]),
     ];
     const reviews = [
       apiReview(HEAD, FULL, "DISMISSED"),
@@ -209,8 +214,19 @@ describe("runCommand", () => {
     ];
     const { code, output } = run(pull(reviews, threads));
     expect(code).toBe(1);
-    expect(output.errs).toContain("1 of Sourcery's threads are unanswered.");
+    expect(output.errs).toContain("2 of Sourcery's threads are unanswered.");
     expect(output.errs).toContain("A full review of this head was dismissed, and does not count.");
+  });
+
+  it("refuses a verdict on a head that moved while it was read", () => {
+    const rules = pull([apiReview(HEAD, FULL)]);
+    rules[1] = [
+      ["pulls/9", ".head.sha"],
+      [ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
+    ];
+    expect(run(rules).output.errs).toEqual([
+      "Could not read Sourcery's review: the pull request's head moved while it was read; run it again",
+    ]);
   });
 
   it("reads every page of threads", () => {
