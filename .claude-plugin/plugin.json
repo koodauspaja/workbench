@@ -2,6 +2,9 @@
   "name": "workbench",
   "version": "0.0.0",
   "description": "The skills koodauspaja's projects share: starting work, opening an issue, self-review and opening a pull request.",
+  "author": {
+    "name": "koodauspaja"
+  },
   "repository": "https://github.com/koodauspaja/workbench",
   "license": "MIT",
   "skills": "./plugin/skills"

@@ -47,8 +47,9 @@ this skill, they hold.
    node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" <pull request>
    ```
 
-   It passes only with a full review of the head, or the quick check over
-   nothing but documentation since a full review the head is ahead of, and
+   It passes only with a full review of the head, or, over nothing but
+   documentation since a full review the head is ahead of, a quick check or
+   no review with a successful check; and
    with none of Sourcery's threads left unanswered; an unresolved thread with
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green
