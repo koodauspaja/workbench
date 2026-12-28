@@ -8,6 +8,7 @@
 
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
+import { runGit, today } from "../shared/programs.ts";
 import { type Commit, isPreReleaseId, isReleaseCommit } from "./changelog-plan.ts";
 import {
   type PartPlan,
@@ -19,7 +20,6 @@ import {
   report,
   tagPrefixOf,
 } from "./next-version-plan.ts";
-import { runGit, today } from "./programs.ts";
 import { type PartSettings, parseSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
 import { formatVersion } from "./version.ts";
 

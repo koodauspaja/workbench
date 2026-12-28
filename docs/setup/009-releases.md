@@ -13,7 +13,7 @@ GitHub release. The workflow and the tool arrive with the clone.
 | `presets/` | npm `@koodauspaja/presets`; the Renovate preset by tag | `package.json`, and `renovate.json`'s `extends` |
 | `checks/` | npm `@koodauspaja/checks`, built to JavaScript, one command per check | `package.json` |
 | `release/` | npm `@koodauspaja/release`, built to JavaScript, one command per step of a release | `package.json` |
-| `plugin/` | the Claude Code plugin `workbench`, from its first feature | `.claude/settings.json`, by release tag |
+| `plugin/` | the Claude Code plugin `workbench` (setup 010) | `.claude/settings.json`, by release tag |
 
 Release tags are `<name>--v<version>`: `presets--v0.1.0`, `checks--v…`,
 `release--v…`, `workbench--v…`, the shape Claude Code reads a plugin's
@@ -27,7 +27,7 @@ for npm's search, from its first release; each part's tests fail without them.
 |---|---|
 | The workflow | `.github/workflows/release.yml` |
 | The parts, as the release tool reads them | `release-parts.json` |
-| A part's version | its manifest: `presets/package.json`, `checks/package.json`, `release/package.json`, `plugin/.claude-plugin/plugin.json` |
+| A part's version | its manifest: `presets/package.json`, `checks/package.json`, `release/package.json`, `.claude-plugin/plugin.json` |
 
 ---
 
@@ -250,4 +250,4 @@ Renovate preset proposes the next tag:
 
 ## Next
 
-This is the last setup step. New projects start from what these steps built.
+[Setup 010: The plugin](010-plugin.md).

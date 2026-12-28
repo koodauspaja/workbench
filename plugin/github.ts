@@ -1,0 +1,136 @@
+/**
+ * How the plugin's commands read and change GitHub: through GitHub's CLI, from
+ * its absolute path, answering JSON, with the board's cards read from an
+ * issue's side.
+ *
+ * decisions/053-plugin.md
+ */
+
+import type { Ran } from "../shared/process.ts";
+import type { Card } from "./board-plan.ts";
+
+/**
+ * GitHub's CLI, answering what it printed.
+ *
+ * decisions/053-plugin.md
+ */
+export type Gh = (args: readonly string[], input?: string) => Ran;
+
+/**
+ * What the CLI printed for `args`; throws with what it said when it fails.
+ *
+ * decisions/053-plugin.md
+ */
+export function ghText(gh: Gh, args: readonly string[]): string {
+  const ran = gh(args);
+  if (!ran.ok) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${ran.stderr.trim()}`);
+  return ran.stdout;
+}
+
+/**
+ * The CLI's JSON answer to `args`.
+ *
+ * decisions/053-plugin.md
+ */
+export function ghJson(gh: Gh, args: readonly string[]): unknown {
+  return JSON.parse(ghText(gh, args));
+}
+
+/**
+ * A GraphQL query's data, its variables sent as strings and `number` as an
+ * integer.
+ *
+ * decisions/053-plugin.md
+ */
+export function graphql(
+  gh: Gh,
+  query: string,
+  variables: Record<string, string | number>
+): unknown {
+  const args = Object.entries(variables).flatMap(([name, value]) => [
+    typeof value === "number" ? "-F" : "-f",
+    `${name}=${value}`,
+  ]);
+  return (ghJson(gh, ["api", "graphql", "-f", `query=${query}`, ...args]) as { data: unknown })
+    .data;
+}
+
+/**
+ * The repository the command runs in, `owner/name`, as GitHub's CLI resolves
+ * it from the clone.
+ *
+ * decisions/053-plugin.md
+ */
+export function repositoryOf(gh: Gh): string {
+  return ghText(gh, ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim();
+}
+
+/**
+ * An issue's cards with each board's `Status` field: read from the issue's
+ * side, since a board's own item list lags behind a new issue for minutes.
+ *
+ * decisions/053-plugin.md
+ */
+const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      id
+      projectItems(first: 10) {
+        nodes {
+          id
+          fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+          project {
+            id
+            title
+            field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+/**
+ * An issue's node id and its cards.
+ *
+ * decisions/053-plugin.md
+ */
+export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
+  const [owner, name] = repository.split("/") as [string, string];
+  type Node = {
+    id: string;
+    fieldValueByName: { name: string } | null;
+    project: { id: string; title: string; field: { id: string; options: Card["options"] } | null };
+  };
+  const found = (
+    graphql(gh, CARDS_QUERY, { owner, name, number: issue }) as {
+      repository: { issue: { id: string; projectItems: { nodes: Node[] } } | null };
+    }
+  ).repository.issue;
+  if (found === null) throw new Error(`${repository} has no issue #${issue}`);
+  const cards = found.projectItems.nodes.flatMap((node): Card[] =>
+    node.project.field === null
+      ? []
+      : [
+          {
+            item: node.id,
+            project: node.project.id,
+            board: node.project.title,
+            status: node.fieldValueByName?.name ?? null,
+            field: node.project.field.id,
+            options: node.project.field.options,
+          },
+        ]
+  );
+  return { id: found.id, cards };
+}
+
+/**
+ * Puts a card in the status whose option id is `option`.
+ *
+ * decisions/053-plugin.md
+ */
+export function setStatus(gh: Gh, card: Card, option: string): void {
+  const where = ["--id", card.item, "--project-id", card.project, "--field-id", card.field];
+  ghText(gh, ["project", "item-edit", ...where, "--single-select-option-id", option]);
+}

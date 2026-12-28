@@ -1,0 +1,169 @@
+/**
+ * Reads what Sourcery said about a pull request's head, and prints whether it
+ * is enough to hand it to a human. GitHub's CLI is passed in, so the tests
+ * need none.
+ *
+ * decisions/053-plugin.md
+ */
+
+import { type Output, processOutput } from "../shared/command.ts";
+import { runGh } from "../shared/programs.ts";
+import { type Gh, ghJson, ghText, graphql, repositoryOf } from "./github.ts";
+import {
+  COMPARISON_FILE_LIMIT,
+  dismissedFull,
+  headReview,
+  type Judged,
+  lastFullReview,
+  type Review,
+  type Since,
+  SOURCERY_APP,
+  SOURCERY_LOGIN,
+  verdict,
+} from "./sourcery-plan.ts";
+
+/**
+ * How to run the command.
+ *
+ * decisions/053-plugin.md
+ */
+export const USAGE = "Usage: node sourcery.ts <pull request>";
+
+/**
+ * Every item of a paged list, one JSON value a line, as `--jq '.[]'` prints it.
+ *
+ * decisions/053-plugin.md
+ */
+function lines(gh: Gh, path: string, jq: string): unknown[] {
+  return ghText(gh, ["api", "--paginate", path, "--jq", jq])
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as unknown);
+}
+
+/**
+ * A commit id as a path segment; an answer that is not one must not choose the
+ * next request.
+ *
+ * decisions/053-plugin.md
+ */
+function commitId(text: string): string {
+  if (!/^[0-9a-f]{40}$/.test(text))
+    throw new Error(`GitHub named a commit that is not one: ${text}`);
+  return text;
+}
+
+/**
+ * Sourcery's threads that are neither resolved nor answered by anyone else.
+ *
+ * decisions/053-plugin.md
+ */
+const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100) { nodes { isResolved comments(first: 50) { nodes { author { login } } } } }
+    }
+  }
+}`;
+
+/**
+ * Reads everything the verdict is made from.
+ *
+ * decisions/053-plugin.md
+ */
+export function judge(gh: Gh, repository: string, pull: number): Judged {
+  const base = `repos/${repository}`;
+  const head = commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".head.sha"]).trim());
+  type ApiReview = {
+    user: { login: string } | null;
+    commit_id: string;
+    state: string;
+    body: string | null;
+    submitted_at: string;
+  };
+  const reviews: Review[] = (lines(gh, `${base}/pulls/${pull}/reviews`, ".[]") as ApiReview[]).map(
+    (row) => ({
+      author: row.user?.login ?? "",
+      commit: row.commit_id,
+      body: row.body ?? "",
+      submittedAt: row.submitted_at,
+      dismissed: row.state === "DISMISSED",
+    })
+  );
+  type ApiRun = { id: number; app: { slug: string } | null; conclusion: string | null };
+  const runs = lines(gh, `${base}/commits/${head}/check-runs`, ".check_runs[]") as ApiRun[];
+  const check = runs.filter((run) => run.app?.slug === SOURCERY_APP).sort((a, b) => b.id - a.id)[0];
+  const kind = headReview(reviews, head) ?? "nothing";
+  const reviewed = lastFullReview(reviews, head);
+  let since: Since | undefined;
+  if (kind !== "full" && reviewed !== undefined) {
+    const compare = `${base}/compare/${commitId(reviewed)}...${head}`;
+    const { status, files = [] } = ghJson(gh, ["api", compare]) as {
+      status: string;
+      files?: { filename: string }[];
+    };
+    since = {
+      commit: reviewed,
+      ahead: status === "ahead",
+      complete: files.length < COMPARISON_FILE_LIMIT,
+      paths: files.map((file) => file.filename),
+    };
+  }
+  const [owner, name] = repository.split("/") as [string, string];
+  type Thread = {
+    isResolved: boolean;
+    comments: { nodes: { author: { login: string } | null }[] };
+  };
+  const threads = (
+    graphql(gh, THREADS_QUERY, { owner, name, number: pull }) as {
+      repository: { pullRequest: { reviewThreads: { nodes: Thread[] } } };
+    }
+  ).repository.pullRequest.reviewThreads.nodes;
+  // GitHub names an app's login without its `[bot]` in GraphQL.
+  const isSourcery = (login: string | undefined) =>
+    login !== undefined && SOURCERY_LOGIN.startsWith(login);
+  const unanswered = threads.filter(
+    (thread) =>
+      !thread.isResolved &&
+      thread.comments.nodes.every((comment) => isSourcery(comment.author?.login))
+  ).length;
+  return {
+    pull,
+    head,
+    kind,
+    check: check === undefined ? undefined : check.conclusion,
+    dismissed: dismissedFull(reviews, head),
+    since,
+    unanswered,
+  };
+}
+
+/**
+ * The command: arguments in, the verdict printed, an exit code out.
+ *
+ * decisions/053-plugin.md
+ */
+export function runCommand(argv: readonly string[], gh: Gh, output: Output): number {
+  const [pull = "", ...rest] = argv.slice(2);
+  if (!/^[1-9]\d*$/.test(pull) || rest.length > 0) {
+    output.err(USAGE);
+    return 1;
+  }
+  try {
+    const { passed, lines: printed } = verdict(judge(gh, repositoryOf(gh), Number(pull)));
+    for (const line of printed) (passed ? output.out : output.err)(line);
+    return passed ? 0 : 1;
+  } catch (error) {
+    output.err(`Could not read Sourcery's review: ${(error as Error).message}`);
+    return 1;
+  }
+}
+
+/**
+ * Runs the command on this process's arguments and streams.
+ *
+ * decisions/053-plugin.md
+ */
+export function startCommand(): Promise<number> {
+  return Promise.resolve(runCommand(process.argv, runGh, processOutput()));
+}

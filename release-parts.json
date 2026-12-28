@@ -15,8 +15,9 @@
     },
     {
       "folder": "plugin",
-      "manifest": "plugin/.claude-plugin/plugin.json",
-      "exclude": ["plugin/tests"]
+      "manifest": ".claude-plugin/plugin.json",
+      "paths": ["plugin", "shared", ".claude-plugin"],
+      "exclude": ["plugin/tests", "shared/tests"]
     }
   ]
 }

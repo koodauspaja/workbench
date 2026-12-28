@@ -1,0 +1,101 @@
+/**
+ * Starting work: the card through `Ready` to `In Progress`, then the branch,
+ * with GitHub's CLI and git stood in for.
+ *
+ * decisions/053-plugin.md
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Ran } from "../../shared/process.ts";
+import { type Deps, defaultDeps, runCommand, startCommand, USAGE } from "../start-work-steps.ts";
+import { failed, fakeGh, issueCards, ok, type Rule, recorder } from "./gh.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/**
+ * The rules of a repository whose issue #7 has a card in `status`.
+ *
+ * decisions/053-plugin.md
+ */
+const repository = (status: string | null): Rule[] => [
+  [["repo", "nameWithOwner"], ok("example/project\n")],
+  [["defaultBranchRef"], ok("main\n")],
+  [["graphql", "projectItems"], issueCards(status)],
+  [["project", "item-edit"], ok("{}")],
+];
+
+/**
+ * Dependencies on `rules`, with git answering from `git`, a success by default.
+ *
+ * decisions/053-plugin.md
+ */
+function deps(rules: Rule[], git: (args: readonly string[]) => Ran = () => ok("")) {
+  const { gh, calls } = fakeGh(rules);
+  const gits: string[][] = [];
+  const given: Deps = {
+    gh,
+    git: (args) => {
+      gits.push([...args]);
+      return args[0] === "rev-parse" ? failed("") : git(args);
+    },
+  };
+  return { given, calls, gits };
+}
+
+describe("runCommand", () => {
+  it("moves the card through Ready to In Progress, then creates the branch", () => {
+    const { given, calls, gits } = deps(repository("Backlog"));
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+    expect(calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1))).toEqual([
+      "R",
+      "IP",
+    ]);
+    expect(gits.slice(1)).toEqual([
+      ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
+      ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
+    ]);
+    expect(output.outs).toEqual([
+      "#7 on Board 0: Ready",
+      "#7 on Board 0: In Progress",
+      "On chore/7-tidy, from origin/main",
+    ]);
+  });
+
+  it("refuses a branch that exists already before moving anything", () => {
+    const { gh, calls } = fakeGh(repository("Ready"));
+    const output = recorder();
+    const given: Deps = { gh, git: () => ok("") };
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
+    expect(calls).toEqual([]);
+  });
+
+  it("says why git failed", () => {
+    const { given } = deps(repository("In Progress"), () => failed("offline"));
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: git fetch failed: offline"]);
+  });
+
+  it.each([[[]], [["x", "b"]], [["7", "-b"]], [["7", "b", "c"]]])(
+    "prints its usage for %j",
+    (args) => {
+      const output = recorder();
+      expect(runCommand(["node", "start-work", ...args], deps([]).given, output)).toBe(1);
+      expect(output.errs).toEqual([USAGE]);
+    }
+  );
+});
+
+describe("the defaults", () => {
+  it("runs GitHub's CLI and git, and runs on this process's arguments", async () => {
+    expect(defaultDeps.git(["--version"]).stdout).toMatch(/^git version/);
+    vi.spyOn(process, "argv", "get").mockReturnValue(["node", "start-work"]);
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    expect(await startCommand()).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});

@@ -1,0 +1,219 @@
+/**
+ * Whether Sourcery's review of a pull request's head is enough: its kinds of
+ * review, documentation since a full review, a dismissed review, unanswered
+ * threads, and the command around them, with GitHub's CLI stood in for.
+ *
+ * decisions/053-plugin.md
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type Judged, reviewKind, SOURCERY_LOGIN, verdict } from "../sourcery-plan.ts";
+import { runCommand, startCommand, USAGE } from "../sourcery-steps.ts";
+import { fakeGh, ok, type Rule, recorder } from "./gh.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const HEAD = "b".repeat(40);
+const BEFORE = "a".repeat(40);
+const FULL = "Hey - I've reviewed your changes and they look great!";
+const QUICK = "### Sourcery assessment\n\n**Approved.**";
+
+/**
+ * A judgement of a full review with nothing else wrong, `more` changed.
+ *
+ * decisions/053-plugin.md
+ */
+const judged = (more: Partial<Judged>): Judged => ({
+  pull: 9,
+  head: HEAD,
+  kind: "full",
+  check: "success",
+  dismissed: false,
+  since: undefined,
+  unanswered: 0,
+  ...more,
+});
+
+describe("reviewKind and verdict", () => {
+  it.each([
+    [FULL, "full"],
+    [QUICK, "quick"],
+    ["Sorry, this pull request has used its review budget", "budget"],
+    ["**Sorry @x, this pull request is too large to review**", "skip"],
+    ["Something else", undefined],
+  ])("reads %j as %s", (body, kind) => {
+    expect(reviewKind(body)).toBe(kind);
+  });
+
+  it("passes a full review, and the quick check over documentation since one", () => {
+    expect(verdict(judged({})).lines).toEqual([
+      `#9 at bbbbbbb: full review.`,
+      "Check-run: success.",
+      "Enough to hand off.",
+    ]);
+    const docs = { commit: BEFORE, ahead: true, complete: true, paths: ["README.md"] };
+    expect(verdict(judged({ kind: "quick", since: docs })).passed).toBe(true);
+    expect(verdict(judged({ kind: "nothing", since: docs })).passed).toBe(true);
+  });
+
+  it("fails code, a rebase, a long list, silence beside no green run, a refusal and unanswered threads", () => {
+    const since = { commit: BEFORE, ahead: true, complete: true, paths: ["README.md"] };
+    const failing: Partial<Judged>[] = [
+      { kind: "quick", since: { ...since, paths: ["src/a.ts", "tests/x.md"] } },
+      { kind: "quick", since: { ...since, ahead: false } },
+      { kind: "quick", since: { ...since, complete: false } },
+      { kind: "quick", since: undefined },
+      { kind: "nothing", since, check: null },
+      { kind: "nothing", since, dismissed: true },
+      { kind: "budget" },
+      { kind: "skip", check: undefined },
+      { unanswered: 2 },
+    ];
+    expect(failing.map((more) => verdict(judged(more)).passed)).toEqual(failing.map(() => false));
+    expect(
+      verdict(
+        judged({
+          kind: "quick",
+          since: { ...since, ahead: false, complete: false, paths: ["a.ts"] },
+        })
+      ).lines
+    ).toContain("Changed since the full review of aaaaaaa, rebased since, and possibly more:");
+    expect(verdict(judged({ kind: "quick" })).lines).toContain("No full review came before it.");
+    expect(
+      verdict(judged({ kind: "nothing", check: null, dismissed: true, unanswered: 1 })).lines
+    ).toEqual([
+      "#9 at bbbbbbb: no review.",
+      "Check-run: running.",
+      "A full review of this head was dismissed, and does not count.",
+      "No full review came before it.",
+      "1 of Sourcery's threads are unanswered.",
+      "Not enough to hand off: it needs a full review, every thread answered.",
+    ]);
+  });
+});
+
+/**
+ * A review as GitHub's API lists it.
+ *
+ * decisions/053-plugin.md
+ */
+const apiReview = (
+  commit: string,
+  body: string | null,
+  state = "COMMENTED",
+  at = "2026-12-28T10:00:00Z",
+  login: string | null = SOURCERY_LOGIN
+) =>
+  JSON.stringify({
+    user: login === null ? null : { login },
+    commit_id: commit,
+    state,
+    body,
+    submitted_at: at,
+  });
+
+/**
+ * The rules of pull request #9 at `HEAD` with `reviews`, Sourcery's runs, and
+ * `threads`.
+ *
+ * decisions/053-plugin.md
+ */
+function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []): Rule[] {
+  return [
+    [["repo", "nameWithOwner"], ok("example/project\n")],
+    [["pulls/9", ".head.sha"], ok(`${HEAD}\n`)],
+    [["pulls/9/reviews"], ok(reviews.join("\n"))],
+    [["check-runs"], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
+    [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
+    [
+      ["reviewThreads"],
+      ok({ data: { repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }),
+    ],
+  ];
+}
+
+/**
+ * Runs the command on `rules` with `args`.
+ *
+ * decisions/053-plugin.md
+ */
+function run(rules: Rule[], args = ["9"]) {
+  const { gh } = fakeGh(rules);
+  const output = recorder();
+  return { code: runCommand(["node", "sourcery", ...args], gh, output), output };
+}
+
+describe("runCommand", () => {
+  it("passes a full review of the head", () => {
+    const { code, output } = run(pull([apiReview(HEAD, FULL), apiReview(HEAD, "")]));
+    expect([code, output.outs.at(-1)]).toEqual([0, "Enough to hand off."]);
+  });
+
+  it("passes the quick check over documentation since the last full review, and reads Sourcery's latest run", () => {
+    const runs = [
+      { id: 1, app: { slug: "sourcery-ai" }, conclusion: "failure" },
+      { id: 2, app: { slug: "sourcery-ai" }, conclusion: "success" },
+      { id: 3, app: null, conclusion: "failure" },
+    ];
+    const reviews = [
+      apiReview("c".repeat(40), FULL, "DISMISSED", "2026-12-27T09:00:00Z"),
+      apiReview(BEFORE, FULL, "DISMISSED"),
+      apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
+      apiReview(HEAD, QUICK),
+      apiReview(HEAD, null),
+      apiReview(HEAD, "fixed", "COMMENTED", "2026-12-28T11:00:00Z", "someone"),
+    ];
+    const { code, output } = run(pull(reviews, [], runs));
+    expect(code).toBe(0);
+    expect(output.outs).toContain("Check-run: success.");
+    expect(output.outs).toContain("  documentation: docs/a.md");
+  });
+
+  it("fails while one of Sourcery's threads has no answer, and a dismissed full review counts for nothing", () => {
+    const threads = [
+      { isResolved: false, comments: { nodes: [{ author: { login: "sourcery-ai" } }] } },
+      {
+        isResolved: false,
+        comments: {
+          nodes: [{ author: { login: "sourcery-ai" } }, { author: { login: "someone" } }],
+        },
+      },
+      { isResolved: true, comments: { nodes: [{ author: null }] } },
+    ];
+    const reviews = [
+      apiReview(HEAD, FULL, "DISMISSED"),
+      apiReview(HEAD, FULL, "COMMENTED", "2026-12-28T09:00:00Z", null),
+    ];
+    const { code, output } = run(pull(reviews, threads));
+    expect(code).toBe(1);
+    expect(output.errs).toContain("1 of Sourcery's threads are unanswered.");
+    expect(output.errs).toContain("A full review of this head was dismissed, and does not count.");
+  });
+
+  it("refuses a review in no known shape, and a commit id that is none", () => {
+    expect(run(pull([apiReview(HEAD, "Hello")])).output.errs).toEqual([
+      "Could not read Sourcery's review: Sourcery's review is in no known shape: Hello",
+    ]);
+    const rules = pull([]);
+    rules[1] = [["pulls/9", ".head.sha"], ok("not-a-commit\n")];
+    expect(run(rules).output.errs).toEqual([
+      "Could not read Sourcery's review: GitHub named a commit that is not one: not-a-commit",
+    ]);
+    const missing = pull([]);
+    missing.splice(2, 1);
+    expect(run(missing).code).toBe(1);
+  });
+
+  it.each([[[]], [["x"]], [["9", "10"]]])("prints its usage for %j", (args) => {
+    expect(run([], args).output.errs).toEqual([USAGE]);
+  });
+
+  it("runs on this process's arguments", async () => {
+    vi.spyOn(process, "argv", "get").mockReturnValue(["node", "sourcery"]);
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    expect(await startCommand()).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(`${USAGE}\n`);
+  });
+});

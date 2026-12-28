@@ -14,8 +14,10 @@ the checks as
 [`@koodauspaja/checks`](https://www.npmjs.com/package/@koodauspaja/checks),
 and the release tool as
 [`@koodauspaja/release`](https://www.npmjs.com/package/@koodauspaja/release);
-the plugin is released with its first feature. How a project uses each part:
-its README, and [`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6.
+the plugin `workbench`, in the marketplace `koodauspaja`, by its release tag.
+How a project uses each part: its README,
+[`docs/setup/009-releases.md`](docs/setup/009-releases.md), Step 6, and for the
+plugin [`docs/setup/010-plugin.md`](docs/setup/010-plugin.md).
 
 ---
 

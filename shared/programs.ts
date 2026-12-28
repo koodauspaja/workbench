@@ -1,13 +1,15 @@
 /**
- * The programs the release commands run, each from its absolute path, and
- * today's date: what the commands use when the tests pass nothing else.
+ * The programs the release commands and the plugin's commands run, each from
+ * its absolute path, and today's date: what they use when the tests pass
+ * nothing else.
  *
  * decisions/027-release-tool.md
+ * decisions/053-plugin.md
  */
 
 import { tmpdir } from "node:os";
-import { ghPath, gitPath, npmPath } from "../shared/executable.ts";
-import { type Ran, runFile } from "../shared/process.ts";
+import { ghPath, gitPath, npmPath } from "./executable.ts";
+import { type Ran, runFile } from "./process.ts";
 
 /**
  * A program found at `binary`, or a failure saying that `name` was not found.

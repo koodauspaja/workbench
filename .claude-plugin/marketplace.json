@@ -1,0 +1,11 @@
+{
+  "name": "koodauspaja",
+  "owner": { "name": "koodauspaja" },
+  "plugins": [
+    {
+      "name": "workbench",
+      "source": "./",
+      "description": "The skills koodauspaja's projects share: starting work, opening an issue, self-review and opening a pull request."
+    }
+  ]
+}
