@@ -44,16 +44,13 @@ function reached(files: string[]): string[] {
   const found = new Set<string>();
   const queue = [...files];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    // `from "…"`, `import "…"` and `import("…")`, in either quotes, on lines that are no comment.
+    // `from`, `import`, `import()` and `require()`, in any quotes, with comments taken out first.
     const code = readFileSync(join(root, file), "utf8")
-      .split("\n")
-      .filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line))
-      .join("\n");
-    const imports = /\bfrom\s*["'](\.[^"']+)["']|\bimport\s*(?:\(\s*)?["'](\.[^"']+)["']/g;
-    for (const [, from, imported] of code.matchAll(imports)) {
-      const path = slashed(
-        relative(root, resolve(root, dirname(file), (from ?? imported) as string))
-      );
+      .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+      .replaceAll(/(^|\s)\/\/.*$/gm, "$1");
+    const imports = /\b(?:from|import\s*\(?|require\s*\()\s*["'`](\.[^"'`]+)["'`]/g;
+    for (const [, target] of code.matchAll(imports)) {
+      const path = slashed(relative(root, resolve(root, dirname(file), target as string)));
       if (path.startsWith("shared/") && !found.has(path)) queue.push(path);
       if (path.startsWith("shared/")) found.add(path);
     }
