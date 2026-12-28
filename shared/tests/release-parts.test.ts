@@ -45,9 +45,11 @@ function reached(files: string[]): string[] {
   const queue = [...files];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
     // `from`, `import`, `import()` and `require()`, in any quotes, with comments taken out first.
-    const code = readFileSync(join(root, file), "utf8")
-      .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-      .replaceAll(/(^|\s)\/\/.*$/gm, "$1");
+    // One pass, so whichever comment starts first wins: `// a/*b` is a line comment.
+    const code = readFileSync(join(root, file), "utf8").replaceAll(
+      /\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm,
+      "$1"
+    );
     const imports = /\b(?:from|import\s*\(?|require\s*\()\s*["'`](\.[^"'`]+)["'`]/g;
     for (const [, target] of code.matchAll(imports)) {
       const path = slashed(relative(root, resolve(root, dirname(file), target as string)));
