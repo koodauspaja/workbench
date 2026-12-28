@@ -32,7 +32,7 @@ plugin [`docs/setup/010-plugin.md`](docs/setup/010-plugin.md).
 
 Each part carries its own version and changelog, so a change to a skill's
 wording does not make a project update its checks. `shared/` holds the code the
-checks and the release tool both build in; each counts its changes.
+parts share; a part counts changes only to the shared files its code reaches.
 
 ---
 

@@ -5,19 +5,38 @@
     { "folder": "presets", "exclude": ["presets/tests"] },
     {
       "folder": "checks",
-      "paths": ["checks", "shared"],
-      "exclude": ["checks/tests", "shared/tests"]
+      "paths": [
+        "checks",
+        "shared/command.ts",
+        "shared/executable.ts",
+        "shared/github.ts",
+        "shared/http.ts"
+      ],
+      "exclude": ["checks/tests"]
     },
     {
       "folder": "release",
-      "paths": ["release", "shared"],
-      "exclude": ["release/tests", "shared/tests"]
+      "paths": [
+        "release",
+        "shared/command.ts",
+        "shared/executable.ts",
+        "shared/process.ts",
+        "shared/programs.ts"
+      ],
+      "exclude": ["release/tests"]
     },
     {
       "folder": "plugin",
       "manifest": ".claude-plugin/plugin.json",
-      "paths": ["plugin", "shared", ".claude-plugin"],
-      "exclude": ["plugin/tests", "shared/tests"]
+      "paths": [
+        "plugin",
+        "shared/command.ts",
+        "shared/executable.ts",
+        "shared/process.ts",
+        "shared/programs.ts",
+        ".claude-plugin"
+      ],
+      "exclude": ["plugin/tests"]
     }
   ]
 }

@@ -34,9 +34,10 @@ which Claude Code fills in with the plugin's folder, and lists it in its
 ## Step 2 — Its release
 
 The plugin is the fourth part in `release-parts.json`: its manifest is
-`.claude-plugin/plugin.json`, its paths `plugin/`, `shared/` and
-`.claude-plugin/`, its tests left out. It starts at the placeholder `0.0.0`, so
-the first release pull request after it changes raises it to 0.1.0, and the
+`.claude-plugin/plugin.json`, its paths `plugin/`, the shared files its
+commands reach, and `.claude-plugin/`, its tests left out. It starts at the
+placeholder `0.0.0`, so the first release pull request after it changes
+raises it to 0.1.0, and the
 release tags it `workbench--v0.1.0` with its GitHub release. Nothing goes to
 npm: a project's Claude Code fetches the plugin from the tag.
 
