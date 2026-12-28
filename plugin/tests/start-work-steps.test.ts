@@ -81,6 +81,21 @@ describe("runCommand", () => {
     ]);
   });
 
+  it("resumes on its own branch with the edits made there, and refuses edits from another", () => {
+    const resumed = (current: string) => {
+      const { gh } = fakeGh(repository("In Progress"));
+      const answers: Record<string, string> = { branch: `${current}\n`, status: " M a.ts\n" };
+      const given: Deps = { gh, git: (args) => ok(answers[args[0] as string] ?? "") };
+      const output = recorder();
+      return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output.errs];
+    };
+    expect(resumed("chore/7-tidy")).toEqual([0, []]);
+    expect(resumed("main")).toEqual([
+      1,
+      ["Could not start #7: tracked files have changes; commit or stash them first"],
+    ]);
+  });
+
   it("refuses a branch that exists already while the card is not in In Progress", () => {
     const { gh, calls } = fakeGh(repository("Ready"));
     const output = recorder();
@@ -95,7 +110,13 @@ describe("runCommand", () => {
   it("says a start that finished is started, and switches to its branch", () => {
     const { gh, calls } = fakeGh(repository("In Progress"));
     const gits: string[][] = [];
-    const given: Deps = { gh, git: (args) => (gits.push([...args]), ok("")) };
+    const given: Deps = {
+      gh,
+      git: (args) => {
+        gits.push([...args]);
+        return ok("");
+      },
+    };
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
     expect(output.outs).toEqual([

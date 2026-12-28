@@ -92,16 +92,34 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
 }`;
 
 /**
- * Text GitHub supplies, such as a file or board name, with its control
- * characters written out, so printing it cannot move or recolour a terminal.
+ * Text GitHub supplies, such as a file, board or status name, with what a
+ * terminal would act on or hide written out, backslashes included, so it
+ * prints as it is.
  *
  * decisions/057-plugin-tightening.md
  */
 export function printable(text: string): string {
-  return text.replaceAll(
-    /\p{Cc}/gu,
-    (char) => `\\u{${(char.codePointAt(0) as number).toString(16)}}`
+  return text.replaceAll(/[\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) =>
+    char === "\\" ? "\\\\" : `\\u{${(char.codePointAt(0) as number).toString(16)}}`
   );
+}
+
+/**
+ * A status's options with their names made printable.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+export function printableOptions(options: Card["options"]): Card["options"] {
+  return options.map((option) => ({ ...option, name: printable(option.name) }));
+}
+
+/**
+ * A name made printable, or null when there is none.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+function nameOrNull(name: string | undefined): string | null {
+  return name === undefined ? null : printable(name);
 }
 
 /**
@@ -139,9 +157,9 @@ export function cardsOf(gh: Gh, repository: string, issue: number): { id: string
             item: node.id,
             project: node.project.id,
             board: printable(node.project.title),
-            status: node.fieldValueByName?.name ?? null,
+            status: nameOrNull(node.fieldValueByName?.name),
             field: node.project.field.id,
-            options: node.project.field.options,
+            options: printableOptions(node.project.field.options),
           },
         ]
   );

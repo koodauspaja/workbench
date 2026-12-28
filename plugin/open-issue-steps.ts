@@ -9,7 +9,16 @@
 import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
 import { type Card, KINDS, type Kind, optionOf } from "./board-plan.ts";
-import { cardsOf, type Gh, ghText, graphql, printable, repositoryOf, setStatus } from "./github.ts";
+import {
+  cardsOf,
+  type Gh,
+  ghText,
+  graphql,
+  printable,
+  printableOptions,
+  repositoryOf,
+  setStatus,
+} from "./github.ts";
 
 /**
  * What the command runs through, passed in for the tests.
@@ -80,7 +89,8 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
   const field = board.field as NonNullable<Board["field"]>;
   // Refused before the card is added, so a refusal leaves the board as it was.
   if (!field.options.some((option) => option.name === "Backlog")) {
-    throw new Error(`the board ${board.title} has no status Backlog, so the issue was put on none`);
+    const title = printable(board.title);
+    throw new Error(`the board ${title} has no status Backlog, so the issue was put on none`);
   }
   const mutation = `mutation($project: ID!, $content: ID!) {
     addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
@@ -94,7 +104,7 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
     board: printable(board.title),
     status: null,
     field: field.id,
-    options: field.options,
+    options: printableOptions(field.options),
   };
 }
 

@@ -51,8 +51,10 @@ function checkBranch(deps: Deps, branch: string): boolean {
   if (!deps.git(["check-ref-format", "--branch", branch]).ok) {
     throw new Error(`git takes no branch named ${branch}`);
   }
-  const here = deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok;
   const ref = `refs/heads/${branch}`;
+  const here = deps.git(["rev-parse", "--verify", "--quiet", ref]).ok;
+  // On the branch already, edits are the work itself, and nothing moves them.
+  if (here && gitText(deps, ["branch", "--show-current"]).trim() === branch) return true;
   if (!here && gitText(deps, ["ls-remote", "--heads", "origin", ref]).trim() !== "") {
     throw new Error(`${branch} exists already on origin`);
   }
