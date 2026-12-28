@@ -1,8 +1,7 @@
 /**
- * Opens an issue with its kind's label, sets the Issue Type that pairs with
- * it, and sees it onto the board in `Backlog`: the board's own auto-add when it
- * has one, or the repository's one board when it has not. GitHub's CLI is
- * passed in, so the tests need none.
+ * Opens an issue with its kind's label and the Issue Type that pairs with it,
+ * and sees it onto a board in `Backlog`, by the board's auto-add or onto the
+ * repository's one board. GitHub's CLI is passed in, for the tests.
  *
  * decisions/053-plugin.md
  */

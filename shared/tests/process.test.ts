@@ -39,6 +39,14 @@ describe("runFile", () => {
     expect(ran.stdout).toBe(`in|${folder}|yes|true`);
   });
 
+  it("stops a program that takes longer than it may, saying so", () => {
+    expect(node("setTimeout(() => {}, 10000)", { timeoutMs: 200 })).toEqual({
+      ok: false,
+      stdout: "",
+      stderr: "stopped after 0.2 seconds with no answer",
+    });
+  });
+
   it("answers a program that cannot be started as a failure, saying why", () => {
     expect(runFile("/no/such/program", [])).toEqual({
       ok: false,

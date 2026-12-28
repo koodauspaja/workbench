@@ -104,13 +104,14 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
     const compare = `${base}/compare/${commitId(reviewed)}...${head}?per_page=1`;
     const { status, files = [] } = ghJson(gh, ["api", compare]) as {
       status: string;
-      files?: { filename: string }[];
+      files?: { filename: string; previous_filename?: string }[];
     };
     since = {
       commit: reviewed,
       ahead: status === "ahead",
       complete: files.length < COMPARISON_FILE_LIMIT,
-      paths: files.map((file) => file.filename),
+      // A renamed file is judged by its old path too: code renamed to Markdown is still code.
+      paths: files.flatMap((file) => [file.previous_filename ?? [], file.filename].flat()),
     };
   }
   const unanswered = unansweredThreads(gh, repository, pull);
@@ -151,7 +152,11 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
       }
     ).repository.pullRequest.reviewThreads;
     threads.push(...page.nodes);
-    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    const { hasNextPage, endCursor } = page.pageInfo;
+    if (hasNextPage && endCursor === null) {
+      throw new Error("GitHub said more threads follow but not where; read them on GitHub");
+    }
+    after = hasNextPage ? endCursor : null;
   } while (after !== null);
   const open = threads.filter((thread) => !thread.isResolved);
   if (open.some((thread) => thread.comments.pageInfo.hasNextPage)) {

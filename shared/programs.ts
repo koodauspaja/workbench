@@ -35,13 +35,25 @@ export function runGit(args: readonly string[], input?: string, env?: Record<str
 }
 
 /**
- * Runs GitHub's CLI, with text on its input.
+ * How long a call of GitHub's CLI may take: one answers in seconds, so one
+ * that stalls fails rather than holding its command for ever.
+ *
+ * decisions/053-plugin.md
+ */
+export const GH_TIMEOUT_MS = 60_000;
+
+/**
+ * Runs GitHub's CLI, with text on its input, stopped after `GH_TIMEOUT_MS`.
  *
  * decisions/027-release-tool.md
+ * decisions/053-plugin.md
  */
 export function runGh(args: readonly string[], input?: string): Ran {
   return found(ghPath(), "GitHub's CLI, gh,", (binary) =>
-    runFile(binary, args, input === undefined ? {} : { input })
+    runFile(binary, args, {
+      timeoutMs: GH_TIMEOUT_MS,
+      ...(input === undefined ? {} : { input }),
+    })
   );
 }
 

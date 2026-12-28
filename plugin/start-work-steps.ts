@@ -1,8 +1,7 @@
 /**
- * Starts work on an agreed issue: moves its card through `Ready` to
- * `In Progress`, then creates its branch from the default branch as GitHub
- * has it, the card put back when the branch cannot be made. The skill has checked the agreement and the start; GitHub's CLI and
- * git are passed in, so the tests need neither.
+ * Starts work on an issue a human agreed and started: its card through `Ready`
+ * to `In Progress`, then its branch from the default branch as GitHub has it.
+ * GitHub's CLI and git are passed in, for the tests.
  *
  * decisions/053-plugin.md
  */
@@ -74,11 +73,9 @@ function restore(gh: Gh, card: Card): void {
 }
 
 /**
- * Starts `issue` on `branch`. Everything is read and checked before anything
- * changes; then the card moves and the branch is made, in the workflow's
- * order. git can refuse a branch for reasons no check foresees, so when a
- * move or the branch fails, the card goes back where it was, and the board
- * never shows work started with no branch.
+ * Starts `issue` on `branch`: everything read and checked before anything
+ * changes, then the card moved and the branch made, in the workflow's order,
+ * and the card put back when either fails.
  *
  * decisions/053-plugin.md
  */

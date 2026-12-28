@@ -1,8 +1,6 @@
 /**
  * Whether Sourcery's review of a pull request's head is enough to hand it to a
- * human: a full review of the head, or the quick check over nothing but
- * documentation since a full review, with no thread of Sourcery's left
- * unanswered. Pure; the steps read GitHub.
+ * human, and the verdict as a person reads it. Pure: the steps read GitHub.
  *
  * decisions/053-plugin.md
  */

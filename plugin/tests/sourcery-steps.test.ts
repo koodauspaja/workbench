@@ -230,6 +230,32 @@ describe("runCommand", () => {
     ]);
   });
 
+  it("judges a renamed file by its old path too", () => {
+    const reviews = [
+      apiReview(BEFORE, FULL),
+      apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
+    ];
+    const rules = pull(reviews);
+    rules[4] = [
+      ["compare/"],
+      ok({ status: "ahead", files: [{ filename: "docs/a.md", previous_filename: "src/a.ts" }] }),
+    ];
+    const { code, output } = run(rules);
+    expect(code).toBe(1);
+    expect(output.errs).toContain("  code: src/a.ts");
+    expect(output.errs).toContain("  documentation: docs/a.md");
+  });
+
+  it("refuses a page of threads that says more follow but not where", () => {
+    const rules = pull([apiReview(HEAD, FULL)]);
+    const answer = JSON.parse(threadPage([], "C1").stdout);
+    answer.data.repository.pullRequest.reviewThreads.pageInfo.endCursor = null;
+    rules[5] = [["reviewThreads"], ok(answer)];
+    expect(run(rules).output.errs).toEqual([
+      "Could not read Sourcery's review: GitHub said more threads follow but not where; read them on GitHub",
+    ]);
+  });
+
   it("reads every page of threads", () => {
     const rules = pull([apiReview(HEAD, FULL)]);
     rules[5] = [
