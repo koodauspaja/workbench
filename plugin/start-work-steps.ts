@@ -42,24 +42,41 @@ function gitText(deps: Deps, args: readonly string[]): string {
 
 /**
  * Refuses, before anything changes, what would stop the branch being made: a
- * name git takes no branch by, a branch that exists already, and changes to
- * tracked files, which would otherwise come along onto the new branch.
+ * name git takes no branch by, a branch only `origin` has, and changes to
+ * tracked files; answers whether the branch exists here already.
  *
  * decisions/053-plugin.md
  */
-function checkBranch(deps: Deps, branch: string): void {
+function checkBranch(deps: Deps, branch: string): boolean {
   if (!deps.git(["check-ref-format", "--branch", branch]).ok) {
     throw new Error(`git takes no branch named ${branch}`);
   }
-  if (deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok) {
-    throw new Error(`${branch} exists already`);
-  }
-  if (gitText(deps, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`]).trim() !== "") {
+  const here = deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok;
+  const ref = `refs/heads/${branch}`;
+  if (!here && gitText(deps, ["ls-remote", "--heads", "origin", ref]).trim() !== "") {
     throw new Error(`${branch} exists already on origin`);
   }
   if (gitText(deps, ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
     throw new Error("tracked files have changes; commit or stash them first");
   }
+  return here;
+}
+
+/**
+ * A start run again once it had finished, or was cut off after the branch:
+ * with the card in `In Progress`, switches to the branch and says so; with the
+ * card anywhere else, the branch is someone else's, and is refused.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+function resume(deps: Deps, output: Output, issue: number, branch: string): void {
+  const card = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue);
+  if (card.status !== "In Progress") {
+    throw new Error(`${branch} exists already, and #${issue} is not in In Progress`);
+  }
+  gitText(deps, ["switch", "--quiet", branch]);
+  output.out(`#${issue} is in In Progress on ${card.board}, and ${branch} exists: already started`);
+  output.out(`On ${branch}`);
 }
 
 /**
@@ -80,7 +97,10 @@ function restore(gh: Gh, card: Card): void {
  * decisions/053-plugin.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
-  checkBranch(deps, branch);
+  if (checkBranch(deps, branch)) {
+    resume(deps, output, issue, branch);
+    return;
+  }
   const head = ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"];
   const main = ghText(deps.gh, head).trim();
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);

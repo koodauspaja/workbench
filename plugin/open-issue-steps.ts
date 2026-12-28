@@ -9,7 +9,7 @@
 import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
 import { type Card, KINDS, type Kind, optionOf } from "./board-plan.ts";
-import { cardsOf, type Gh, ghText, graphql, repositoryOf, setStatus } from "./github.ts";
+import { cardsOf, type Gh, ghText, graphql, printable, repositoryOf, setStatus } from "./github.ts";
 
 /**
  * What the command runs through, passed in for the tests.
@@ -91,7 +91,7 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
   return {
     item: added.addProjectV2ItemById.item.id,
     project: board.id,
-    board: board.title,
+    board: printable(board.title),
     status: null,
     field: field.id,
     options: field.options,

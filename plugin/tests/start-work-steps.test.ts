@@ -57,7 +57,7 @@ describe("runCommand", () => {
     const { given, calls, gits } = deps(repository("Backlog"));
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
-    expect(calls.find((call) => call[1] === "item-edit")).toEqual([
+    const edit = (option: string) => [
       "project",
       "item-edit",
       "--id",
@@ -67,9 +67,9 @@ describe("runCommand", () => {
       "--field-id",
       "F1",
       "--single-select-option-id",
-      "R",
-    ]);
-    expect(edits(calls)).toEqual(["R", "IP"]);
+      option,
+    ];
+    expect(calls.filter((call) => call[1] === "item-edit")).toEqual([edit("R"), edit("IP")]);
     expect(gits.slice(4)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
       ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
@@ -81,13 +81,30 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("refuses a branch that exists already before moving anything", () => {
+  it("refuses a branch that exists already while the card is not in In Progress", () => {
     const { gh, calls } = fakeGh(repository("Ready"));
     const output = recorder();
     const given: Deps = { gh, git: () => ok("") };
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
-    expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
-    expect(calls).toEqual([]);
+    expect(output.errs).toEqual([
+      "Could not start #7: chore/7-tidy exists already, and #7 is not in In Progress",
+    ]);
+    expect(edits(calls)).toEqual([]);
+  });
+
+  it("says a start that finished is started, and switches to its branch", () => {
+    const { gh, calls } = fakeGh(repository("In Progress"));
+    const gits: string[][] = [];
+    const given: Deps = { gh, git: (args) => (gits.push([...args]), ok("")) };
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+    expect(output.outs).toEqual([
+      "#7 is in In Progress on Board 0, and chore/7-tidy exists: already started",
+      "On chore/7-tidy",
+    ]);
+    expect(gits.at(-1)).toEqual(["switch", "--quiet", "chore/7-tidy"]);
+    expect(gits.some((args) => args[0] === "ls-remote" || args[0] === "fetch")).toBe(false);
+    expect(edits(calls)).toEqual([]);
   });
 
   it.each([

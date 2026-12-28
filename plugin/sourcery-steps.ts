@@ -8,7 +8,7 @@
 
 import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
-import { type Gh, ghJson, ghText, graphql, repositoryOf } from "./github.ts";
+import { type Gh, ghJson, ghText, graphql, printable, repositoryOf } from "./github.ts";
 import {
   COMPARISON_FILE_LIMIT,
   dismissedFull,
@@ -111,7 +111,9 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
       ahead: status === "ahead",
       complete: files.length < COMPARISON_FILE_LIMIT,
       // A renamed file is judged by its old path too: code renamed to Markdown is still code.
-      paths: files.flatMap((file) => [file.previous_filename ?? [], file.filename].flat()),
+      paths: files
+        .flatMap((file) => [file.previous_filename ?? [], file.filename].flat())
+        .map(printable),
     };
   }
   const unanswered = unansweredThreads(gh, repository, pull);

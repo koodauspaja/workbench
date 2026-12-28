@@ -36,6 +36,13 @@ describe("reading GitHub", () => {
     ]);
   });
 
+  it("writes out control characters in a board's name", () => {
+    const answer = JSON.parse(issueCards("Ready").stdout);
+    answer.data.repository.issue.projectItems.nodes[0].project.title = "Work\u0007\u009b";
+    const { gh } = fakeGh([[["graphql"], ok(answer)]]);
+    expect(cardsOf(gh, "example/project", 7).cards[0]?.board).toBe("Work\\u{7}\\u{9b}");
+  });
+
   it("refuses to choose among cards it could not read whole", () => {
     const answer = JSON.parse(issueCards("Ready").stdout);
     answer.data.repository.issue.projectItems.pageInfo.hasNextPage = true;

@@ -92,6 +92,19 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
 }`;
 
 /**
+ * Text GitHub supplies, such as a file or board name, with its control
+ * characters written out, so printing it cannot move or recolour a terminal.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+export function printable(text: string): string {
+  return text.replaceAll(
+    /\p{Cc}/gu,
+    (char) => `\\u{${(char.codePointAt(0) as number).toString(16)}}`
+  );
+}
+
+/**
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md
@@ -125,7 +138,7 @@ export function cardsOf(gh: Gh, repository: string, issue: number): { id: string
           {
             item: node.id,
             project: node.project.id,
-            board: node.project.title,
+            board: printable(node.project.title),
             status: node.fieldValueByName?.name ?? null,
             field: node.project.field.id,
             options: node.project.field.options,

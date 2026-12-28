@@ -126,12 +126,14 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 
 /**
  * Whether a changed file is documentation: Markdown outside any test folder,
- * other than a skill, whose text is what a plugin does.
+ * whatever its common name, other than a skill, whose text is what a plugin does.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function isDocumentation(path: string): boolean {
-  return /\.md$/i.test(path) && !/(?:^|\/)tests?\//.test(path) && !/(?:^|\/)SKILL\.md$/.test(path);
+  const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
+  return /\.md$/i.test(path) && !tests.test(path) && !/(?:^|\/)SKILL\.md$/.test(path);
 }
 
 /**
