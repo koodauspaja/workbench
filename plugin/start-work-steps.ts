@@ -42,25 +42,42 @@ function gitText(deps: Deps, args: readonly string[]): string {
 }
 
 /**
- * Starts `issue` on `branch`. A branch that exists already is refused before
- * the card moves, and a move that fails stops before the branch, so the board
- * never shows more, or less, than what has started.
+ * Refuses, before anything changes, what would stop the branch being made: a
+ * name git takes no branch by, a branch that exists already, and changes to
+ * tracked files, which would otherwise come along onto the new branch.
+ *
+ * decisions/053-plugin.md
+ */
+function checkBranch(deps: Deps, branch: string): void {
+  if (!deps.git(["check-ref-format", "--branch", branch]).ok) {
+    throw new Error(`git takes no branch named ${branch}`);
+  }
+  if (deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok) {
+    throw new Error(`${branch} exists already`);
+  }
+  if (gitText(deps, ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
+    throw new Error("tracked files have changes; commit or stash them first");
+  }
+}
+
+/**
+ * Starts `issue` on `branch`. Everything the branch needs is checked and
+ * fetched before the card moves, and a move that fails stops before the
+ * branch, so the board shows neither more nor less than what has started.
  *
  * decisions/053-plugin.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
-  if (deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok) {
-    throw new Error(`${branch} exists already`);
-  }
+  checkBranch(deps, branch);
+  const head = ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"];
+  const main = ghText(deps.gh, head).trim();
+  gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
   for (const status of movesToStart(card.status)) {
     setStatus(deps.gh, card, optionOf(card, status));
     output.out(`#${issue} on ${card.board}: ${status}`);
   }
-  const head = ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"];
-  const main = ghText(deps.gh, head).trim();
-  gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
   output.out(`On ${branch}, from origin/${main}`);
 }

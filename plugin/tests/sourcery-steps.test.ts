@@ -115,12 +115,33 @@ const apiReview = (
   });
 
 /**
+ * A review thread, resolved or not, with comments by `logins`, and more
+ * comments than were read when `more`.
+ *
+ * decisions/053-plugin.md
+ */
+function thread(isResolved: boolean, logins: (string | null)[], more = false) {
+  return {
+    isResolved,
+    comments: {
+      pageInfo: { hasNextPage: more },
+      nodes: logins.map((login) => ({ author: login === null ? null : { login } })),
+    },
+  };
+}
+
+/**
  * The rules of pull request #9 at `HEAD` with `reviews`, Sourcery's runs, and
  * `threads`.
  *
  * decisions/053-plugin.md
  */
-function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []): Rule[] {
+function pull(
+  reviews: string[],
+  threads: unknown[] = [],
+  runs: unknown[] = [],
+  more = false
+): Rule[] {
   return [
     [["repo", "nameWithOwner"], ok("example/project\n")],
     [["pulls/9", ".head.sha"], ok(`${HEAD}\n`)],
@@ -129,7 +150,13 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [
       ["reviewThreads"],
-      ok({ data: { repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }),
+      ok({
+        data: {
+          repository: {
+            pullRequest: { reviewThreads: { pageInfo: { hasNextPage: more }, nodes: threads } },
+          },
+        },
+      }),
     ],
   ];
 }
@@ -173,14 +200,9 @@ describe("runCommand", () => {
 
   it("fails while one of Sourcery's threads has no answer, and a dismissed full review counts for nothing", () => {
     const threads = [
-      { isResolved: false, comments: { nodes: [{ author: { login: "sourcery-ai" } }] } },
-      {
-        isResolved: false,
-        comments: {
-          nodes: [{ author: { login: "sourcery-ai" } }, { author: { login: "someone" } }],
-        },
-      },
-      { isResolved: true, comments: { nodes: [{ author: null }] } },
+      thread(false, ["sourcery-ai"]),
+      thread(false, ["sourcery-ai", "someone"]),
+      thread(true, [null]),
     ];
     const reviews = [
       apiReview(HEAD, FULL, "DISMISSED"),
@@ -190,6 +212,14 @@ describe("runCommand", () => {
     expect(code).toBe(1);
     expect(output.errs).toContain("1 of Sourcery's threads are unanswered.");
     expect(output.errs).toContain("A full review of this head was dismissed, and does not count.");
+  });
+
+  it("refuses to judge threads it could not read whole", () => {
+    const message =
+      "Could not read Sourcery's review: the pull request has more threads or replies than one read holds; read them on GitHub";
+    const reviews = [apiReview(HEAD, FULL)];
+    expect(run(pull(reviews, [], [], true)).output.errs).toEqual([message]);
+    expect(run(pull(reviews, [thread(false, ["someone"], true)])).output.errs).toEqual([message]);
   });
 
   it("refuses a review in no known shape, and a commit id that is none", () => {

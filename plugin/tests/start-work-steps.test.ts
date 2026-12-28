@@ -53,7 +53,7 @@ describe("runCommand", () => {
       "R",
       "IP",
     ]);
-    expect(gits.slice(1)).toEqual([
+    expect(gits.slice(3)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
       ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
     ]);
@@ -73,11 +73,37 @@ describe("runCommand", () => {
     expect(calls).toEqual([]);
   });
 
-  it("says why git failed", () => {
-    const { given } = deps(repository("In Progress"), () => failed("offline"));
+  it.each([
+    [
+      "a name git refuses",
+      "check-ref-format",
+      failed("bad"),
+      "git takes no branch named chore/7-tidy",
+    ],
+    [
+      "changes to tracked files",
+      "status",
+      ok(" M a.ts\n"),
+      "tracked files have changes; commit or stash them first",
+    ],
+  ])("refuses %s before moving anything", (_, command, answer, message) => {
+    const { given, calls } = deps(repository("Backlog"), (args) =>
+      args[0] === command ? answer : ok("")
+    );
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual([`Could not start #7: ${message}`]);
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves the card where it was when the fetch fails", () => {
+    const { given, calls } = deps(repository("Backlog"), (args) =>
+      args[0] === "fetch" ? failed("offline") : ok("")
+    );
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
     expect(output.errs).toEqual(["Could not start #7: git fetch failed: offline"]);
+    expect(calls.filter((call) => call[1] === "item-edit")).toEqual([]);
   });
 
   it.each([[[]], [["x", "b"]], [["7", "-b"]], [["7", "b", "c"]]])(

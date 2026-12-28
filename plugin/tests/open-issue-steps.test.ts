@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Deps, defaultDeps, runCommand, startCommand, USAGE } from "../open-issue-steps.ts";
-import { fakeGh, issueCards, ok, type Rule, recorder, STATUS_FIELD } from "./gh.ts";
+import { failed, fakeGh, issueCards, ok, type Rule, recorder, STATUS_FIELD } from "./gh.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -116,13 +116,32 @@ describe("runCommand", () => {
     ]);
     expect(code).toBe(1);
     expect(output.errs).toEqual([
-      "Could not open the issue: example/project has 2 boards, so the issue was put on none",
+      "Opened https://github.com/example/project/issues/12, but example/project has 2 boards, so the issue was put on none; finish it there, and do not open it again",
     ]);
   });
 
-  it("reports a card with no status as such", () => {
-    const { output } = run([...opened, [["graphql", "projectItems"], issueCards(null)]]);
-    expect(output.outs.at(-1)).toBe("On Board 0 in no status");
+  it("says the issue was opened when GitHub's CLI answers no issue's address", () => {
+    const { code, output } = run([[["issue", "create"], ok("done\n")], ...opened]);
+    expect([code, output.errs]).toEqual([
+      1,
+      [
+        "Opened done, but GitHub's CLI answered no issue's address; finish it there, and do not open it again",
+      ],
+    ]);
+  });
+
+  it("says why it could not open the issue", () => {
+    const { code, output } = run([[["issue", "create"], failed("no such label")], ...opened]);
+    expect(code).toBe(1);
+    expect(output.errs).toEqual([
+      "Could not open the issue: gh issue create failed: no such label",
+    ]);
+  });
+
+  it("puts a card the board gave no status in Backlog", () => {
+    const { output, calls } = run([...opened, [["graphql", "projectItems"], issueCards(null)]]);
+    expect(calls.find((call) => call[1] === "item-edit")?.at(-1)).toBe("B");
+    expect(output.outs.at(-1)).toBe("On Board 0 in Backlog");
   });
 
   it.each([[["story", "t", "b"]], [["bug", " ", "b"]], [["bug", "t"]]])(

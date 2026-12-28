@@ -54,8 +54,7 @@ const BOARDS_QUERY = `query($owner: String!, $name: String!) {
 }`;
 
 /**
- * Adds the issue with node id `content` to the repository's one board, in
- * `Backlog`; throws when the repository has no board, or several to choose
+ * Adds the issue with node id `content` to the repository's one board; throws when the repository has no board, or several to choose
  * from.
  *
  * decisions/053-plugin.md
@@ -83,7 +82,7 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
     addProjectV2ItemById: { item: { id: string } };
   };
   const field = board.field as NonNullable<Board["field"]>;
-  const card: Card = {
+  return {
     item: added.addProjectV2ItemById.item.id,
     project: board.id,
     board: board.title,
@@ -91,9 +90,26 @@ function addToBoard(gh: Gh, repository: string, content: string): Card {
     field: field.id,
     options: field.options,
   };
+}
+
+/**
+ * The card, put in `Backlog` when nothing gave it a status.
+ *
+ * decisions/053-plugin.md
+ */
+function inBacklog(gh: Gh, card: Card): Card {
+  if (card.status !== null) return card;
   setStatus(gh, card, optionOf(card, "Backlog"));
   return { ...card, status: "Backlog" };
 }
+
+/**
+ * A failure after the issue was opened, which says so, so that it is not
+ * opened again.
+ *
+ * decisions/053-plugin.md
+ */
+class OpenedError extends Error {}
 
 /**
  * Opens the issue and answers its URL and the board it is on, in its status.
@@ -111,17 +127,24 @@ export function openIssue(
   const labels = [label, ...issue.labels].join(",");
   const create = ["issue", "create", "--repo", repository, "--title", issue.title];
   const url = ghText(gh, [...create, "--body-file", issue.body, "--label", labels]).trim();
-  const number = Number(url.split("/").at(-1));
-  // `gh issue create` cannot set the Issue Type.
-  ghText(gh, ["api", `repos/${repository}/issues/${number}`, "-X", "PATCH", "-f", `type=${type}`]);
-  output.out(`Opened ${url} as a ${type}`);
-  let found = cardsOf(gh, repository, number);
-  for (let look = 1; look < LOOKS && found.cards.length === 0; look++) {
-    deps.sleep(APART_MS);
-    found = cardsOf(gh, repository, number);
+  try {
+    const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1] ?? Number.NaN);
+    if (Number.isNaN(number)) throw new Error("GitHub's CLI answered no issue's address");
+    // `gh issue create` cannot set the Issue Type.
+    const path = `repos/${repository}/issues/${number}`;
+    ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${type}`]);
+    output.out(`Opened ${url} as a ${type}`);
+    let found = cardsOf(gh, repository, number);
+    for (let look = 1; look < LOOKS && found.cards.length === 0; look++) {
+      deps.sleep(APART_MS);
+      found = cardsOf(gh, repository, number);
+    }
+    const card = inBacklog(gh, found.cards[0] ?? addToBoard(gh, repository, found.id));
+    output.out(`On ${card.board} in ${card.status}`);
+  } catch (error) {
+    const message = `Opened ${url}, but ${(error as Error).message}; finish it there, and do not open it again`;
+    throw new OpenedError(message);
   }
-  const card = found.cards[0] ?? addToBoard(gh, repository, found.id);
-  output.out(`On ${card.board} in ${card.status ?? "no status"}`);
 }
 
 /**
@@ -139,7 +162,8 @@ export function runCommand(argv: readonly string[], deps: Deps, output: Output):
     openIssue(deps, output, { kind: kind as Kind, title, body, labels });
     return 0;
   } catch (error) {
-    output.err(`Could not open the issue: ${(error as Error).message}`);
+    const { message } = error as Error;
+    output.err(error instanceof OpenedError ? message : `Could not open the issue: ${message}`);
     return 1;
   }
 }

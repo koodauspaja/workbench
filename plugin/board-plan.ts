@@ -92,7 +92,9 @@ export function optionOf(card: Card, status: string): string {
 }
 
 /**
- * A branch name git and GitHub both take, never starting with `-`.
+ * A branch name in the characters GitHub's and git's tools agree on, never
+ * starting with `-`, so it cannot be read as an option; git's own check runs
+ * before anything changes.
  *
  * decisions/053-plugin.md
  */

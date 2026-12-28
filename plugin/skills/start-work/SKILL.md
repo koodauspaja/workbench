@@ -42,10 +42,11 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
 
    It moves the issue's card through `Ready` to `In Progress`, then creates
    the branch from the default branch as GitHub has it now. It refuses, and
-   changes nothing, when the branch exists already, when the issue is on no
-   board with `Ready` and `In Progress` or on more than one, or when its card
-   is already past `In Progress`. A move that fails stops it before the
-   branch, so the board never shows less than what has started. When it
+   changes nothing, when git takes no branch by that name, when the branch
+   exists already, when tracked files have changes, when the default branch
+   cannot be fetched, when the issue is on no board with `Ready` and
+   `In Progress` or on more than one, or when its card is already past
+   `In Progress`. A move that fails stops it before the branch. When it
    refuses, say what it said, and do not start by hand.
 
 ## Once started

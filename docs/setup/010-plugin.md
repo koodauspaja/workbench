@@ -65,7 +65,8 @@ reads beside its general ones.
 
 In the project, after trusting the folder, `/plugin` lists `workbench` from
 `koodauspaja` as enabled, at the tag's version, and the four skills are
-offered by name.
+offered by name. Asked to start an issue with no number, Claude runs
+`start-work.ts` with no permission prompt, and it prints its usage.
 
 ---
 
@@ -74,7 +75,8 @@ offered by name.
 - [ ] `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json` are on
       `main`, and the plugin is the fourth part in `release-parts.json`
 - [ ] `workbench--v0.1.0` is tagged, with its GitHub release
-- [ ] A project with the settings above lists the plugin and its four skills
+- [ ] A project with the settings above lists the plugin and its four skills,
+      and a skill's command runs with no permission prompt
 
 ## Next
 

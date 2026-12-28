@@ -48,8 +48,9 @@ this skill, they hold.
    and the domain labels, sets the Issue Type that pairs with the kind
    (Feature, Task or Bug), and waits for the board's auto-add to put it in
    `Backlog`. When nothing does, it puts it on the repository's one board in
-   `Backlog` itself; a repository with no board, or several, it reports, with
-   the issue opened.
+   `Backlog` itself, and a card the board gave no status it puts in
+   `Backlog`. When anything fails once the issue exists, it says the issue
+   was opened, with its link: finish that one, and never open it again.
 3. **Say what it printed**: the issue's link, its type and where it is on the
    board.
 
