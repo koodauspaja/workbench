@@ -65,7 +65,9 @@ this skill, they hold.
    and ask the human how to go on.
 5. **Only Markdown changed since the last full review** is the one case where
    Sourcery's quick check is enough; the verdict decides it. Anything else
-   needs a full review of the head.
+   needs a full review of the head: once every thread is answered, ask for
+   one with `@sourcery-ai review` alone in a comment, and read the verdict
+   again when it comes. A push gets only the quick check by itself.
 
 ## Keeping it current
 

@@ -40,6 +40,7 @@ describe("reviewKind and verdict", () => {
   it.each([
     [FULL, "full"],
     [QUICK, "quick"],
+    ["New gaps against the [linked issues](https://example.com/pull/9#issuecomment-1)", "quick"],
     ["Sorry, this pull request has used its review budget", "budget"],
     ["**Sorry @x, this pull request is too large to review**", "skip"],
     ["Something else", undefined],

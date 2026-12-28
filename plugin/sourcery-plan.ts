@@ -45,13 +45,16 @@ export interface Review {
 export type ReviewKind = "full" | "quick" | "budget" | "skip";
 
 /**
- * The shapes a Sourcery review's body starts with.
+ * The shapes a Sourcery review's body starts with. A quick check that finds
+ * the pull request short of its linked issues says only that, with the gaps
+ * as threads.
  *
  * decisions/053-plugin.md
  */
 const SHAPES: [ReviewKind, RegExp][] = [
   ["full", /^Hey - I['’]ve (?:reviewed|found)\b/],
   ["quick", /^### Sourcery assessment\s+\*\*Approved\.\*\*$/],
+  ["quick", /^New gaps against the \[linked issues\]\(/],
   ["budget", /^Sorry\b.*\bhas used its review budget\b/],
   ["skip", /^(?:\*\*)?Sorry\b/],
 ];

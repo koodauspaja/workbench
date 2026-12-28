@@ -203,7 +203,9 @@ Whatever reads Sourcery's verdict before a merge has to allow for these.
   whole body is `### Sourcery assessment` and `**Approved.**`. Here Sourcery
   may not approve, so what state its reviews take is not yet observed. Either
   way, only the first line of the body tells a quick check from a full review.
-  A push can also get a green check and no review at all.
+  A push can also get a green check and no review at all. A quick check that
+  finds the pull request short of its linked issues has a body of one line,
+  starting `New gaps against the [linked issues]`, with each gap as a thread.
   `@sourcery-ai review`, alone in a comment, asks for a full one.
 - **A rule never sees the pull request title or description**, only changed
   lines in files. Asked about one anyway, it answers rather than falling
