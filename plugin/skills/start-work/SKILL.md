@@ -41,16 +41,17 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    ```
 
    It moves the issue's card through `Ready` to `In Progress`, then creates
-   the branch from the default branch as GitHub has it now. It refuses, and
+   the branch from the default branch as GitHub has it now. When the branch
+   exists here already, the card is in `In Progress` and the branch's name
+   carries the issue's number, the start was made before: it says so and
+   switches to the branch, keeping edits made on it. Otherwise it refuses, and
    changes nothing, when git takes no branch by that name, when the branch
-   exists already, here or on `origin`, when tracked files have changes, when
-   the default branch cannot be fetched, when the issue is on no board with
-   `Ready` and `In Progress` or on more than one, or when its card is already
-   past `In Progress`. When a move or the branch fails, it puts the card back
-   where it was. When it refuses, say what it said, and do not start by
-   hand. When it was interrupted, or has run once already, run it again: it
-   finds the card in `In Progress` and makes the branch, or, when the branch
-   exists, says the work is started and switches to it.
+   exists already, here or only on `origin`, when tracked files have changes,
+   when the default branch cannot be fetched, when the issue is on no board
+   with `Ready` and `In Progress` or on more than one, or when its card is
+   already past `In Progress`. When a move or the branch fails, it puts the
+   card back where it was. When it refuses, say what it said, and do not
+   start by hand. After an interruption, run it again.
 
 ## Once started
 

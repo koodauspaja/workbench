@@ -4,6 +4,7 @@
  * issue's side.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -127,6 +128,7 @@ function nameOrNull(name: string | undefined): string | null {
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
   const [owner, name] = repository.split("/") as [string, string];

@@ -3,6 +3,7 @@
  * human, and the verdict as a person reads it. Pure: the steps read GitHub.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 /**

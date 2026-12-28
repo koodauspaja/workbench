@@ -4,6 +4,7 @@
  * repository's one board. GitHub's CLI is passed in, for the tests.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -67,6 +68,7 @@ const BOARDS_QUERY = `query($owner: String!, $name: String!) {
  * from.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 function addToBoard(gh: Gh, repository: string, content: string): Card {
   const [owner, name] = repository.split("/") as [string, string];
@@ -143,6 +145,7 @@ class OpenedError extends Error {}
  * Opens the issue and answers its URL and the board it is on, in its status.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function openIssue(
   deps: Deps,

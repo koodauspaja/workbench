@@ -82,17 +82,41 @@ describe("runCommand", () => {
   });
 
   it("resumes on its own branch with the edits made there, and refuses edits from another", () => {
+    const gits: string[][] = [];
     const resumed = (current: string) => {
       const { gh } = fakeGh(repository("In Progress"));
       const answers: Record<string, string> = { branch: `${current}\n`, status: " M a.ts\n" };
-      const given: Deps = { gh, git: (args) => ok(answers[args[0] as string] ?? "") };
+      const given: Deps = {
+        gh,
+        git: (args) => {
+          gits.push([...args]);
+          return ok(answers[args[0] as string] ?? "");
+        },
+      };
       const output = recorder();
       return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output.errs];
     };
     expect(resumed("chore/7-tidy")).toEqual([0, []]);
+    // Only reads, then the switch: nothing that could set the edits aside.
+    expect(gits.map((args) => args.slice(0, 2).join(" "))).toEqual([
+      "check-ref-format --branch",
+      "rev-parse --verify",
+      "branch --show-current",
+      "switch --quiet",
+    ]);
     expect(resumed("main")).toEqual([
       1,
       ["Could not start #7: tracked files have changes; commit or stash them first"],
+    ]);
+  });
+
+  it("resumes no branch whose name does not carry the issue's number", () => {
+    const { gh } = fakeGh(repository("In Progress"));
+    const output = recorder();
+    const given: Deps = { gh, git: () => ok("") };
+    expect(runCommand(["node", "start-work", "7", "chore/17-other"], given, output)).toBe(1);
+    expect(output.errs).toEqual([
+      "Could not start #7: chore/17-other exists already, and its name does not carry #7",
     ]);
   });
 

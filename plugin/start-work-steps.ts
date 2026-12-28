@@ -4,6 +4,7 @@
  * GitHub's CLI and git are passed in, for the tests.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -46,6 +47,7 @@ function gitText(deps: Deps, args: readonly string[]): string {
  * tracked files; answers whether the branch exists here already.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 function checkBranch(deps: Deps, branch: string): boolean {
   if (!deps.git(["check-ref-format", "--branch", branch]).ok) {
@@ -66,8 +68,8 @@ function checkBranch(deps: Deps, branch: string): boolean {
 
 /**
  * A start run again once it had finished, or was cut off after the branch:
- * with the card in `In Progress`, switches to the branch and says so; with the
- * card anywhere else, the branch is someone else's, and is refused.
+ * with the card in `In Progress` and the issue's number in the branch's name,
+ * switches to the branch and says so; otherwise the branch is other work's.
  *
  * decisions/057-plugin-tightening.md
  */
@@ -75,6 +77,9 @@ function resume(deps: Deps, output: Output, issue: number, branch: string): void
   const card = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue);
   if (card.status !== "In Progress") {
     throw new Error(`${branch} exists already, and #${issue} is not in In Progress`);
+  }
+  if (!new RegExp(`(?:^|\\D)${issue}(?:\\D|$)`).test(branch)) {
+    throw new Error(`${branch} exists already, and its name does not carry #${issue}`);
   }
   gitText(deps, ["switch", "--quiet", branch]);
   output.out(`#${issue} is in In Progress on ${card.board}, and ${branch} exists: already started`);
@@ -92,11 +97,12 @@ function restore(gh: Gh, card: Card): void {
 }
 
 /**
- * Starts `issue` on `branch`: everything read and checked before anything
- * changes, then the card moved and the branch made, in the workflow's order,
- * and the card put back when either fails.
+ * Starts `issue` on `branch`: checked first, then the card moved and the
+ * branch made, the card put back when either fails; a start already made on
+ * the branch is resumed instead.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
   if (checkBranch(deps, branch)) {

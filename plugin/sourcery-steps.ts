@@ -4,6 +4,7 @@
  * need none.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -73,6 +74,7 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
  * Reads everything the verdict is made from.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function judge(gh: Gh, repository: string, pull: number): Judged {
   const base = `repos/${repository}`;
