@@ -172,6 +172,8 @@ function available(gh: Gh, repository: string, labels: string[], type: string) {
   try {
     types = names(`orgs/${repository.split("/")[0]}/issue-types`);
   } catch (error) {
+    // Only GitHub saying the token may not see them; any other failure stops before opening.
+    if (!/HTTP 40[34]/.test((error as Error).message)) throw error;
     const why = `the organisation's Issue Types could not be read: ${(error as Error).message}`;
     return { labels: kept, missing, type: null, why };
   }
@@ -258,7 +260,7 @@ export function openIssue(
       output.out(`Without the label ${name}: the repository has no such label`);
     }
     if (boards === null) {
-      output.out(`On no board: ${NO_PROJECT_SCOPE}`);
+      output.out(`Board not read: ${NO_PROJECT_SCOPE}; a board's auto-add may still have added it`);
       return;
     }
     const cards = placed(deps, repository, number, boards);

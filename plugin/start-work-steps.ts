@@ -128,6 +128,8 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
     card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
   } catch (error) {
     if (!lacksProjectScope(error)) throw error;
+    // The board was what proved the issue exists, so it is asked without it.
+    ghText(deps.gh, ["api", `repos/${repository}/issues/${issue}`, "--jq", ".number"]);
     skipped = `#${issue}'s board could not be read: ${NO_PROJECT_SCOPE}`;
   }
   if (card === null) {

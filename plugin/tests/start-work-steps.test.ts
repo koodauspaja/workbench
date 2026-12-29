@@ -142,6 +142,7 @@ describe("runCommand", () => {
     const answer = (error: string) => {
       const rules = repository("Ready");
       rules[2] = [["graphql", "projectItems"], failed(error)];
+      rules.push([["repos/example/project/issues/7"], ok("7\n")]);
       const { given } = deps(rules);
       const output = recorder();
       return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output];
@@ -152,6 +153,15 @@ describe("runCommand", () => {
       "#7's board could not be read: the token cannot read projects (gh auth refresh -s project grants it): the board was skipped"
     );
     expect(answer("offline")[0]).toBe(1);
+  });
+
+  it("makes no branch for an issue that does not exist when the token cannot read projects", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], failed("INSUFFICIENT_SCOPES")];
+    rules.push([["repos/example/project/issues/7"], failed("HTTP 404")]);
+    const { given, gits } = deps(rules);
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, recorder())).toBe(1);
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
   });
 
   it("writes out control characters in the default branch's name", () => {

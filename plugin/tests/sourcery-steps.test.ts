@@ -151,7 +151,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
-    [["pulls/9", ".base.sha"], ok(`${BEFORE}\n`)],
+    [["pulls/9", ".base.ref"], ok("main\n")],
   ];
 }
 
@@ -231,7 +231,7 @@ describe("runCommand", () => {
     const { code, output } = run(rules);
     expect(code).toBe(0);
     expect(output.outs).toEqual([
-      "#9: the repository has no .sourcery.yaml, so Sourcery does not review it.",
+      "#9: no .sourcery.yaml on the branch it goes into, and no run or review of Sourcery's on it, so Sourcery does not review the repository.",
       "Nothing of Sourcery's to wait for: hand off on the author's review and the checks.",
     ]);
   });
@@ -253,7 +253,7 @@ describe("runCommand", () => {
     const { gh, calls } = fakeGh(pull([apiReview(HEAD, FULL)]));
     runCommand(["node", "sourcery", "9"], gh, recorder());
     const read = calls.find((call) => call.some((arg) => arg.includes(".sourcery.yaml")));
-    expect(read?.[1]).toBe(`repos/example/project/contents/.sourcery.yaml?ref=${BEFORE}`);
+    expect(read?.[1]).toBe("repos/example/project/contents/.sourcery.yaml?ref=main");
   });
 
   it("says why it could not tell whether Sourcery reviews the repository", () => {

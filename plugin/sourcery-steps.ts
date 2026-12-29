@@ -187,8 +187,10 @@ export function reviewedBySourcery(gh: Gh, repository: string, pull: number): bo
   const base = `repos/${repository}`;
   const sha = (side: string) =>
     commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", `.${side}.sha`]).trim());
-  const into = sha("base");
-  const ran = gh(["api", `${base}/contents/.sourcery.yaml?ref=${into}`, "--silent"]);
+  // The branch's name, so the file is read at its tip, not where the pull request last synced.
+  const into = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".base.ref"]).trim();
+  const path = `${base}/contents/.sourcery.yaml?ref=${encodeURIComponent(into)}`;
+  const ran = gh(["api", path, "--silent"]);
   if (ran.ok) return true;
   if (!ran.stderr.includes("HTTP 404")) throw new Error(`gh api failed: ${ran.stderr.trim()}`);
   const ranHere = (
@@ -218,7 +220,9 @@ export function runCommand(argv: readonly string[], gh: Gh, output: Output): num
   try {
     const repository = repositoryOf(gh);
     if (!reviewedBySourcery(gh, repository, Number(pull))) {
-      output.out(`#${pull}: the repository has no .sourcery.yaml, so Sourcery does not review it.`);
+      output.out(
+        `#${pull}: no .sourcery.yaml on the branch it goes into, and no run or review of Sourcery's on it, so Sourcery does not review the repository.`
+      );
       output.out(
         "Nothing of Sourcery's to wait for: hand off on the author's review and the checks."
       );

@@ -198,8 +198,14 @@ describe("runCommand", () => {
     const { code, output } = run([...opened, [["graphql", "projectsV2"], scopes]]);
     expect(code).toBe(0);
     expect(output.outs.at(-1)).toBe(
-      "On no board: the token cannot read projects (gh auth refresh -s project grants it)"
+      "Board not read: the token cannot read projects (gh auth refresh -s project grants it); a board's auto-add may still have added it"
     );
+  });
+
+  it("opens nothing when reading the organisation's Issue Types fails otherwise", () => {
+    const { code, calls } = run([[["orgs/example/issue-types"], failed("HTTP 502")], ...opened]);
+    expect(code).toBe(1);
+    expect(calls.some((call) => call[1] === "create")).toBe(false);
   });
 
   it("opens the issue without its Issue Type when the organisation's types cannot be read", () => {
