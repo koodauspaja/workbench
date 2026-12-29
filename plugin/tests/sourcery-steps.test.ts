@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Judged, reviewKind, SOURCERY_LOGIN, verdict } from "../sourcery-plan.ts";
 import { runCommand, startCommand, USAGE } from "../sourcery-steps.ts";
-import { fakeGh, ok, type Rule, recorder } from "./gh.ts";
+import { failed, fakeGh, ok, type Rule, recorder } from "./gh.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -150,6 +150,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["check-runs"], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
+    [["contents/.sourcery.yaml"], ok("")],
   ];
 }
 
@@ -223,11 +224,30 @@ describe("runCommand", () => {
     expect(output.errs).toContain("A full review of this head was dismissed, and does not count.");
   });
 
+  it("passes on Sourcery's part, and says why, where the repository has no .sourcery.yaml", () => {
+    const rules = pull([]);
+    rules[6] = [["contents/.sourcery.yaml"], failed("gh: Not Found (HTTP 404)")];
+    const { code, output } = run(rules);
+    expect(code).toBe(0);
+    expect(output.outs).toEqual([
+      "#9: the repository has no .sourcery.yaml, so Sourcery does not review it.",
+      "Nothing of Sourcery's to wait for: hand off on the author's review and the checks.",
+    ]);
+  });
+
+  it("says why it could not tell whether Sourcery reviews the repository", () => {
+    const rules = pull([]);
+    rules[6] = [["contents/.sourcery.yaml"], failed("gh: Bad credentials (HTTP 401)")];
+    expect(run(rules).output.errs).toEqual([
+      "Could not read Sourcery's review: gh api failed: gh: Bad credentials (HTTP 401)",
+    ]);
+  });
+
   it("refuses a verdict on a head that moved while it was read", () => {
     const rules = pull([apiReview(HEAD, FULL)]);
     rules[1] = [
       ["pulls/9", ".head.sha"],
-      [ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
+      [ok(`${HEAD}\n`), ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
     ];
     expect(run(rules).output.errs).toEqual([
       "Could not read Sourcery's review: the pull request's head moved while it was read; run it again",

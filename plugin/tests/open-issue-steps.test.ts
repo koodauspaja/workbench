@@ -26,6 +26,19 @@ const opened: Rule[] = [
 ];
 
 /**
+ * What a koodauspaja repository has, answered unless a case says otherwise:
+ * the kinds' labels and `docs`, an organisation with the three Issue Types,
+ * and one board.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+const present: Rule[] = [
+  [["repos/example/project/labels"], ok("enhancement\nChore\nbug\ndocs\n")],
+  [["repos/example/project", ".owner.type"], ok("Organization\n")],
+  [["orgs/example/issue-types"], ok("Task\nBug\nFeature\n")],
+];
+
+/**
  * The GraphQL answer listing the repository's boards.
  *
  * decisions/053-plugin.md
@@ -51,7 +64,11 @@ const boards = (...titles: string[]) =>
  * decisions/053-plugin.md
  */
 function run(rules: Rule[], args = ["chore", "Tidy the docs", "body.md", "docs"]) {
-  const { gh, calls } = fakeGh(rules);
+  const { gh, calls } = fakeGh([
+    ...rules,
+    ...present,
+    [["graphql", "projectsV2"], boards("Board 0")],
+  ]);
   let waits = 0;
   const given: Deps = { gh, sleep: () => waits++ };
   const output = recorder();
@@ -139,15 +156,74 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("says so when the repository has more boards than one read holds", () => {
+  it("opens nothing when the repository has more boards than one read holds", () => {
     const answer = JSON.parse(boards("A").stdout);
     answer.data.repository.projectsV2.pageInfo.hasNextPage = true;
-    const { output } = run([
+    const { output, calls } = run([
       ...opened,
       [["graphql", "projectItems"], issueCards()],
       [["graphql", "projectsV2"], ok(answer)],
     ]);
-    expect(output.errs[0]).toContain("but example/project has more boards than one read holds");
+    expect(output.errs).toEqual([
+      "Could not open the issue: example/project has more boards than one read holds",
+    ]);
+    expect(calls.some((call) => call[1] === "create")).toBe(false);
+  });
+
+  it("opens the issue on no board, without waiting, in a repository with none", () => {
+    const { code, output, calls, waits } = run([...opened, [["graphql", "projectsV2"], boards()]]);
+    expect(code).toBe(0);
+    expect(output.outs.at(-1)).toBe("On no board: the repository has none with a Status field");
+    expect(waits()).toBe(0);
+    expect(calls.some((call) => call.join(" ").includes("projectItems"))).toBe(false);
+  });
+
+  it("leaves out the labels the repository lacks, matching names without case, and says which", () => {
+    const { output, calls } = run(
+      [
+        ...opened,
+        [["repos/example/project/labels"], ok("Chore\n")],
+        [["graphql", "projectItems"], issueCards("Backlog")],
+      ],
+      ["chore", "Tidy", "body.md", "docs", "ui"]
+    );
+    expect(calls.find((call) => call[1] === "create")?.slice(-2)).toEqual(["--label", "chore"]);
+    expect(output.outs).toContain("Without the label docs: the repository has no such label");
+    expect(output.outs).toContain("Without the label ui: the repository has no such label");
+  });
+
+  it("opens the issue with no labels at all when the repository has none of them", () => {
+    const { calls } = run([
+      ...opened,
+      [["repos/example/project/labels"], ok("")],
+      [["graphql", "projectItems"], issueCards("Backlog")],
+    ]);
+    expect(calls.find((call) => call[1] === "create")).not.toContain("--label");
+  });
+
+  it.each([
+    [
+      "a person's repository",
+      [[["repos/example/project", ".owner.type"], ok("User\n")]] as Rule[],
+      "Issue Types are an organisation's, and this repository's owner is a person",
+    ],
+    [
+      "an organisation without the type",
+      [[["orgs/example/issue-types"], ok("Bug\nFeature\n")]] as Rule[],
+      "the organisation has no Issue Type Task",
+    ],
+  ])("opens the issue without its Issue Type in %s, and says why", (_, rules, why) => {
+    const { code, output, calls } = run([
+      ...rules,
+      ...opened,
+      [["graphql", "projectItems"], issueCards("Backlog")],
+    ]);
+    expect(code).toBe(0);
+    expect(calls.some((call) => call.includes("PATCH"))).toBe(false);
+    expect(output.outs.slice(0, 2)).toEqual([
+      "Opened https://github.com/example/project/issues/12",
+      `Without the Issue Type Task: ${why}`,
+    ]);
   });
 
   it("says the issue was opened when GitHub's CLI answers no issue's address", () => {

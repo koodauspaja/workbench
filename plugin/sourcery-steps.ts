@@ -175,6 +175,22 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
 }
 
 /**
+ * Whether Sourcery reviews the repository: it does when the pull request's
+ * head has Sourcery's settings file, `.sourcery.yaml`; a silent Sourcery
+ * where it does is a review missing, never a pass.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function reviewedBySourcery(gh: Gh, repository: string, pull: number): boolean {
+  const base = `repos/${repository}`;
+  const head = commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".head.sha"]).trim());
+  const ran = gh(["api", `${base}/contents/.sourcery.yaml?ref=${head}`, "--silent"]);
+  if (ran.ok) return true;
+  if (ran.stderr.includes("HTTP 404")) return false;
+  throw new Error(`gh api failed: ${ran.stderr.trim()}`);
+}
+
+/**
  * The command: arguments in, the verdict printed, an exit code out.
  *
  * decisions/053-plugin.md
@@ -186,7 +202,15 @@ export function runCommand(argv: readonly string[], gh: Gh, output: Output): num
     return 1;
   }
   try {
-    const { passed, lines: printed } = verdict(judge(gh, repositoryOf(gh), Number(pull)));
+    const repository = repositoryOf(gh);
+    if (!reviewedBySourcery(gh, repository, Number(pull))) {
+      output.out(`#${pull}: the repository has no .sourcery.yaml, so Sourcery does not review it.`);
+      output.out(
+        "Nothing of Sourcery's to wait for: hand off on the author's review and the checks."
+      );
+      return 0;
+    }
+    const { passed, lines: printed } = verdict(judge(gh, repository, Number(pull)));
     for (const line of printed) (passed ? output.out : output.err)(line);
     return passed ? 0 : 1;
   } catch (error) {

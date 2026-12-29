@@ -49,21 +49,18 @@ export type Kind = keyof typeof KINDS;
 
 /**
  * The card a start moves: the issue's only card on a board with `Ready` and
- * `In Progress`; throws when it has none, or more than one, to choose from.
+ * `In Progress`, or null when it has none; throws when it has more than one.
  *
  * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
  */
-export function cardToStart(cards: readonly Card[], issue: number): Card {
+export function cardToStart(cards: readonly Card[], issue: number): Card | null {
   const boards = cards.filter((card) =>
     ["Ready", "In Progress"].every((name) => card.options.some((option) => option.name === name))
   );
-  if (boards.length === 1) return boards[0] as Card;
+  if (boards.length <= 1) return boards[0] ?? null;
   const which = boards.map((card) => card.board).join(", ");
-  throw new Error(
-    boards.length === 0
-      ? `#${issue} is on no board with Ready and In Progress`
-      : `#${issue} is on more than one board: ${which}`
-  );
+  throw new Error(`#${issue} is on more than one board: ${which}`);
 }
 
 /**

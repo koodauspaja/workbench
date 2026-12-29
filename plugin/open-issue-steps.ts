@@ -64,31 +64,45 @@ const BOARDS_QUERY = `query($owner: String!, $name: String!) {
 }`;
 
 /**
- * Adds the issue with node id `content` to the repository's one board; throws when the repository has no board, or several to choose
- * from.
+ * A board linked to the repository, with its `Status` field.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+type Board = { id: string; title: string; field: { id: string; options: Card["options"] } };
+
+/**
+ * The repository's boards that have a `Status` field; throws when there are
+ * more than one read holds.
  *
  * decisions/053-plugin.md
- * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
-function addToBoard(gh: Gh, repository: string, content: string): Card {
+function boardsOf(gh: Gh, repository: string): Board[] {
   const [owner, name] = repository.split("/") as [string, string];
-  type Board = {
-    id: string;
-    title: string;
-    field: { id: string; options: Card["options"] } | null;
-  };
+  type Node = Omit<Board, "field"> & { field: Board["field"] | null };
   const { pageInfo, nodes } = (
     graphql(gh, BOARDS_QUERY, { owner, name }) as {
-      repository: { projectsV2: { pageInfo: { hasNextPage: boolean }; nodes: Board[] } };
+      repository: { projectsV2: { pageInfo: { hasNextPage: boolean }; nodes: Node[] } };
     }
   ).repository.projectsV2;
   if (pageInfo.hasNextPage) throw new Error(`${repository} has more boards than one read holds`);
-  const boards = nodes.filter((board) => board.field !== null);
+  return nodes.filter((board): board is Board => board.field !== null);
+}
+
+/**
+ * Adds the issue with node id `content` to the repository's one board in
+ * `boards`; throws when there are several to choose from.
+ *
+ * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
+ */
+function addToBoard(gh: Gh, repository: string, boards: Board[], content: string): Card {
   if (boards.length !== 1) {
     throw new Error(`${repository} has ${boards.length} boards, so the issue was put on none`);
   }
   const board = boards[0] as Board;
-  const field = board.field as NonNullable<Board["field"]>;
+  const { field } = board;
   // Refused before the card is added, so a refusal leaves the board as it was.
   if (!field.options.some((option) => option.name === "Backlog")) {
     const title = printable(board.title);
@@ -142,6 +156,31 @@ function toBacklog(gh: Gh, card: Card): Card {
 class OpenedError extends Error {}
 
 /**
+ * What the repository can take of the labels and the Issue Type asked for:
+ * those it has, those it lacks, and why it cannot take the type when it
+ * cannot. GitHub compares label names without case.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+function available(gh: Gh, repository: string, labels: string[], type: string) {
+  const names = (path: string) =>
+    ghText(gh, ["api", "--paginate", path, "--jq", ".[].name"])
+      .split("\n")
+      .filter((name) => name !== "");
+  const have = new Set(names(`repos/${repository}/labels`).map((name) => name.toLowerCase()));
+  const kept = labels.filter((name) => have.has(name.toLowerCase()));
+  const missing = labels.filter((name) => !have.has(name.toLowerCase()));
+  const owner = ghText(gh, ["api", `repos/${repository}`, "--jq", ".owner.type"]).trim();
+  if (owner !== "Organization") {
+    const why = "Issue Types are an organisation's, and this repository's owner is a person";
+    return { labels: kept, missing, type: null, why };
+  }
+  const types = names(`orgs/${repository.split("/")[0]}/issue-types`);
+  const why = `the organisation has no Issue Type ${type}`;
+  return { labels: kept, missing, type: types.includes(type) ? type : null, why };
+}
+
+/**
  * Opens the issue and answers its URL and the board it is on, in its status.
  *
  * decisions/053-plugin.md
@@ -155,11 +194,14 @@ export function openIssue(
   const { gh } = deps;
   const repository = repositoryOf(gh);
   const { label, type } = KINDS[issue.kind];
-  const labels = [label, ...issue.labels].join(",");
+  // Read before the issue is opened, so a failure here leaves nothing to finish.
+  const can = available(gh, repository, [label, ...issue.labels], type);
+  const boards = boardsOf(gh, repository);
   const create = ["issue", "create", "--repo", repository, "--title", issue.title];
+  const labels = can.labels.length > 0 ? ["--label", can.labels.join(",")] : [];
   let url: string;
   try {
-    url = ghText(gh, [...create, "--body-file", issue.body, "--label", labels]).trim();
+    url = ghText(gh, [...create, "--body-file", issue.body, ...labels]).trim();
   } catch (error) {
     const { message } = error as Error;
     throw new Error(
@@ -169,10 +211,22 @@ export function openIssue(
   try {
     const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1] ?? Number.NaN);
     if (Number.isNaN(number)) throw new Error("GitHub's CLI answered no issue's address");
-    // `gh issue create` cannot set the Issue Type.
-    const path = `repos/${repository}/issues/${number}`;
-    ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${type}`]);
-    output.out(`Opened ${url} as a ${type}`);
+    if (can.type === null) {
+      output.out(`Opened ${url}`);
+      output.out(`Without the Issue Type ${type}: ${can.why}`);
+    } else {
+      // `gh issue create` cannot set the Issue Type.
+      const path = `repos/${repository}/issues/${number}`;
+      ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${can.type}`]);
+      output.out(`Opened ${url} as a ${can.type}`);
+    }
+    for (const name of can.missing) {
+      output.out(`Without the label ${name}: the repository has no such label`);
+    }
+    if (boards.length === 0) {
+      output.out("On no board: the repository has none with a Status field");
+      return;
+    }
     let found = cardsOf(gh, repository, number);
     for (let look = 1; look < LOOKS && found.cards.length === 0; look++) {
       deps.sleep(APART_MS);
@@ -182,7 +236,7 @@ export function openIssue(
     const cards =
       found.cards.length > 0
         ? found.cards.map((each) => inBacklog(gh, each))
-        : [toBacklog(gh, addToBoard(gh, repository, found.id))];
+        : [toBacklog(gh, addToBoard(gh, repository, boards, found.id))];
     for (const card of cards) {
       output.out(`On ${card.board} in ${card.status ?? "no status"}`);
     }

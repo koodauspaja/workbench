@@ -82,7 +82,8 @@ function checkBranch(deps: Deps, branch: string): boolean {
 function existing(deps: Deps, issue: number, branch: string): Error {
   let status: string | null = null;
   try {
-    status = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue).status;
+    status =
+      cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue)?.status ?? null;
   } catch {
     // Without the card, the plain refusal is all there is to say.
   }
@@ -105,10 +106,12 @@ function restore(gh: Gh, card: Card): void {
 
 /**
  * Starts `issue` on `branch`: checked first, then the card moved and the
- * branch made, the card put back when either fails.
+ * branch made, the card put back when either fails; with no board to move
+ * the card on, the branch alone.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
   if (checkBranch(deps, branch)) throw existing(deps, issue, branch);
@@ -118,6 +121,12 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
+  if (card === null) {
+    output.out(`#${issue} is on no board with Ready and In Progress: the board was skipped`);
+    gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+    output.out(`On ${branch}, from origin/${shown}`);
+    return;
+  }
   const moves = movesToStart(card.status);
   const options = moves.map((status) => optionOf(card, status));
   let moved = false;

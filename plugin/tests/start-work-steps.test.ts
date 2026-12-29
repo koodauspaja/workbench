@@ -105,6 +105,16 @@ describe("runCommand", () => {
     expect(gits.map((args) => args[0])).toEqual(["check-ref-format", "rev-parse"]);
   });
 
+  it("refuses a branch that exists already plainly when the issue is on no board", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], issueCards()];
+    const { gh } = fakeGh(rules);
+    const output = recorder();
+    const given: Deps = { gh, git: () => ok("") };
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
+  });
+
   it("refuses a branch that exists already plainly when the card cannot be read", () => {
     const { gh } = fakeGh([[["repo", "nameWithOwner"], failed("offline")]]);
     const output = recorder();
@@ -112,6 +122,20 @@ describe("runCommand", () => {
       runCommand(["node", "start-work", "7", "chore/7-tidy"], { gh, git: () => ok("") }, output)
     ).toBe(1);
     expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
+  });
+
+  it("makes the branch alone, and says so, when the issue is on no board with Ready and In Progress", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], issueCards()];
+    const { given, calls, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+    expect(output.outs).toEqual([
+      "#7 is on no board with Ready and In Progress: the board was skipped",
+      "On chore/7-tidy, from origin/main",
+    ]);
+    expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
+    expect(edits(calls)).toEqual([]);
   });
 
   it("writes out control characters in the default branch's name", () => {
