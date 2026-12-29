@@ -232,8 +232,10 @@ function columns(
     graphql(gh, rename, { view: (node.views.nodes[0] as { id: string }).id });
     output.out("View: Board, laid out as a board");
   } else if (
-    !node.views.nodes.some((view) => view.name === "Board" && view.layout === "BOARD_LAYOUT")
+    node.views.nodes.some((view) => view.name === "Board" && view.layout === "BOARD_LAYOUT")
   ) {
+    output.out("View: Board already");
+  } else {
     output.out("View: the board has no view named Board laid out as a board; left as it is");
   }
   if (visibility !== "public" || node.public) return;

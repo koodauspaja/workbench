@@ -225,6 +225,7 @@ describe("runCommand", () => {
       "Fork approval: required for all outside collaborators already",
       "Board: Work is linked already",
       "Statuses: Backlog, Ready, In Progress, In Review, Done already",
+      "View: Board already",
     ]);
     const writes = calls.filter(
       (call, index) =>

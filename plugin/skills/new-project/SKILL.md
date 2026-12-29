@@ -1,7 +1,7 @@
 ---
 name: new-project
 description: Start a new project on GitHub in koodauspaja's way of working, its repository, board, labels and rules set up, and the steps only a browser can do walked one by one. Use when a person wants a new repository set up this way. Not for application code.
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/new-project.ts" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/new-project.ts" *), Bash(gh auth status)
 ---
 
 # Starting a new project
@@ -20,7 +20,8 @@ skill does them in order.
    projects are: SonarCloud and GitHub's secret scanning and rulesets are
    free on a public repository, and some are not on a private one.
 2. **Check GitHub's CLI**: `gh auth status` lists the scopes; the command
-   needs `repo` and `project` (`gh auth refresh -s project` adds it).
+   needs `repo` and `project`. When one is missing, stop and ask the person
+   to run `gh auth refresh -s project` themselves, since it opens a browser.
 
 ## The command
 
