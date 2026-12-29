@@ -36,6 +36,18 @@ describe("reading GitHub", () => {
     ]);
   });
 
+  it("writes out what a terminal would act on or hide in a board's and a status's names", () => {
+    const answer = JSON.parse(issueCards("Ready").stdout);
+    const node = answer.data.repository.issue.projectItems.nodes[0];
+    node.project.title = "Work\u0007\u009b\u202e\u200b\u2028\\x";
+    node.fieldValueByName.name = "Ready\u001b";
+    node.project.field.options[0].name = "Backlog\u001b";
+    const { gh } = fakeGh([[["graphql"], ok(answer)]]);
+    const card = cardsOf(gh, "example/project", 7).cards[0];
+    expect(card?.board).toBe("Work\\u{7}\\u{9b}\\u{202e}\\u{200b}\\u{2028}\\\\x");
+    expect([card?.status, card?.options[0]?.name]).toEqual(["Ready\\u{1b}", "Backlog\\u{1b}"]);
+  });
+
   it("refuses to choose among cards it could not read whole", () => {
     const answer = JSON.parse(issueCards("Ready").stdout);
     answer.data.repository.issue.projectItems.pageInfo.hasNextPage = true;

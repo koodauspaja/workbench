@@ -21,7 +21,7 @@ afterEach(() => {
 const opened: Rule[] = [
   [["repo", "nameWithOwner"], ok("example/project\n")],
   [["issue", "create"], ok("https://github.com/example/project/issues/12\n")],
-  [["issues/12", "PATCH"], ok("{}")],
+  [["repos/example/project/issues/12", "PATCH"], ok("{}")],
   [["project", "item-edit"], ok("{}")],
 ];
 
@@ -81,7 +81,14 @@ describe("runCommand", () => {
       "--label",
       "chore,docs",
     ]);
-    expect(calls.find((call) => call.includes("PATCH"))?.at(-1)).toBe("type=Task");
+    expect(calls.find((call) => call.includes("PATCH"))).toEqual([
+      "api",
+      "repos/example/project/issues/12",
+      "-X",
+      "PATCH",
+      "-f",
+      "type=Task",
+    ]);
     expect(output.outs).toEqual([
       "Opened https://github.com/example/project/issues/12 as a Task",
       "On Board 0 in Backlog",

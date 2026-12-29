@@ -47,9 +47,13 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    the default branch cannot be fetched, when the issue is on no board with
    `Ready` and `In Progress` or on more than one, or when its card is already
    past `In Progress`. When a move or the branch fails, it puts the card back
-   where it was. When it refuses, say what it said, and do not start by
-   hand. When it was interrupted, run it again: it finds the card in
-   `In Progress` and makes the branch.
+   where it was. When it refuses, say what it said, and do not start by hand.
+   After an interruption, run it again. When it then says the branch exists
+   and the card is in `In Progress`, and this start made that branch in this
+   work, switch to it with `git switch <branch>`. When you cannot tell, as
+   in a new session, ask the human whether to switch, naming the branch and
+   the issue. A branch you know you did not make for this issue is someone
+   else's, and is not touched.
 
 ## Once started
 

@@ -3,6 +3,7 @@
  * with GitHub's CLI and git stood in for.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +58,7 @@ describe("runCommand", () => {
     const { given, calls, gits } = deps(repository("Backlog"));
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
-    expect(calls.find((call) => call[1] === "item-edit")).toEqual([
+    const edit = (option: string) => [
       "project",
       "item-edit",
       "--id",
@@ -67,9 +68,9 @@ describe("runCommand", () => {
       "--field-id",
       "F1",
       "--single-select-option-id",
-      "R",
-    ]);
-    expect(edits(calls)).toEqual(["R", "IP"]);
+      option,
+    ];
+    expect(calls.filter((call) => call[1] === "item-edit")).toEqual([edit("R"), edit("IP")]);
     expect(gits.slice(4)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
       ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
@@ -81,13 +82,45 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("refuses a branch that exists already before moving anything", () => {
-    const { gh, calls } = fakeGh(repository("Ready"));
+  it.each([
+    [
+      "In Progress",
+      "chore/7-tidy exists already, and #7 is in In Progress: if this start made it, switch to it with git switch chore/7-tidy",
+    ],
+    ["Ready", "chore/7-tidy exists already"],
+  ])("refuses a branch that exists already, with the card in %s", (status, message) => {
+    const { gh, calls } = fakeGh(repository(status));
+    const gits: string[][] = [];
+    const given: Deps = {
+      gh,
+      git: (args) => {
+        gits.push([...args]);
+        return ok("");
+      },
+    };
     const output = recorder();
-    const given: Deps = { gh, git: () => ok("") };
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual([`Could not start #7: ${message}`]);
+    expect(edits(calls)).toEqual([]);
+    expect(gits.map((args) => args[0])).toEqual(["check-ref-format", "rev-parse"]);
+  });
+
+  it("refuses a branch that exists already plainly when the card cannot be read", () => {
+    const { gh } = fakeGh([[["repo", "nameWithOwner"], failed("offline")]]);
+    const output = recorder();
+    expect(
+      runCommand(["node", "start-work", "7", "chore/7-tidy"], { gh, git: () => ok("") }, output)
+    ).toBe(1);
     expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
-    expect(calls).toEqual([]);
+  });
+
+  it("writes out control characters in the default branch's name", () => {
+    const rules = repository("Ready");
+    rules[1] = [["defaultBranchRef"], ok("ma\u001bin\n")];
+    const { given } = deps(rules);
+    const output = recorder();
+    runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output);
+    expect(output.outs.at(-1)).toBe("On chore/7-tidy, from origin/ma\\u{1b}in");
   });
 
   it.each([

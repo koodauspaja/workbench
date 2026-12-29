@@ -4,6 +4,7 @@
  * issue's side.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -92,9 +93,42 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
 }`;
 
 /**
+ * Text GitHub supplies, such as a file, board or status name, with what a
+ * terminal would act on or hide written out, backslashes included, so it
+ * prints as it is.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+export function printable(text: string): string {
+  return text.replaceAll(/[\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
+    const code = (char.codePointAt(0) as number).toString(16);
+    return char === "\\" ? String.raw`\\` : String.raw`\u{${code}}`;
+  });
+}
+
+/**
+ * A status's options with their names made printable.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+export function printableOptions(options: Card["options"]): Card["options"] {
+  return options.map((option) => ({ ...option, name: printable(option.name) }));
+}
+
+/**
+ * A name made printable, or null when there is none.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+function nameOrNull(name: string | undefined): string | null {
+  return name === undefined ? null : printable(name);
+}
+
+/**
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
   const [owner, name] = repository.split("/") as [string, string];
@@ -125,10 +159,10 @@ export function cardsOf(gh: Gh, repository: string, issue: number): { id: string
           {
             item: node.id,
             project: node.project.id,
-            board: node.project.title,
-            status: node.fieldValueByName?.name ?? null,
+            board: printable(node.project.title),
+            status: nameOrNull(node.fieldValueByName?.name),
             field: node.project.field.id,
-            options: node.project.field.options,
+            options: printableOptions(node.project.field.options),
           },
         ]
   );

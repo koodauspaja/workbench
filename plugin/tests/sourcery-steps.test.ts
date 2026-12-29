@@ -64,6 +64,10 @@ describe("reviewKind and verdict", () => {
     const failing: Partial<Judged>[] = [
       { kind: "quick", since: { ...since, paths: ["src/a.ts", "tests/x.md"] } },
       { kind: "quick", since: { ...since, paths: ["plugin/skills/start/SKILL.md"] } },
+      ...["src/__tests__/notes.md", "Tests/a.md", "spec/b.md", "app/specs/c.md"].map((path) => ({
+        kind: "quick" as const,
+        since: { ...since, paths: [path] },
+      })),
       { kind: "quick", since: { ...since, ahead: false } },
       { kind: "quick", since: { ...since, complete: false } },
       { kind: "quick", since: undefined },
@@ -228,6 +232,25 @@ describe("runCommand", () => {
     expect(run(rules).output.errs).toEqual([
       "Could not read Sourcery's review: the pull request's head moved while it was read; run it again",
     ]);
+  });
+
+  it("reads reviews and check-runs page by page, and writes out control characters in file names", () => {
+    const reviews = [
+      apiReview(BEFORE, FULL),
+      apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
+    ];
+    const rules = pull(reviews);
+    rules[4] = [
+      ["compare/"],
+      ok({ status: "ahead", files: [{ filename: "docs/\u001b[31mred.md" }] }),
+    ];
+    const { gh, calls } = fakeGh(rules);
+    const output = recorder();
+    runCommand(["node", "sourcery", "9"], gh, output);
+    const read = (path: string) => calls.find((call) => call.some((arg) => arg.endsWith(path)));
+    expect(read("/reviews")).toContain("--paginate");
+    expect(read("/check-runs")).toContain("--paginate");
+    expect(output.outs).toContain("  documentation: docs/\\u{1b}[31mred.md");
   });
 
   it("judges a renamed file by its old path too", () => {

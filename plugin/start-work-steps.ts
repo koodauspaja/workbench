@@ -4,13 +4,22 @@
  * GitHub's CLI and git are passed in, for the tests.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
 import { runGh, runGit } from "../shared/programs.ts";
 import { type Card, cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
-import { cardsOf, clearStatus, type Gh, ghText, repositoryOf, setStatus } from "./github.ts";
+import {
+  cardsOf,
+  clearStatus,
+  type Gh,
+  ghText,
+  printable,
+  repositoryOf,
+  setStatus,
+} from "./github.ts";
 
 /**
  * What the command runs through, passed in for the tests.
@@ -42,24 +51,46 @@ function gitText(deps: Deps, args: readonly string[]): string {
 
 /**
  * Refuses, before anything changes, what would stop the branch being made: a
- * name git takes no branch by, a branch that exists already, and changes to
- * tracked files, which would otherwise come along onto the new branch.
+ * name git takes no branch by, a branch only `origin` has, and changes to
+ * tracked files; answers whether the branch exists here already.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
-function checkBranch(deps: Deps, branch: string): void {
+function checkBranch(deps: Deps, branch: string): boolean {
   if (!deps.git(["check-ref-format", "--branch", branch]).ok) {
     throw new Error(`git takes no branch named ${branch}`);
   }
-  if (deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).ok) {
-    throw new Error(`${branch} exists already`);
-  }
-  if (gitText(deps, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`]).trim() !== "") {
+  const ref = `refs/heads/${branch}`;
+  if (deps.git(["rev-parse", "--verify", "--quiet", ref]).ok) return true;
+  if (gitText(deps, ["ls-remote", "--heads", "origin", ref]).trim() !== "") {
     throw new Error(`${branch} exists already on origin`);
   }
   if (gitText(deps, ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
     throw new Error("tracked files have changes; commit or stash them first");
   }
+  return false;
+}
+
+/**
+ * The refusal of a branch that exists here already. With the card in
+ * `In Progress`, a start may have made it, which only the developer can tell,
+ * so it says how to go on rather than guessing.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+function existing(deps: Deps, issue: number, branch: string): Error {
+  let status: string | null = null;
+  try {
+    status = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue).status;
+  } catch {
+    // Without the card, the plain refusal is all there is to say.
+  }
+  return new Error(
+    status === "In Progress"
+      ? `${branch} exists already, and #${issue} is in In Progress: if this start made it, switch to it with git switch ${branch}`
+      : `${branch} exists already`
+  );
 }
 
 /**
@@ -73,16 +104,17 @@ function restore(gh: Gh, card: Card): void {
 }
 
 /**
- * Starts `issue` on `branch`: everything read and checked before anything
- * changes, then the card moved and the branch made, in the workflow's order,
- * and the card put back when either fails.
+ * Starts `issue` on `branch`: checked first, then the card moved and the
+ * branch made, the card put back when either fails.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
-  checkBranch(deps, branch);
+  if (checkBranch(deps, branch)) throw existing(deps, issue, branch);
   const head = ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"];
   const main = ghText(deps.gh, head).trim();
+  const shown = printable(main);
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
@@ -109,7 +141,7 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
     }
     throw new Error(`${message}; the card is back in ${was}`);
   }
-  output.out(`On ${branch}, from origin/${main}`);
+  output.out(`On ${branch}, from origin/${shown}`);
 }
 
 /**
