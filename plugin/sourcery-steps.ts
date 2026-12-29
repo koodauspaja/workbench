@@ -175,11 +175,9 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
 }
 
 /**
- * Whether Sourcery reviews the repository: it does when the branch the pull
- * request goes into has Sourcery's settings file, `.sourcery.yaml`, or when
- * Sourcery has run on the pull request at all. Read from the base, so a pull
- * request cannot take itself out of review; a silent Sourcery where it does
- * review is a review missing, never a pass.
+ * Whether Sourcery reviews the repository: its `.sourcery.yaml` on the branch
+ * the pull request goes into, never on the pull request itself, or a run or
+ * review of Sourcery's on it. Where it does, a silent Sourcery is no pass.
  *
  * decisions/061-plugin-anywhere.md
  */

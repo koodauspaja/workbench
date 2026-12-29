@@ -132,7 +132,9 @@ function nameOrNull(name: string | undefined): string | null {
  * decisions/061-plugin-anywhere.md
  */
 export function lacksProjectScope(error: unknown): boolean {
-  return /INSUFFICIENT_SCOPES|read:project|required scopes/.test((error as Error).message);
+  const denied =
+    /INSUFFICIENT_SCOPES|read:project|required scopes|not accessible by personal access token/;
+  return denied.test((error as Error).message);
 }
 
 /**

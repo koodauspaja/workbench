@@ -49,8 +49,15 @@ export const USAGE =
  * decisions/053-plugin.md
  */
 const LOOKS = 5;
-const UNLINKED_LOOKS = 2;
 const APART_MS = 2000;
+
+/**
+ * How many times the issue is looked for when no board is linked: a board
+ * not linked can still auto-add, but most repositories without one have none.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+const UNLINKED_LOOKS = 2;
 
 /**
  * The boards linked to a repository, each with its `Status` field.
@@ -182,11 +189,9 @@ function available(gh: Gh, repository: string, labels: string[], type: string) {
 }
 
 /**
- * The issue's cards once a board's auto-add has had its moment, each without a
- * status put in `Backlog`; with none, the issue added to the repository's one
- * board in `Backlog`. Answers why it is on no board when it cannot be put on
- * one. A board not linked to the repository can still auto-add, so even with
- * none linked it is looked for, briefly.
+ * The issue's cards once any auto-add has had its moment, each without a
+ * status put in `Backlog`, or else the issue added to the one board in
+ * `Backlog`; why it is on no board when it cannot be put on one.
  *
  * decisions/053-plugin.md
  * decisions/061-plugin-anywhere.md

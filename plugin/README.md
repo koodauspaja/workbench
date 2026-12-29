@@ -6,8 +6,8 @@ three that matter: agreeing the work, starting it, and merging it.
 
 | Skill | What it does |
 |---|---|
-| `open-issue` | Opens an issue from your template, with the label and Issue Type of its kind (feature, chore or bug), and puts it on your board in `Backlog` |
-| `start-work` | Once a human has agreed and started the work, moves its card through `Ready` to `In Progress` and makes its branch from the default branch |
+| `open-issue` | Opens an issue from your template, with the label and Issue Type of its kind (feature, chore or bug) and on your board in `Backlog`, where your repository has them (below) |
+| `start-work` | Once a human has agreed and started the work, moves its card through `Ready` to `In Progress`, where you have a board, and makes its branch from the default branch |
 | `self-review` | The author's pass over the diff, for the kinds of defect review keeps finding, before anyone else reads it |
 | `open-pr` | Opens the pull request, takes it through the author's review and Sourcery's, and hands it to a human to merge; it never merges |
 

@@ -159,7 +159,7 @@ describe("runCommand", () => {
   it("opens nothing when the repository has more boards than one read holds", () => {
     const answer = JSON.parse(boards("A").stdout);
     answer.data.repository.projectsV2.pageInfo.hasNextPage = true;
-    const { output, calls } = run([
+    const { code, output, calls } = run([
       ...opened,
       [["graphql", "projectItems"], issueCards()],
       [["graphql", "projectsV2"], ok(answer)],
@@ -167,6 +167,7 @@ describe("runCommand", () => {
     expect(output.errs).toEqual([
       "Could not open the issue: example/project has more boards than one read holds",
     ]);
+    expect(code).toBe(1);
     expect(calls.some((call) => call[1] === "create")).toBe(false);
   });
 
@@ -194,6 +195,13 @@ describe("runCommand", () => {
   });
 
   it("opens the issue on no board when the token cannot read projects, and says how to grant it", () => {
+    for (const denial of [
+      "gh: INSUFFICIENT_SCOPES: requires read:project",
+      "Resource not accessible by personal access token",
+    ]) {
+      const { code } = run([...opened, [["graphql", "projectsV2"], failed(denial)]]);
+      expect(code).toBe(0);
+    }
     const scopes = failed("gh: INSUFFICIENT_SCOPES: requires read:project");
     const { code, output } = run([...opened, [["graphql", "projectsV2"], scopes]]);
     expect(code).toBe(0);

@@ -271,8 +271,10 @@ describe("runCommand", () => {
   it("says why it could not tell whether Sourcery reviews the repository", () => {
     const rules = pull([]);
     rules[6] = [["contents/.sourcery.yaml"], failed("gh: Bad credentials (HTTP 401)")];
-    expect(run(rules).output.errs).toEqual([
-      "Could not read Sourcery's review: gh api failed: gh: Bad credentials (HTTP 401)",
+    const { code, output } = run(rules);
+    expect([code, output.errs]).toEqual([
+      1,
+      ["Could not read Sourcery's review: gh api failed: gh: Bad credentials (HTTP 401)"],
     ]);
   });
 
