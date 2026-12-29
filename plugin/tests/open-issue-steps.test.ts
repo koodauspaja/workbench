@@ -196,6 +196,7 @@ describe("runCommand", () => {
 
   it("opens the issue on no board when the token cannot read projects, and says how to grant it", () => {
     for (const denial of [
+      "Resource not accessible by integration",
       "gh: INSUFFICIENT_SCOPES: requires read:project",
       "Resource not accessible by personal access token",
     ]) {
@@ -217,7 +218,7 @@ describe("runCommand", () => {
   });
 
   it("opens the issue without its Issue Type when the organisation's types cannot be read", () => {
-    const { output } = run([
+    const { code, output, calls } = run([
       [["orgs/example/issue-types"], failed("HTTP 404")],
       ...opened,
       [["graphql", "projectItems"], issueCards("Backlog")],
@@ -225,6 +226,8 @@ describe("runCommand", () => {
     expect(output.outs[1]).toBe(
       "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404"
     );
+    expect(code).toBe(0);
+    expect(calls.some((call) => call.includes("PATCH"))).toBe(false);
   });
 
   it("leaves out the labels the repository lacks, matching names without case, and says which", () => {

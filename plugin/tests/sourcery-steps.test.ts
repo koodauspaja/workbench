@@ -250,15 +250,20 @@ describe("runCommand", () => {
   });
 
   it("reads Sourcery's settings at the base commit when the base branch is gone", () => {
-    const rules = pull([apiReview(HEAD, FULL)]);
+    const rules = pull([apiReview(BEFORE, FULL), apiReview(HEAD, FULL)]);
     rules[6] = [
       ["contents/.sourcery.yaml?ref=main"],
       failed("No commit found for the ref main (HTTP 404)"),
     ];
     rules.push([["pulls/9", ".base.sha"], ok(`${BEFORE}\n`)]);
     rules.push([[`contents/.sourcery.yaml?ref=${BEFORE}`], ok("")]);
-    const { code, output } = run(rules);
-    expect([code, output.outs.at(-1)]).toEqual([0, "Enough to hand off."]);
+    const { gh, calls } = fakeGh(rules);
+    expect(runCommand(["node", "sourcery", "9"], gh, recorder())).toBe(0);
+    const settings = calls.filter((call) => call[1]?.includes(".sourcery.yaml"));
+    expect(settings.map((call) => call[1])).toEqual([
+      "repos/example/project/contents/.sourcery.yaml?ref=main",
+      `repos/example/project/contents/.sourcery.yaml?ref=${BEFORE}`,
+    ]);
   });
 
   it("reads Sourcery's settings from the branch the pull request goes into", () => {

@@ -133,7 +133,7 @@ function nameOrNull(name: string | undefined): string | null {
  */
 export function lacksProjectScope(error: unknown): boolean {
   const denied =
-    /INSUFFICIENT_SCOPES|read:project|required scopes|not accessible by personal access token/;
+    /INSUFFICIENT_SCOPES|read:project|required scopes|not accessible by (?:personal access token|integration)/;
   return denied.test((error as Error).message);
 }
 
