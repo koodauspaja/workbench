@@ -14,6 +14,7 @@ GitHub when they run.
 | `open-issue` | Opens an issue with its label, Issue Type and place on the board | `plugin/open-issue.ts` |
 | `self-review` | The author's pass over the diff, for the classes of defect review keeps finding | none |
 | `open-pr` | Takes a branch to a pull request a human can merge, through its reviews | `plugin/sourcery.ts` |
+| `new-project` | Sets a new project's repository, board, labels and rules up on GitHub, and walks the steps only a browser can do | `plugin/new-project.ts` |
 
 ## Step 1 — The marketplace and the plugin
 
@@ -68,7 +69,7 @@ reads beside its general ones.
 ## Step 4 — Check it
 
 In the project, after trusting the folder, `/plugin` lists `workbench` from
-`koodauspaja` as enabled, at the tag's version, and the four skills are
+`koodauspaja` as enabled, at the tag's version, and its skills are
 offered by name. Asked to start an issue with no number, Claude runs
 `start-work.ts` with no permission prompt, and it prints its usage.
 
@@ -79,7 +80,7 @@ offered by name. Asked to start an issue with no number, Claude runs
 - [ ] `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json` are on
       `main`, and the plugin is the fourth part in `release-parts.json`
 - [ ] `workbench--v0.1.0` is tagged, with its GitHub release
-- [ ] A project with the settings above lists the plugin and its four skills,
+- [ ] A project with the settings above lists the plugin and its skills,
       and a skill's command runs with no permission prompt
 
 ## Next

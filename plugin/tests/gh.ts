@@ -45,10 +45,16 @@ export type Rule = [match: string[], answer: Ran | Ran[]];
  *
  * decisions/053-plugin.md
  */
-export function fakeGh(rules: Rule[]): { gh: Gh; calls: string[][] } {
+export function fakeGh(rules: Rule[]): {
+  gh: Gh;
+  calls: string[][];
+  inputs: (string | undefined)[];
+} {
   const calls: string[][] = [];
-  const gh: Gh = (args) => {
+  const inputs: (string | undefined)[] = [];
+  const gh: Gh = (args, input) => {
     calls.push([...args]);
+    inputs.push(input);
     const joined = args.join(" ");
     const rule = rules.find(([match]) => match.every((part) => joined.includes(part)));
     if (rule === undefined) return failed(`no rule for: ${joined}`);
@@ -56,7 +62,7 @@ export function fakeGh(rules: Rule[]): { gh: Gh; calls: string[][] } {
     if (!Array.isArray(answer)) return answer;
     return (answer.length > 1 ? answer.shift() : answer[0]) as Ran;
   };
-  return { gh, calls };
+  return { gh, calls, inputs };
 }
 
 /**

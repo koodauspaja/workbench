@@ -1,7 +1,7 @@
 {
   "name": "workbench",
   "version": "0.2.0",
-  "description": "The skills koodauspaja's projects share: starting work, opening an issue, self-review and opening a pull request.",
+  "description": "The skills koodauspaja's projects share: starting a new project, starting work, opening an issue, self-review and opening a pull request.",
   "author": {
     "name": "koodauspaja"
   },
