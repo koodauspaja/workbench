@@ -41,11 +41,22 @@ describe("movesToStart", () => {
 describe("cardToStart", () => {
   it("takes the one card on a board with Ready and In Progress", () => {
     const other = card("Roadmap", [{ id: "x", name: "Planned" }]);
-    expect(cardToStart([other, card("Work")], 7).board).toBe("Work");
+    expect(cardToStart([other, card("Work")], 7)?.board).toBe("Work");
   });
 
-  it("refuses none, or more than one, to choose from", () => {
-    expect(() => cardToStart([], 7)).toThrow("#7 is on no board with Ready and In Progress");
+  it("matches status names whatever their case", () => {
+    const lower = card("Kanban", [
+      { id: "B", name: "backlog" },
+      { id: "R", name: "ready" },
+      { id: "P", name: "In progress" },
+    ]);
+    expect(cardToStart([lower], 7)?.board).toBe("Kanban");
+    expect(optionOf(lower, "In Progress")).toBe("P");
+    expect([movesToStart("in progress"), movesToStart("READY")]).toEqual([[], ["In Progress"]]);
+  });
+
+  it("answers none as null, and refuses more than one to choose from", () => {
+    expect(cardToStart([card("Roadmap", [{ id: "x", name: "Planned" }])], 7)).toBeNull();
     expect(() => cardToStart([card("A"), card("B")], 7)).toThrow(
       "#7 is on more than one board: A, B"
     );

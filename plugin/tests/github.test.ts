@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { cardsOf, ghText, graphql } from "../github.ts";
+import { cardsOf, ghText, graphql, lacksProjectScope } from "../github.ts";
 import { failed, fakeGh, issueCards, ok } from "./gh.ts";
 
 describe("reading GitHub", () => {
@@ -57,8 +57,30 @@ describe("reading GitHub", () => {
     );
   });
 
+  it.each([
+    ["INSUFFICIENT_SCOPES", true],
+    ["requires the read:project scope", true],
+    ["Your token has not been granted the required scopes", true],
+    ["Resource not accessible by personal access token", true],
+    ["Resource not accessible by integration", true],
+    ["Resource not accessible", false],
+    ["HTTP 502", false],
+  ])("reads %j as a token without project access: %s", (message, denied) => {
+    expect(lacksProjectScope(new Error(message))).toBe(denied);
+  });
+
   it("refuses an issue the repository does not have", () => {
-    const { gh } = fakeGh([[["graphql"], ok({ data: { repository: { issue: null } } })]]);
+    // GitHub answers a missing issue, or a pull request's number, with an error and a failed exit.
+    const notFound = failed("gh: Could not resolve to an Issue with the number of 99.");
+    const { gh } = fakeGh([[["graphql"], notFound]]);
     expect(() => cardsOf(gh, "example/project", 99)).toThrow("example/project has no issue #99");
+    const quiet = fakeGh([[["graphql"], ok({ data: { repository: { issue: null } } })]]).gh;
+    expect(() => cardsOf(quiet, "example/project", 99)).toThrow("example/project has no issue #99");
+    const unseen = fakeGh([[["graphql"], ok({ data: { repository: null } })]]).gh;
+    expect(() => cardsOf(unseen, "example/project", 99)).toThrow(
+      "example/project has no issue #99"
+    );
+    const other = fakeGh([[["graphql"], failed("gh: Something went wrong")]]).gh;
+    expect(() => cardsOf(other, "example/project", 99)).toThrow("Something went wrong");
   });
 });

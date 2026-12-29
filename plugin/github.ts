@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -76,7 +77,7 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
       id
-      projectItems(first: 20) {
+      projectItems(first: 100) {
         pageInfo { hasNextPage }
         nodes {
           id
@@ -125,29 +126,70 @@ function nameOrNull(name: string | undefined): string | null {
 }
 
 /**
+ * Whether an error is GitHub refusing a token without access to projects,
+ * which `gh auth refresh -s project` grants: the board is then skipped and
+ * said, while any other failure still stops the command.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function lacksProjectScope(error: unknown): boolean {
+  const denied =
+    /INSUFFICIENT_SCOPES|read:project|required scopes|not accessible by (?:personal access token|integration)/;
+  return denied.test((error as Error).message);
+}
+
+/**
+ * How a skipped board is explained when the token cannot read projects.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export const NO_PROJECT_SCOPE =
+  "the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings)";
+
+/**
+ * A GraphQL query about issue `issue` of `repository`; throws saying the
+ * repository has no such issue when GitHub cannot find it, which it answers
+ * with an error, for a pull request's number too.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function issueQuery(
+  gh: Gh,
+  query: string,
+  repository: string,
+  issue: number
+): { repository: { issue: Record<string, unknown> } } {
+  const [owner, name] = repository.split("/") as [string, string];
+  const missing = new Error(`${repository} has no issue #${issue}`);
+  let answer: { repository: { issue: Record<string, unknown> | null } | null };
+  try {
+    answer = graphql(gh, query, { owner, name, number: issue }) as typeof answer;
+  } catch (error) {
+    if (!(error as Error).message.includes("Could not resolve to an Issue")) throw error;
+    throw missing;
+  }
+  // Also when an answer that found nothing, issue or repository, came back without the error.
+  if ((answer.repository?.issue ?? null) === null) throw missing;
+  return answer as { repository: { issue: Record<string, unknown> } };
+}
+
+/**
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
-  const [owner, name] = repository.split("/") as [string, string];
   type Node = {
     id: string;
     fieldValueByName: { name: string } | null;
     project: { id: string; title: string; field: { id: string; options: Card["options"] } | null };
   };
-  const found = (
-    graphql(gh, CARDS_QUERY, { owner, name, number: issue }) as {
-      repository: {
-        issue: {
-          id: string;
-          projectItems: { pageInfo: { hasNextPage: boolean }; nodes: Node[] };
-        } | null;
-      };
-    }
-  ).repository.issue;
-  if (found === null) throw new Error(`${repository} has no issue #${issue}`);
+  const found = issueQuery(gh, CARDS_QUERY, repository, issue).repository.issue as {
+    id: string;
+    projectItems: { pageInfo: { hasNextPage: boolean }; nodes: Node[] };
+  };
   // A card not read could be the one to move, or make the choice ambiguous.
   if (found.projectItems.pageInfo.hasNextPage) {
     throw new Error(`#${issue} is on more boards than one read holds`);

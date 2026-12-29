@@ -41,12 +41,14 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    ```
 
    It moves the issue's card through `Ready` to `In Progress`, then creates
-   the branch from the default branch as GitHub has it now. It refuses, and
-   changes nothing, when git takes no branch by that name, when the branch
-   exists already, here or on `origin`, when tracked files have changes, when
-   the default branch cannot be fetched, when the issue is on no board with
-   `Ready` and `In Progress` or on more than one, or when its card is already
-   past `In Progress`. When a move or the branch fails, it puts the card back
+   the branch from the default branch as GitHub has it now. When the issue is
+   on no board with `Ready` and `In Progress`, or the token cannot read
+   projects, it makes the branch alone and says the board was skipped and
+   why. It refuses, and changes nothing, when git takes
+   no branch by that name, when the branch exists already, here or on
+   `origin`, when tracked files have changes, when the default branch cannot
+   be fetched, when the issue is on more than one such board, or when its
+   card is already past `In Progress`. When a move or the branch fails, it puts the card back
    where it was. When it refuses, say what it said, and do not start by hand.
    After an interruption, run it again. When it then says the branch exists
    and the card is in `In Progress`, and this start made that branch in this

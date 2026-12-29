@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -175,9 +176,53 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
 }
 
 /**
+ * Whether Sourcery reviews the repository: its `.sourcery.yaml` on the branch
+ * the pull request goes into, never on the pull request itself, or a run or
+ * review of Sourcery's on it. Where it does, a silent Sourcery is no pass.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function reviewedBySourcery(gh: Gh, repository: string, pull: number): boolean {
+  const base = `repos/${repository}`;
+  // The base branch's name, so the file is read at its tip, not where the pull request last synced.
+  const [into, baseSha, headSha] = ghJson(gh, [
+    "api",
+    `${base}/pulls/${pull}`,
+    "--jq",
+    "[.base.ref, .base.sha, .head.sha]",
+  ]) as [string, string, string];
+  const settings = (ref: string) =>
+    gh(["api", `${base}/contents/.sourcery.yaml?ref=${encodeURIComponent(ref)}`, "--silent"]);
+  let ran = settings(into);
+  // A base branch deleted or renamed since: its last commit the pull request knows.
+  if (!ran.ok && ran.stderr.includes("No commit found")) ran = settings(commitId(baseSha));
+  if (ran.ok) return true;
+  // Neither the base branch nor its commit can be read: a gone base says nothing of the file.
+  if (ran.stderr.includes("No commit found")) {
+    throw new Error("the branch the pull request goes into, and its base commit, are gone");
+  }
+  // The plugin's token reads the code, as start-work fetches it, so a 404 is the file missing.
+  if (!ran.stderr.includes("HTTP 404")) throw new Error(`gh api failed: ${ran.stderr.trim()}`);
+  // Read once: open-pr asks only when every check on the head has finished, and Sourcery's
+  // check is on the head from the push wherever Sourcery is installed.
+  const ranHere = (
+    lines(gh, `${base}/commits/${commitId(headSha)}/check-runs`, ".check_runs[]") as {
+      app: { slug: string } | null;
+    }[]
+  ).some((run) => run.app?.slug === SOURCERY_APP);
+  const reviewed = (
+    lines(gh, `${base}/pulls/${pull}/reviews`, ".[]") as {
+      user: { login: string } | null;
+    }[]
+  ).some((review) => review.user?.login === SOURCERY_LOGIN);
+  return ranHere || reviewed;
+}
+
+/**
  * The command: arguments in, the verdict printed, an exit code out.
  *
  * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
  */
 export function runCommand(argv: readonly string[], gh: Gh, output: Output): number {
   const [pull = "", ...rest] = argv.slice(2);
@@ -186,7 +231,17 @@ export function runCommand(argv: readonly string[], gh: Gh, output: Output): num
     return 1;
   }
   try {
-    const { passed, lines: printed } = verdict(judge(gh, repositoryOf(gh), Number(pull)));
+    const repository = repositoryOf(gh);
+    if (!reviewedBySourcery(gh, repository, Number(pull))) {
+      output.out(
+        `#${pull}: no .sourcery.yaml on the branch it goes into, and no run or review of Sourcery's on it, so Sourcery does not review the repository.`
+      );
+      output.out(
+        "Nothing of Sourcery's to wait for: hand off on the author's review and the checks."
+      );
+      return 0;
+    }
+    const { passed, lines: printed } = verdict(judge(gh, repository, Number(pull)));
     for (const line of printed) (passed ? output.out : output.err)(line);
     return passed ? 0 : 1;
   } catch (error) {

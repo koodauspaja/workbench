@@ -53,6 +53,13 @@ function deps(rules: Rule[], git: (args: readonly string[]) => Ran = () => ok(""
 const edits = (calls: string[][]) =>
   calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1));
 
+/**
+ * What the GraphQL query asking whether an issue exists, with no board, holds.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+const ISSUE_QUERY = "issue(number: $number) { number }";
+
 describe("runCommand", () => {
   it("moves the card through Ready to In Progress, then creates the branch", () => {
     const { given, calls, gits } = deps(repository("Backlog"));
@@ -105,6 +112,16 @@ describe("runCommand", () => {
     expect(gits.map((args) => args[0])).toEqual(["check-ref-format", "rev-parse"]);
   });
 
+  it("refuses a branch that exists already plainly when the issue is on no board", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], issueCards()];
+    const { gh } = fakeGh(rules);
+    const output = recorder();
+    const given: Deps = { gh, git: () => ok("") };
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
+  });
+
   it("refuses a branch that exists already plainly when the card cannot be read", () => {
     const { gh } = fakeGh([[["repo", "nameWithOwner"], failed("offline")]]);
     const output = recorder();
@@ -112,6 +129,58 @@ describe("runCommand", () => {
       runCommand(["node", "start-work", "7", "chore/7-tidy"], { gh, git: () => ok("") }, output)
     ).toBe(1);
     expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already"]);
+  });
+
+  it("makes the branch alone, and says so, when the issue is on no board with Ready and In Progress", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], issueCards()];
+    const { given, calls, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+    expect(output.outs).toEqual([
+      "#7 is on no board with Ready and In Progress: the board was skipped",
+      "On chore/7-tidy, from origin/main",
+    ]);
+    expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
+    expect(edits(calls)).toEqual([]);
+  });
+
+  it.each(["INSUFFICIENT_SCOPES", "Resource not accessible by integration"])(
+    "makes the branch alone when the token cannot read projects: %s",
+    (denial) => {
+      const rules = repository("Ready");
+      rules[2] = [["graphql", "projectItems"], failed(denial)];
+      rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: { number: 7 } } } })]);
+      const { given, calls, gits } = deps(rules);
+      const output = recorder();
+      expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+      expect(calls.some((call) => call.join(" ").includes(ISSUE_QUERY))).toBe(true);
+      expect(output.outs[0]).toBe(
+        "#7's board could not be read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings): the board was skipped"
+      );
+      expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
+    }
+  );
+
+  it("stops on any other failure to read the board, making no branch", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], failed("offline")];
+    const { given, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs[0]).toContain("offline");
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
+  });
+
+  it("makes no branch for an issue that does not exist when the token cannot read projects", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], failed("INSUFFICIENT_SCOPES")];
+    rules.push([[ISSUE_QUERY], failed("gh: Could not resolve to an Issue with the number of 7.")]);
+    const { given, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: example/project has no issue #7"]);
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
   });
 
   it("writes out control characters in the default branch's name", () => {

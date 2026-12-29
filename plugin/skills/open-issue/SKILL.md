@@ -1,6 +1,6 @@
 ---
 name: open-issue
-description: Open an issue for a feature, a chore or a bug, with its label, Issue Type and place on the board. Use whenever work is being filed. Opening an issue agrees nothing and starts nothing.
+description: Open an issue for a feature, a chore or a bug, with its label, Issue Type and place on the board where the repository has them, naming what it skips. Use whenever work is being filed. Opening an issue agrees nothing and starts nothing.
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/open-issue.ts" *)
 ---
 
@@ -50,12 +50,15 @@ this skill, they hold.
    (Feature, Task or Bug), and waits for the board's auto-add to put it in
    `Backlog`. When nothing does, it puts it on the repository's one board in
    `Backlog` itself, and every card a board gave no status it puts in
-   `Backlog`, on each board that has one. When anything fails once the issue exists, it says the issue
-   was opened, with its link: finish that one, and never open it again. When
-   the create itself fails, look at the repository's issues before trying
-   again: GitHub may have opened it all the same.
-3. **Say what it printed**: the issue's link, its type and where it is on the
-   board.
+   `Backlog`, on each board that has one. A label the repository lacks, an
+   Issue Type its owner lacks or that cannot be read, and a board it cannot
+   use (none, several and none chose the issue, no `Backlog`, or a token that
+   cannot read projects) are left out, and it names each and why. When anything fails once the issue exists, it says the
+   issue was opened, with its link: finish that one, and never open it again.
+   When the create itself fails, look at the repository's issues before
+   trying again: GitHub may have opened it all the same.
+3. **Say what it printed**: the issue's link, its type, where it is on the
+   board, and anything it left out.
 
 Opening an issue is not agreeing it. The work is agreed when a human says
 **go** on it, once its open questions are answered, and started when a human

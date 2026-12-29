@@ -58,7 +58,10 @@ and enables the plugin; the shared Renovate preset proposes the next tag:
 ```
 
 The commands need Node 26 or later, which runs them from their TypeScript,
-and GitHub's CLI signed in. A project whose reviews have found classes of
+and GitHub's CLI signed in. A repository without a board, the kinds' labels,
+Issue Types or Sourcery gets the rest of each skill, told what was skipped;
+`plugin/README.md` describes the plugin for a developer outside the
+organisation. A project whose reviews have found classes of
 defect of its own writes them in `.claude/self-review.md`, which `self-review`
 reads beside its general ones.
 

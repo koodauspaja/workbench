@@ -5,17 +5,28 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
 import { runGh, runGit } from "../shared/programs.ts";
-import { type Card, cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
+import {
+  type Card,
+  cardToStart,
+  isBranchName,
+  movesToStart,
+  optionOf,
+  sameName,
+} from "./board-plan.ts";
 import {
   cardsOf,
   clearStatus,
   type Gh,
   ghText,
+  issueQuery,
+  lacksProjectScope,
+  NO_PROJECT_SCOPE,
   printable,
   repositoryOf,
   setStatus,
@@ -82,12 +93,13 @@ function checkBranch(deps: Deps, branch: string): boolean {
 function existing(deps: Deps, issue: number, branch: string): Error {
   let status: string | null = null;
   try {
-    status = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue).status;
+    status =
+      cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue)?.status ?? null;
   } catch {
     // Without the card, the plain refusal is all there is to say.
   }
   return new Error(
-    status === "In Progress"
+    status !== null && sameName(status, "In Progress")
       ? `${branch} exists already, and #${issue} is in In Progress: if this start made it, switch to it with git switch ${branch}`
       : `${branch} exists already`
   );
@@ -105,10 +117,12 @@ function restore(gh: Gh, card: Card): void {
 
 /**
  * Starts `issue` on `branch`: checked first, then the card moved and the
- * branch made, the card put back when either fails.
+ * branch made, the card put back when either fails; with no board to move
+ * the card on, the branch alone.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
   if (checkBranch(deps, branch)) throw existing(deps, issue, branch);
@@ -117,7 +131,26 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   const shown = printable(main);
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
-  const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
+  let card: Card | null = null;
+  let skipped = `#${issue} is on no board with Ready and In Progress`;
+  try {
+    card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
+  } catch (error) {
+    if (!lacksProjectScope(error)) throw error;
+    // The board was what proved the issue exists, so it is asked without it:
+    // GraphQL's issue is never a pull request, and needs no project access.
+    const query = `query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) { issue(number: $number) { number } }
+    }`;
+    issueQuery(deps.gh, query, repository, issue);
+    skipped = `#${issue}'s board could not be read: ${NO_PROJECT_SCOPE}`;
+  }
+  if (card === null) {
+    output.out(`${skipped}: the board was skipped`);
+    gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+    output.out(`On ${branch}, from origin/${shown}`);
+    return;
+  }
   const moves = movesToStart(card.status);
   const options = moves.map((status) => optionOf(card, status));
   let moved = false;
