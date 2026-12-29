@@ -165,7 +165,7 @@ describe("runCommand", () => {
   it("makes no branch for an issue that does not exist when the token cannot read projects", () => {
     const rules = repository("Ready");
     rules[2] = [["graphql", "projectItems"], failed("INSUFFICIENT_SCOPES")];
-    rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: null } } })]);
+    rules.push([[ISSUE_QUERY], failed("gh: Could not resolve to an Issue with the number of 7.")]);
     const { given, gits } = deps(rules);
     const output = recorder();
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);

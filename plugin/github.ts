@@ -144,29 +144,45 @@ export const NO_PROJECT_SCOPE =
   "the token cannot read projects (gh auth refresh -s project grants it)";
 
 /**
+ * A GraphQL query about issue `issue` of `repository`; throws saying the
+ * repository has no such issue when GitHub cannot find it, which it answers
+ * with an error, for a pull request's number too.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function issueQuery(
+  gh: Gh,
+  query: string,
+  repository: string,
+  issue: number
+): { repository: { issue: Record<string, unknown> } } {
+  const [owner, name] = repository.split("/") as [string, string];
+  try {
+    return graphql(gh, query, { owner, name, number: issue }) as {
+      repository: { issue: Record<string, unknown> };
+    };
+  } catch (error) {
+    if (!(error as Error).message.includes("Could not resolve to an Issue")) throw error;
+    throw new Error(`${repository} has no issue #${issue}`);
+  }
+}
+
+/**
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  */
 export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
-  const [owner, name] = repository.split("/") as [string, string];
   type Node = {
     id: string;
     fieldValueByName: { name: string } | null;
     project: { id: string; title: string; field: { id: string; options: Card["options"] } | null };
   };
-  const found = (
-    graphql(gh, CARDS_QUERY, { owner, name, number: issue }) as {
-      repository: {
-        issue: {
-          id: string;
-          projectItems: { pageInfo: { hasNextPage: boolean }; nodes: Node[] };
-        } | null;
-      };
-    }
-  ).repository.issue;
-  if (found === null) throw new Error(`${repository} has no issue #${issue}`);
+  const found = issueQuery(gh, CARDS_QUERY, repository, issue).repository.issue as {
+    id: string;
+    projectItems: { pageInfo: { hasNextPage: boolean }; nodes: Node[] };
+  };
   // A card not read could be the one to move, or make the choice ambiguous.
   if (found.projectItems.pageInfo.hasNextPage) {
     throw new Error(`#${issue} is on more boards than one read holds`);

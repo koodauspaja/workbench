@@ -58,7 +58,11 @@ describe("reading GitHub", () => {
   });
 
   it("refuses an issue the repository does not have", () => {
-    const { gh } = fakeGh([[["graphql"], ok({ data: { repository: { issue: null } } })]]);
+    // GitHub answers a missing issue, or a pull request's number, with an error and a failed exit.
+    const notFound = failed("gh: Could not resolve to an Issue with the number of 99.");
+    const { gh } = fakeGh([[["graphql"], notFound]]);
     expect(() => cardsOf(gh, "example/project", 99)).toThrow("example/project has no issue #99");
+    const other = fakeGh([[["graphql"], failed("gh: Something went wrong")]]).gh;
+    expect(() => cardsOf(other, "example/project", 99)).toThrow("Something went wrong");
   });
 });
