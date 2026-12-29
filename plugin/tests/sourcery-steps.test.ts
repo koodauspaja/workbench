@@ -147,7 +147,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["repo", "nameWithOwner"], ok("example/project\n")],
     [["pulls/9 --jq .head.sha"], ok(`${HEAD}\n`)],
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
-    [["check-runs"], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
+    [[`commits/${HEAD}/check-runs`], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
@@ -245,6 +245,13 @@ describe("runCommand", () => {
       "#9 at bbbbbbb: no review.",
     ],
     ["a full review of Sourcery's", [apiReview(HEAD, FULL)], [], 0, "#9 at bbbbbbb: full review."],
+    [
+      "only another app's run on the head",
+      [],
+      [{ id: 2, app: { slug: "other-app" }, conclusion: "success" }],
+      0,
+      "#9: no .sourcery.yaml on the branch it goes into, and no run or review of Sourcery's on it, so Sourcery does not review the repository.",
+    ],
   ])("judges a repository without .sourcery.yaml that has %s", (_, reviews, runs, code, first) => {
     const rules = pull(reviews as string[], [], runs);
     rules[6] = [["contents/.sourcery.yaml"], failed("gh: Not Found (HTTP 404)")];
@@ -253,15 +260,22 @@ describe("runCommand", () => {
     expect([...result.output.outs, ...result.output.errs][0]).toBe(first);
   });
 
+  it("judges a repository whose settings file is found, though Sourcery has not run on it", () => {
+    const { code, output } = run(pull([]));
+    expect(code).toBe(1);
+    expect(output.errs[0]).toBe("#9 at bbbbbbb: no review.");
+  });
+
   it("reads Sourcery's settings at the base commit when the base branch is gone", () => {
-    const rules = pull([apiReview(BEFORE, FULL), apiReview(HEAD, FULL)]);
+    const rules = pull([]);
     rules[6] = [
       ["contents/.sourcery.yaml?ref=main"],
       failed("No commit found for the ref main (HTTP 404)"),
     ];
     rules.push([[`contents/.sourcery.yaml?ref=${BEFORE}`], ok("")]);
     const { gh, calls } = fakeGh(rules);
-    expect(runCommand(["node", "sourcery", "9"], gh, recorder())).toBe(0);
+    // Found there, with no Sourcery run or review, so the file alone sends it to be judged.
+    expect(runCommand(["node", "sourcery", "9"], gh, recorder())).toBe(1);
     const settings = calls.filter((call) => call[1]?.includes(".sourcery.yaml"));
     expect(settings.map((call) => call[1])).toEqual([
       "repos/example/project/contents/.sourcery.yaml?ref=main",

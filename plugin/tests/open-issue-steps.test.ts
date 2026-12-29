@@ -216,6 +216,13 @@ describe("runCommand", () => {
     }
   });
 
+  it("opens nothing when listing the organisation's Issue Types is rate limited", () => {
+    const limited = failed("You have exceeded a secondary rate limit (HTTP 403)");
+    const { code, calls } = run([[["orgs/example/issue-types"], limited], ...opened]);
+    expect(code).toBe(1);
+    expect(calls.some((call) => call[1] === "create")).toBe(false);
+  });
+
   it("opens nothing when reading the organisation's Issue Types fails otherwise", () => {
     const { code, output, calls } = run([
       [["orgs/example/issue-types"], failed("HTTP 502")],
@@ -228,7 +235,7 @@ describe("runCommand", () => {
 
   it("still sets the Issue Type when the organisation's types cannot be listed", () => {
     const { code, output, calls } = run([
-      [["orgs/example/issue-types"], failed("HTTP 403")],
+      [["orgs/example/issue-types"], failed("Resource not accessible by integration (HTTP 403)")],
       ...opened,
       [["graphql", "projectItems"], issueCards("Backlog")],
     ]);
@@ -240,15 +247,35 @@ describe("runCommand", () => {
   it("opens the issue without its Issue Type when the types cannot be listed and setting one is refused", () => {
     const { code, output } = run([
       [["orgs/example/issue-types"], failed("HTTP 404")],
-      [["repos/example/project/issues/12", "PATCH"], failed("HTTP 403")],
+      [
+        ["repos/example/project/issues/12", "PATCH"],
+        failed("Resource not accessible by integration (HTTP 403)"),
+      ],
       ...opened,
       [["graphql", "projectItems"], issueCards("Backlog")],
     ]);
     expect(code).toBe(0);
     expect(output.outs.slice(0, 2)).toEqual([
       "Opened https://github.com/example/project/issues/12",
-      "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404, and setting it was refused: gh api repos/example/project/issues/12 failed: HTTP 403",
+      "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404, and setting it was refused: gh api repos/example/project/issues/12 failed: Resource not accessible by integration (HTTP 403)",
     ]);
+  });
+
+  it.each([
+    "HTTP 502",
+    "You have exceeded a secondary rate limit (HTTP 403)",
+    "You have triggered an abuse detection mechanism (HTTP 403)",
+    "This resource is not accessible right now (HTTP 403)",
+    "Not Found (HTTP 404)",
+  ])("fails, naming the opened issue, when setting an unlisted type fails by %j", (failure) => {
+    const { code, output } = run([
+      [["orgs/example/issue-types"], failed("HTTP 404")],
+      [["repos/example/project/issues/12", "PATCH"], failed(failure)],
+      ...opened,
+    ]);
+    expect(code).toBe(1);
+    expect(output.errs[0]).toContain("Opened https://github.com/example/project/issues/12, but");
+    expect(output.errs[0]).toContain(failure);
   });
 
   it("says the issue was opened when GitHub refuses a type the organisation listed", () => {
