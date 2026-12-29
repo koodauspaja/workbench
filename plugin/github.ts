@@ -143,7 +143,7 @@ export function lacksProjectScope(error: unknown): boolean {
  * decisions/061-plugin-anywhere.md
  */
 export const NO_PROJECT_SCOPE =
-  "the token cannot read projects (gh auth refresh -s project grants it)";
+  "the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings)";
 
 /**
  * A GraphQL query about issue `issue` of `repository`; throws saying the

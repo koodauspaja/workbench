@@ -206,7 +206,7 @@ describe("runCommand", () => {
     const { code, output } = run([...opened, [["graphql", "projectsV2"], scopes]]);
     expect(code).toBe(0);
     expect(output.outs.at(-1)).toBe(
-      "Board not read: the token cannot read projects (gh auth refresh -s project grants it); a board's auto-add may still have added it"
+      "Board not read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings); a board's auto-add may still have added it"
     );
   });
 

@@ -157,7 +157,7 @@ describe("runCommand", () => {
     const [code, output] = answer("INSUFFICIENT_SCOPES") as [number, ReturnType<typeof recorder>];
     expect(code).toBe(0);
     expect(output.outs[0]).toBe(
-      "#7's board could not be read: the token cannot read projects (gh auth refresh -s project grants it): the board was skipped"
+      "#7's board could not be read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings): the board was skipped"
     );
     expect(answer("offline")[0]).toBe(1);
   });
