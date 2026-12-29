@@ -34,7 +34,7 @@ what is left.
 | Organisation 2 | English in every changed file | `**` | `docs/`, `plugin/`, `.github/` and any folder added later fall through a list of directories |
 | Organisation 3, repository 2 | Comments say what code is for, narrate no history and cite no issue; no test name cites one (the organisation's). Each comment's record paths, and where they go (this repository's) | Code files: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.sh`, `plugin/hooks/**`, and the workflows in `.github/workflows/**`; the organisation's adds `.husky/**`, where a project using husky keeps its extensionless git hooks | Each has comments, and `*.ts` alone misses `.tsx`; a git hook often has no extension at all. A workflow's comments explain its jobs and cite records like code's (setup 007). Markdown and other YAML are left out: prose, and configuration |
 | Repository 3 | New behaviour has a test | `plugin/**`, `checks/**`, `presets/**`, `release/**`, `shared/**` | The parts, and the code they share, hold their own tests, so one path covers both the code and the test it asks about |
-| Repository 4 | Nothing hard-codes one project | `plugin/**`, `checks/**`, `presets/**`, `release/**`, `shared/**` | Only the parts, and the code they share, are shared, so only they are checked. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset or the plugin's configuration takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
+| Repository 4 | Nothing hard-codes one project, except the new-project wizard's way of working | `plugin/**`, `checks/**`, `presets/**`, `release/**`, `shared/**` | Only the parts, and the code they share, are shared, so only they are checked. The organisation's own names (its package scope, command prefix and marketplace) and workbench's own, where a part names its home or a preset or the plugin's configuration takes its releases, are no project's, and not findings; a check's target repository still comes from configuration |
 | Repository 5 | How the repository is run, and the risks it does not have | `**` | Context for every file, since such findings land on scripts, workflows and documents alike |
 
 **The organisation's rules and this repository's rules 1 to 3 check, on every
@@ -65,6 +65,15 @@ places: it is the part's own release history, published with its package, and
 each entry the release tool writes links its pull requests in the repository.
 A check's target repository still comes from configuration: a check falling
 back to workbench's is a finding.
+
+**The new-project wizard is the rule's exception.** It exists to set up the
+organisation's way of working on a new repository: its labels, board statuses,
+ruleset, workflow variables, repository settings and the services the checks
+use. Those are what it is for, not one project's values leaking into shared
+code, so in its files (`plugin/new-project*.ts`, their tests and
+`plugin/skills/new-project/`) they are not findings
+(`decisions/076-wizard-review-rule.md`). Everything else the rule asks still
+holds there.
 
 **Repository rule 5 is context, not a check.** Without it, a reviewer that
 assumes a typical service raises findings about a second writer, a fork's pull
