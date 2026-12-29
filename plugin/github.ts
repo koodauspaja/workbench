@@ -157,14 +157,17 @@ export function issueQuery(
   issue: number
 ): { repository: { issue: Record<string, unknown> } } {
   const [owner, name] = repository.split("/") as [string, string];
+  const missing = new Error(`${repository} has no issue #${issue}`);
+  let answer: { repository: { issue: Record<string, unknown> | null } };
   try {
-    return graphql(gh, query, { owner, name, number: issue }) as {
-      repository: { issue: Record<string, unknown> };
-    };
+    answer = graphql(gh, query, { owner, name, number: issue }) as typeof answer;
   } catch (error) {
     if (!(error as Error).message.includes("Could not resolve to an Issue")) throw error;
-    throw new Error(`${repository} has no issue #${issue}`);
+    throw missing;
   }
+  // Also when an answer that found nothing came back without the error.
+  if (answer.repository.issue === null) throw missing;
+  return answer as { repository: { issue: Record<string, unknown> } };
 }
 
 /**

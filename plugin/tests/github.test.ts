@@ -62,6 +62,8 @@ describe("reading GitHub", () => {
     const notFound = failed("gh: Could not resolve to an Issue with the number of 99.");
     const { gh } = fakeGh([[["graphql"], notFound]]);
     expect(() => cardsOf(gh, "example/project", 99)).toThrow("example/project has no issue #99");
+    const quiet = fakeGh([[["graphql"], ok({ data: { repository: { issue: null } } })]]).gh;
+    expect(() => cardsOf(quiet, "example/project", 99)).toThrow("example/project has no issue #99");
     const other = fakeGh([[["graphql"], failed("gh: Something went wrong")]]).gh;
     expect(() => cardsOf(other, "example/project", 99)).toThrow("Something went wrong");
   });
