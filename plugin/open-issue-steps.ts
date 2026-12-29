@@ -131,6 +131,7 @@ function addToBoard(gh: Gh, board: Board, content: string): Card {
  * that status; a board without one keeps its own workflow.
  *
  * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
  */
 function inBacklog(gh: Gh, card: Card): Card {
   if (card.status !== null || !hasStatus(card.options, "Backlog")) {
@@ -186,9 +187,10 @@ function available(gh: Gh, repository: string, labels: string[], type: string) {
     types = names(`orgs/${repository.split("/")[0]}/issue-types`, enabled);
   } catch (error) {
     // Only GitHub saying the token may not see them; any other failure stops before opening.
-    if (!/HTTP 40[34]/.test((error as Error).message)) throw error;
+    const { message } = error as Error;
+    if (!/HTTP 404/.test(message) && !deniedToToken(message)) throw error;
     // Setting a type needs less access than listing them, so it is still tried.
-    const why = `the organisation's Issue Types could not be read: ${printable((error as Error).message)}`;
+    const why = `the organisation's Issue Types could not be read: ${printable(message)}`;
     return { labels: kept, missing, type, why, unread: true };
   }
   const why = `the organisation has no Issue Type ${type}`;
@@ -226,11 +228,22 @@ function placed(deps: Deps, repository: string, number: number, boards: Board[])
 }
 
 /**
+ * Whether GitHub's answer is a 403 saying the token may not, as opposed to the
+ * 403 it also gives for a rate limit or abuse detection, which is worth retrying.
+ *
+ * decisions/070-plugin-follow-ups.md
+ */
+function deniedToToken(message: string): boolean {
+  return /HTTP 403/.test(message) && /not accessible|must have admin rights/i.test(message);
+}
+
+/**
  * Sets the issue's Issue Type when there is one to set; answers why it is
  * without one, or null when it was set. A type tried because the list could
  * not be read, and refused, is left out; any other refusal is a failure.
  *
  * decisions/061-plugin-anywhere.md
+ * decisions/070-plugin-follow-ups.md
  */
 function typed(
   gh: Gh,
@@ -245,8 +258,12 @@ function typed(
     ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${can.type}`]);
     return null;
   } catch (error) {
-    if (!can.unread) throw error;
-    return `${can.why}, and setting it was refused: ${printable((error as Error).message)}`;
+    // Only GitHub refusing the type: a 422, or a 403 saying the token may not;
+    // anything else, a fault, a limit or a 404, still fails, naming the issue.
+    const { message } = error as Error;
+    const refused = deniedToToken(message) || /HTTP 422/.test(message);
+    if (!can.unread || !refused) throw error;
+    return `${can.why}, and setting it was refused: ${printable(message)}`;
   }
 }
 
@@ -310,7 +327,7 @@ export function openIssue(
       output.out(`On ${card.board} in ${card.status ?? "no status"}`);
     }
   } catch (error) {
-    const message = `Opened ${url}, but ${(error as Error).message}; finish it there, and do not open it again`;
+    const message = `Opened ${url}, but ${printable((error as Error).message)}; finish it there, and do not open it again`;
     throw new OpenedError(message);
   }
 }
