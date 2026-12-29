@@ -3,6 +3,7 @@
  * with GitHub's CLI and git stood in for.
  *
  * decisions/053-plugin.md
+ * decisions/057-plugin-tightening.md
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +74,7 @@ describe("runCommand", () => {
     expect(gits.slice(4)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
       ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
+      ["config", "branch.chore/7-tidy.workbench-issue", "7"],
     ]);
     expect(output.outs).toEqual([
       "#7 on Board 0: Ready",
@@ -85,7 +87,11 @@ describe("runCommand", () => {
     const gits: string[][] = [];
     const resumed = (current: string) => {
       const { gh } = fakeGh(repository("In Progress"));
-      const answers: Record<string, string> = { branch: `${current}\n`, status: " M a.ts\n" };
+      const answers: Record<string, string> = {
+        branch: `${current}\n`,
+        status: " M a.ts\n",
+        config: "7\n",
+      };
       const given: Deps = {
         gh,
         git: (args) => {
@@ -102,6 +108,7 @@ describe("runCommand", () => {
       "check-ref-format --branch",
       "rev-parse --verify",
       "branch --show-current",
+      "config --get",
       "switch --quiet",
     ]);
     expect(resumed("main")).toEqual([
@@ -110,20 +117,24 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("resumes no branch whose name does not carry the issue's number", () => {
-    const { gh } = fakeGh(repository("In Progress"));
+  it.each([
+    ["none", ""],
+    ["another issue's", "17\n"],
+  ])("resumes no branch with %s mark, whatever its name, and asks GitHub nothing", (_, mark) => {
+    const { gh, calls } = fakeGh(repository("In Progress"));
     const output = recorder();
-    const given: Deps = { gh, git: () => ok("") };
-    expect(runCommand(["node", "start-work", "7", "chore/17-other"], given, output)).toBe(1);
+    const given: Deps = { gh, git: (args) => ok(args[0] === "config" ? mark : "") };
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
     expect(output.errs).toEqual([
-      "Could not start #7: chore/17-other exists already, and its name does not carry #7",
+      "Could not start #7: chore/7-tidy exists already, and start-work did not make it for #7",
     ]);
+    expect(calls).toEqual([]);
   });
 
   it("refuses a branch that exists already while the card is not in In Progress", () => {
     const { gh, calls } = fakeGh(repository("Ready"));
     const output = recorder();
-    const given: Deps = { gh, git: () => ok("") };
+    const given: Deps = { gh, git: (args) => ok(args[0] === "config" ? "7\n" : "") };
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
     expect(output.errs).toEqual([
       "Could not start #7: chore/7-tidy exists already, and #7 is not in In Progress",
@@ -138,7 +149,7 @@ describe("runCommand", () => {
       gh,
       git: (args) => {
         gits.push([...args]);
-        return ok("");
+        return ok(args[0] === "config" ? "7\n" : "");
       },
     };
     const output = recorder();

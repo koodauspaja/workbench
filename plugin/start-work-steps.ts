@@ -68,22 +68,32 @@ function checkBranch(deps: Deps, branch: string): boolean {
 
 /**
  * A start run again once it had finished, or was cut off after the branch:
- * with the card in `In Progress` and the issue's number in the branch's name,
+ * with the branch marked as made for this issue and the card in `In Progress`,
  * switches to the branch and says so; otherwise the branch is other work's.
  *
  * decisions/057-plugin-tightening.md
  */
 function resume(deps: Deps, output: Output, issue: number, branch: string): void {
+  if (deps.git(["config", "--get", markOf(branch)]).stdout.trim() !== String(issue)) {
+    throw new Error(`${branch} exists already, and start-work did not make it for #${issue}`);
+  }
   const card = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue);
   if (card.status !== "In Progress") {
     throw new Error(`${branch} exists already, and #${issue} is not in In Progress`);
   }
-  if (!new RegExp(`(?:^|\\D)${issue}(?:\\D|$)`).test(branch)) {
-    throw new Error(`${branch} exists already, and its name does not carry #${issue}`);
-  }
   gitText(deps, ["switch", "--quiet", branch]);
   output.out(`#${issue} is in In Progress on ${card.board}, and ${branch} exists: already started`);
   output.out(`On ${branch}`);
+}
+
+/**
+ * The git setting in which a branch start-work made keeps its issue's number,
+ * so that running it again knows the branch is this start's.
+ *
+ * decisions/057-plugin-tightening.md
+ */
+function markOf(branch: string): string {
+  return `branch.${branch}.workbench-issue`;
 }
 
 /**
@@ -124,6 +134,7 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
       output.out(`#${issue} on ${card.board}: ${status}`);
     });
     gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+    gitText(deps, ["config", markOf(branch), String(issue)]);
   } catch (error) {
     const { message } = error as Error;
     if (!moved) throw error;

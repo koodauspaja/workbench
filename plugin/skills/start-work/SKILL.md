@@ -41,10 +41,11 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
    ```
 
    It moves the issue's card through `Ready` to `In Progress`, then creates
-   the branch from the default branch as GitHub has it now. When the branch
-   exists here already, the card is in `In Progress` and the branch's name
-   carries the issue's number, the start was made before: it says so and
-   switches to the branch, keeping edits made on it. Otherwise it refuses, and
+   the branch from the default branch as GitHub has it now, marking the
+   branch with the issue's number. When the branch exists here already with
+   that mark and the card is in `In Progress`, the start was made before: it
+   says so and switches to the branch, keeping edits when run on that branch;
+   from another branch, edits are refused as below. Otherwise it refuses, and
    changes nothing, when git takes no branch by that name, when the branch
    exists already, here or only on `origin`, when tracked files have changes,
    when the default branch cannot be fetched, when the issue is on no board
