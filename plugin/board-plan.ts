@@ -30,6 +30,25 @@ export interface Card {
 export const STATUSES = ["Backlog", "Ready", "In Progress", "In Review", "Done"] as const;
 
 /**
+ * Whether two names are the same name, whatever their case: boards spell their
+ * statuses differently, `In Progress` and `In progress` alike.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/**
+ * Whether a board's `Status` options include `name`, whatever its case.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function hasStatus(options: Card["options"], name: string): boolean {
+  return options.some((option) => sameName(option.name, name));
+}
+
+/**
  * The kinds of work, each with the label and the Issue Type that pair with it
  * in every project.
  *
@@ -57,7 +76,7 @@ export type Kind = keyof typeof KINDS;
  */
 export function cardToStart(cards: readonly Card[], issue: number): Card | null {
   const boards = cards.filter((card) =>
-    ["Ready", "In Progress"].every((name) => card.options.some((option) => option.name === name))
+    ["Ready", "In Progress"].every((name) => hasStatus(card.options, name))
   );
   if (boards.length <= 1) return boards[0] ?? null;
   const which = boards.map((card) => card.board).join(", ");
@@ -72,7 +91,7 @@ export function cardToStart(cards: readonly Card[], issue: number): Card | null 
  * decisions/053-plugin.md
  */
 export function movesToStart(status: string | null): string[] {
-  const at = status === null ? 0 : STATUSES.indexOf(status as (typeof STATUSES)[number]);
+  const at = status === null ? 0 : STATUSES.findIndex((known) => sameName(known, status));
   if (at === -1) throw new Error(`the card is in ${status}, which no start moves from`);
   if (at > 2) throw new Error(`the card is already in ${status}, past In Progress`);
   return STATUSES.slice(Math.max(at + 1, 1), 3);
@@ -84,7 +103,7 @@ export function movesToStart(status: string | null): string[] {
  * decisions/053-plugin.md
  */
 export function optionOf(card: Card, status: string): string {
-  const option = card.options.find((candidate) => candidate.name === status);
+  const option = card.options.find((candidate) => sameName(candidate.name, status));
   if (option === undefined) throw new Error(`the board ${card.board} has no status ${status}`);
   return option.id;
 }

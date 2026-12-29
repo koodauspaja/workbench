@@ -184,7 +184,7 @@ describe("runCommand", () => {
   });
 
   it("finds the issue a board not linked to the repository added, and puts it in Backlog", () => {
-    const { output } = run([
+    const { code, output, calls, waits } = run([
       ...opened,
       [["graphql", "projectsV2"], boards()],
       [
@@ -192,7 +192,13 @@ describe("runCommand", () => {
         [issueCards(), issueCards(null)],
       ],
     ]);
+    expect(code).toBe(0);
     expect(output.outs.at(-1)).toBe("On Board 0 in Backlog");
+    expect(calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1))).toEqual([
+      "B",
+    ]);
+    expect(calls.some((call) => call.join(" ").includes("addProjectV2ItemById"))).toBe(false);
+    expect(waits()).toBe(1);
   });
 
   it("opens the issue on no board when the token cannot read projects, and says how to grant it", () => {
@@ -211,26 +217,51 @@ describe("runCommand", () => {
   });
 
   it("opens nothing when reading the organisation's Issue Types fails otherwise", () => {
-    const { code, calls } = run([[["orgs/example/issue-types"], failed("HTTP 502")], ...opened]);
+    const { code, output, calls } = run([
+      [["orgs/example/issue-types"], failed("HTTP 502")],
+      ...opened,
+    ]);
     expect(code).toBe(1);
+    expect(output.errs).toEqual(["Could not open the issue: gh api --paginate failed: HTTP 502"]);
     expect(calls.some((call) => call[1] === "create")).toBe(false);
   });
 
-  it("opens the issue without its Issue Type when the organisation's types cannot be read", () => {
+  it("still sets the Issue Type when the organisation's types cannot be listed", () => {
     const { code, output, calls } = run([
-      [["orgs/example/issue-types"], failed("HTTP 404")],
+      [["orgs/example/issue-types"], failed("HTTP 403")],
       ...opened,
       [["graphql", "projectItems"], issueCards("Backlog")],
     ]);
-    expect(output.outs[1]).toBe(
-      "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404"
-    );
     expect(code).toBe(0);
-    expect(calls.some((call) => call.includes("PATCH"))).toBe(false);
+    expect(calls.find((call) => call.includes("PATCH"))?.at(-1)).toBe("type=Task");
+    expect(output.outs[0]).toBe("Opened https://github.com/example/project/issues/12 as a Task");
+  });
+
+  it("opens the issue without its Issue Type when the types cannot be listed and setting one is refused", () => {
+    const { code, output } = run([
+      [["orgs/example/issue-types"], failed("HTTP 404")],
+      [["repos/example/project/issues/12", "PATCH"], failed("HTTP 403")],
+      ...opened,
+      [["graphql", "projectItems"], issueCards("Backlog")],
+    ]);
+    expect(code).toBe(0);
+    expect(output.outs.slice(0, 2)).toEqual([
+      "Opened https://github.com/example/project/issues/12",
+      "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404, and setting it was refused: gh api repos/example/project/issues/12 failed: HTTP 403",
+    ]);
+  });
+
+  it("says the issue was opened when GitHub refuses a type the organisation listed", () => {
+    const { code, output } = run([
+      [["repos/example/project/issues/12", "PATCH"], failed("HTTP 422")],
+      ...opened,
+    ]);
+    expect(code).toBe(1);
+    expect(output.errs[0]).toContain("Opened https://github.com/example/project/issues/12, but");
   });
 
   it("leaves out the labels the repository lacks, matching names without case, and says which", () => {
-    const { output, calls } = run(
+    const { code, output, calls } = run(
       [
         ...opened,
         [["repos/example/project/labels"], ok("Chore\n")],
@@ -241,15 +272,34 @@ describe("runCommand", () => {
     expect(calls.find((call) => call[1] === "create")?.slice(-2)).toEqual(["--label", "chore"]);
     expect(output.outs).toContain("Without the label docs: the repository has no such label");
     expect(output.outs).toContain("Without the label ui: the repository has no such label");
+    expect(code).toBe(0);
+  });
+
+  it("reads only the Issue Types the organisation has turned on", () => {
+    const { calls } = run([...opened, [["graphql", "projectItems"], issueCards("Backlog")]]);
+    const read = calls.find((call) => call.some((arg) => arg.includes("issue-types")));
+    expect(read?.at(-1)).toBe(".[] | select(.is_enabled != false) | .name");
+  });
+
+  it("sets the Issue Type as the organisation spells it, matching it without case", () => {
+    const { calls } = run([
+      [["orgs/example/issue-types"], ok("task\n")],
+      ...opened,
+      [["graphql", "projectItems"], issueCards("Backlog")],
+    ]);
+    expect(calls.find((call) => call.includes("PATCH"))?.at(-1)).toBe("type=task");
   });
 
   it("opens the issue with no labels at all when the repository has none of them", () => {
-    const { calls } = run([
+    const { code, output, calls } = run([
       ...opened,
       [["repos/example/project/labels"], ok("")],
       [["graphql", "projectItems"], issueCards("Backlog")],
     ]);
+    expect(code).toBe(0);
     expect(calls.find((call) => call[1] === "create")).not.toContain("--label");
+    expect(output.outs).toContain("Without the label chore: the repository has no such label");
+    expect(output.outs).toContain("Without the label docs: the repository has no such label");
   });
 
   it.each([

@@ -145,13 +145,13 @@ function thread(isResolved: boolean, logins: (string | null)[], more = false) {
 function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []): Rule[] {
   return [
     [["repo", "nameWithOwner"], ok("example/project\n")],
-    [["pulls/9", ".head.sha"], ok(`${HEAD}\n`)],
+    [["pulls/9 --jq .head.sha"], ok(`${HEAD}\n`)],
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
     [["check-runs"], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
-    [["pulls/9", ".base.ref"], ok("main\n")],
+    [["pulls/9 --jq [.base.ref"], ok(JSON.stringify(["main", BEFORE, HEAD]))],
   ];
 }
 
@@ -238,15 +238,19 @@ describe("runCommand", () => {
 
   it.each([
     [
-      "a run of Sourcery's on the head",
+      "a run of Sourcery's still going on the head",
       [],
       [{ id: 1, app: { slug: "sourcery-ai" }, conclusion: null }],
+      1,
+      "#9 at bbbbbbb: no review.",
     ],
-    ["a review of Sourcery's", [apiReview(HEAD, FULL)], []],
-  ])("judges a repository without .sourcery.yaml that has %s", (_, reviews, runs) => {
+    ["a full review of Sourcery's", [apiReview(HEAD, FULL)], [], 0, "#9 at bbbbbbb: full review."],
+  ])("judges a repository without .sourcery.yaml that has %s", (_, reviews, runs, code, first) => {
     const rules = pull(reviews as string[], [], runs);
     rules[6] = [["contents/.sourcery.yaml"], failed("gh: Not Found (HTTP 404)")];
-    expect(run(rules).output.outs.concat(run(rules).output.errs)[0]).toMatch(/^#9 at bbbbbbb: /);
+    const result = run(rules);
+    expect(result.code).toBe(code);
+    expect([...result.output.outs, ...result.output.errs][0]).toBe(first);
   });
 
   it("reads Sourcery's settings at the base commit when the base branch is gone", () => {
@@ -255,7 +259,6 @@ describe("runCommand", () => {
       ["contents/.sourcery.yaml?ref=main"],
       failed("No commit found for the ref main (HTTP 404)"),
     ];
-    rules.push([["pulls/9", ".base.sha"], ok(`${BEFORE}\n`)]);
     rules.push([[`contents/.sourcery.yaml?ref=${BEFORE}`], ok("")]);
     const { gh, calls } = fakeGh(rules);
     expect(runCommand(["node", "sourcery", "9"], gh, recorder())).toBe(0);
@@ -266,9 +269,21 @@ describe("runCommand", () => {
     ]);
   });
 
+  it("stops when neither the base branch nor its commit can be read", () => {
+    const rules = pull([]);
+    rules[6] = [[".sourcery.yaml"], failed("No commit found for the ref (HTTP 404)")];
+    const { code, output } = run(rules);
+    expect([code, output.errs]).toEqual([
+      1,
+      [
+        "Could not read Sourcery's review: the branch the pull request goes into, and its base commit, are gone",
+      ],
+    ]);
+  });
+
   it("reads Sourcery's settings from the branch the pull request goes into", () => {
     const { gh, calls } = fakeGh(pull([apiReview(HEAD, FULL)]));
-    runCommand(["node", "sourcery", "9"], gh, recorder());
+    expect(runCommand(["node", "sourcery", "9"], gh, recorder())).toBe(0);
     const read = calls.find((call) => call.some((arg) => arg.includes(".sourcery.yaml")));
     expect(read?.[1]).toBe("repos/example/project/contents/.sourcery.yaml?ref=main");
   });
@@ -285,10 +300,7 @@ describe("runCommand", () => {
 
   it("refuses a verdict on a head that moved while it was read", () => {
     const rules = pull([apiReview(HEAD, FULL)]);
-    rules[1] = [
-      ["pulls/9", ".head.sha"],
-      [ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
-    ];
+    rules[1] = [["pulls/9 --jq .head.sha"], [ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)]];
     expect(run(rules).output.errs).toEqual([
       "Could not read Sourcery's review: the pull request's head moved while it was read; run it again",
     ]);
@@ -369,7 +381,7 @@ describe("runCommand", () => {
       "Could not read Sourcery's review: Sourcery's review is in no known shape: Hello",
     ]);
     const rules = pull([]);
-    rules[1] = [["pulls/9", ".head.sha"], ok("not-a-commit\n")];
+    rules[1] = [["pulls/9 --jq .head.sha"], ok("not-a-commit\n")];
     expect(run(rules).output.errs).toEqual([
       "Could not read Sourcery's review: GitHub named a commit that is not one: not-a-commit",
     ]);

@@ -184,19 +184,29 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
  */
 export function reviewedBySourcery(gh: Gh, repository: string, pull: number): boolean {
   const base = `repos/${repository}`;
-  const sha = (side: string) =>
-    commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", `.${side}.sha`]).trim());
-  // The branch's name, so the file is read at its tip, not where the pull request last synced.
-  const into = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".base.ref"]).trim();
+  // The base branch's name, so the file is read at its tip, not where the pull request last synced.
+  const [into, baseSha, headSha] = ghJson(gh, [
+    "api",
+    `${base}/pulls/${pull}`,
+    "--jq",
+    "[.base.ref, .base.sha, .head.sha]",
+  ]) as [string, string, string];
   const settings = (ref: string) =>
     gh(["api", `${base}/contents/.sourcery.yaml?ref=${encodeURIComponent(ref)}`, "--silent"]);
   let ran = settings(into);
   // A base branch deleted or renamed since: its last commit the pull request knows.
-  if (!ran.ok && ran.stderr.includes("No commit found")) ran = settings(sha("base"));
+  if (!ran.ok && ran.stderr.includes("No commit found")) ran = settings(commitId(baseSha));
   if (ran.ok) return true;
+  // Neither the base branch nor its commit can be read: a gone base says nothing of the file.
+  if (ran.stderr.includes("No commit found")) {
+    throw new Error("the branch the pull request goes into, and its base commit, are gone");
+  }
+  // The plugin's token reads the code, as start-work fetches it, so a 404 is the file missing.
   if (!ran.stderr.includes("HTTP 404")) throw new Error(`gh api failed: ${ran.stderr.trim()}`);
+  // Read once: open-pr asks only when every check on the head has finished, and Sourcery's
+  // check is on the head from the push wherever Sourcery is installed.
   const ranHere = (
-    lines(gh, `${base}/commits/${sha("head")}/check-runs`, ".check_runs[]") as {
+    lines(gh, `${base}/commits/${commitId(headSha)}/check-runs`, ".check_runs[]") as {
       app: { slug: string } | null;
     }[]
   ).some((run) => run.app?.slug === SOURCERY_APP);

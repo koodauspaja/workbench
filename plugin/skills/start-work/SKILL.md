@@ -42,8 +42,9 @@ go and not a start. If either is missing, ask, in a sentence or two, and wait.
 
    It moves the issue's card through `Ready` to `In Progress`, then creates
    the branch from the default branch as GitHub has it now. When the issue is
-   on no board with `Ready` and `In Progress`, it makes the branch alone and
-   says the board was skipped. It refuses, and changes nothing, when git takes
+   on no board with `Ready` and `In Progress`, or the token cannot read
+   projects, it makes the branch alone and says the board was skipped and
+   why. It refuses, and changes nothing, when git takes
    no branch by that name, when the branch exists already, here or on
    `origin`, when tracked files have changes, when the default branch cannot
    be fetched, when the issue is on more than one such board, or when its

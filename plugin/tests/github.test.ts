@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { cardsOf, ghText, graphql } from "../github.ts";
+import { cardsOf, ghText, graphql, lacksProjectScope } from "../github.ts";
 import { failed, fakeGh, issueCards, ok } from "./gh.ts";
 
 describe("reading GitHub", () => {
@@ -55,6 +55,18 @@ describe("reading GitHub", () => {
     expect(() => cardsOf(gh, "example/project", 7)).toThrow(
       "#7 is on more boards than one read holds"
     );
+  });
+
+  it.each([
+    ["INSUFFICIENT_SCOPES", true],
+    ["requires the read:project scope", true],
+    ["Your token has not been granted the required scopes", true],
+    ["Resource not accessible by personal access token", true],
+    ["Resource not accessible by integration", true],
+    ["Resource not accessible", false],
+    ["HTTP 502", false],
+  ])("reads %j as a token without project access: %s", (message, denied) => {
+    expect(lacksProjectScope(new Error(message))).toBe(denied);
   });
 
   it("refuses an issue the repository does not have", () => {

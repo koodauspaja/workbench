@@ -77,7 +77,7 @@ const CARDS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
       id
-      projectItems(first: 20) {
+      projectItems(first: 100) {
         pageInfo { hasNextPage }
         nodes {
           id

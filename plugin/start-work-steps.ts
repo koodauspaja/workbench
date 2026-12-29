@@ -11,7 +11,14 @@
 import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
 import { runGh, runGit } from "../shared/programs.ts";
-import { type Card, cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
+import {
+  type Card,
+  cardToStart,
+  isBranchName,
+  movesToStart,
+  optionOf,
+  sameName,
+} from "./board-plan.ts";
 import {
   cardsOf,
   clearStatus,
@@ -92,7 +99,7 @@ function existing(deps: Deps, issue: number, branch: string): Error {
     // Without the card, the plain refusal is all there is to say.
   }
   return new Error(
-    status === "In Progress"
+    status !== null && sameName(status, "In Progress")
       ? `${branch} exists already, and #${issue} is in In Progress: if this start made it, switch to it with git switch ${branch}`
       : `${branch} exists already`
   );

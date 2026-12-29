@@ -145,23 +145,31 @@ describe("runCommand", () => {
     expect(edits(calls)).toEqual([]);
   });
 
-  it("makes the branch alone when the token cannot read projects, and fails on any other error", () => {
-    const answer = (error: string) => {
+  it.each(["INSUFFICIENT_SCOPES", "Resource not accessible by integration"])(
+    "makes the branch alone when the token cannot read projects: %s",
+    (denial) => {
       const rules = repository("Ready");
-      rules[2] = [["graphql", "projectItems"], failed(error)];
+      rules[2] = [["graphql", "projectItems"], failed(denial)];
       rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: { number: 7 } } } })]);
-      const { given, gits } = deps(rules);
+      const { given, calls, gits } = deps(rules);
       const output = recorder();
-      const code = runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output);
-      return [code, output, gits] as const;
-    };
-    const [code, output, gits] = answer("INSUFFICIENT_SCOPES");
-    expect(code).toBe(0);
-    expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
-    expect(output.outs[0]).toBe(
-      "#7's board could not be read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings): the board was skipped"
-    );
-    expect(answer("offline")[0]).toBe(1);
+      expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(0);
+      expect(calls.some((call) => call.join(" ").includes(ISSUE_QUERY))).toBe(true);
+      expect(output.outs[0]).toBe(
+        "#7's board could not be read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings): the board was skipped"
+      );
+      expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
+    }
+  );
+
+  it("stops on any other failure to read the board, making no branch", () => {
+    const rules = repository("Ready");
+    rules[2] = [["graphql", "projectItems"], failed("offline")];
+    const { given, gits } = deps(rules);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs[0]).toContain("offline");
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
   });
 
   it("makes no branch for an issue that does not exist when the token cannot read projects", () => {

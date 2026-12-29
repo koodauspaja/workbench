@@ -10,7 +10,7 @@
 
 import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
-import { type Card, KINDS, type Kind, optionOf } from "./board-plan.ts";
+import { type Card, hasStatus, KINDS, type Kind, optionOf, sameName } from "./board-plan.ts";
 import {
   cardsOf,
   type Gh,
@@ -53,8 +53,9 @@ const LOOKS = 5;
 const APART_MS = 2000;
 
 /**
- * How many times the issue is looked for when no board is linked: a board
- * not linked can still auto-add, but most repositories without one have none.
+ * How many times the issue is looked for when no board is linked: a board not
+ * linked can still auto-add, but most such repositories have none, and the
+ * output says "on no board", so a later auto-add shows on the board itself.
  *
  * decisions/061-plugin-anywhere.md
  */
@@ -67,7 +68,7 @@ const UNLINKED_LOOKS = 2;
  */
 const BOARDS_QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    projectsV2(first: 20) {
+    projectsV2(first: 100) {
       pageInfo { hasNextPage }
       nodes { id title field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } }
     }
@@ -132,9 +133,11 @@ function addToBoard(gh: Gh, board: Board, content: string): Card {
  * decisions/053-plugin.md
  */
 function inBacklog(gh: Gh, card: Card): Card {
-  if (card.status !== null || !card.options.some((option) => option.name === "Backlog")) {
+  if (card.status !== null || !hasStatus(card.options, "Backlog")) {
     return card;
   }
+  // Written without a fresh read: it is the moment after the issue opens, and
+  // GitHub has no conditional update of a field to make one count.
   return toBacklog(gh, card);
 }
 
@@ -164,8 +167,8 @@ class OpenedError extends Error {}
  * decisions/061-plugin-anywhere.md
  */
 function available(gh: Gh, repository: string, labels: string[], type: string) {
-  const names = (path: string) =>
-    ghText(gh, ["api", "--paginate", path, "--jq", ".[].name"])
+  const names = (path: string, jq = ".[].name") =>
+    ghText(gh, ["api", "--paginate", path, "--jq", jq])
       .split("\n")
       .filter((name) => name !== "");
   const have = new Set(names(`repos/${repository}/labels`).map((name) => name.toLowerCase()));
@@ -174,19 +177,24 @@ function available(gh: Gh, repository: string, labels: string[], type: string) {
   const owner = ghText(gh, ["api", `repos/${repository}`, "--jq", ".owner.type"]).trim();
   if (owner !== "Organization") {
     const why = "Issue Types are an organisation's, and this repository's owner is a person";
-    return { labels: kept, missing, type: null, why };
+    return { labels: kept, missing, type: null, why, unread: false };
   }
   let types: string[];
   try {
-    types = names(`orgs/${repository.split("/")[0]}/issue-types`);
+    // A type the organisation turned off cannot be set, so it counts as missing.
+    const enabled = ".[] | select(.is_enabled != false) | .name";
+    types = names(`orgs/${repository.split("/")[0]}/issue-types`, enabled);
   } catch (error) {
     // Only GitHub saying the token may not see them; any other failure stops before opening.
     if (!/HTTP 40[34]/.test((error as Error).message)) throw error;
-    const why = `the organisation's Issue Types could not be read: ${(error as Error).message}`;
-    return { labels: kept, missing, type: null, why };
+    // Setting a type needs less access than listing them, so it is still tried.
+    const why = `the organisation's Issue Types could not be read: ${printable((error as Error).message)}`;
+    return { labels: kept, missing, type, why, unread: true };
   }
   const why = `the organisation has no Issue Type ${type}`;
-  return { labels: kept, missing, type: types.includes(type) ? type : null, why };
+  // Matched without case, as the labels are, and set as the organisation spells it.
+  const named = types.find((each) => sameName(each, type)) ?? null;
+  return { labels: kept, missing, type: named, why, unread: false };
 }
 
 /**
@@ -211,10 +219,35 @@ function placed(deps: Deps, repository: string, number: number, boards: Board[])
     return `the repository has ${boards.length} boards and none added it; put it on the right one`;
   }
   const board = boards[0] as Board;
-  if (!board.field.options.some((option) => option.name === "Backlog")) {
+  if (!hasStatus(board.field.options, "Backlog")) {
     return `the board ${printable(board.title)} has no status Backlog`;
   }
   return [toBacklog(gh, addToBoard(gh, board, found.id))];
+}
+
+/**
+ * Sets the issue's Issue Type when there is one to set; answers why it is
+ * without one, or null when it was set. A type tried because the list could
+ * not be read, and refused, is left out; any other refusal is a failure.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+function typed(
+  gh: Gh,
+  repository: string,
+  number: number,
+  can: { type: string | null; why: string; unread: boolean }
+): string | null {
+  if (can.type === null) return can.why;
+  // `gh issue create` cannot set the Issue Type.
+  const path = `repos/${repository}/issues/${number}`;
+  try {
+    ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${can.type}`]);
+    return null;
+  } catch (error) {
+    if (!can.unread) throw error;
+    return `${can.why}, and setting it was refused: ${printable((error as Error).message)}`;
+  }
 }
 
 /**
@@ -254,14 +287,12 @@ export function openIssue(
   try {
     const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1] ?? Number.NaN);
     if (Number.isNaN(number)) throw new Error("GitHub's CLI answered no issue's address");
-    if (can.type === null) {
-      output.out(`Opened ${url}`);
-      output.out(`Without the Issue Type ${type}: ${can.why}`);
+    const without = typed(gh, repository, number, can);
+    if (without === null) {
+      output.out(`Opened ${url} as a ${printable(can.type as string)}`);
     } else {
-      // `gh issue create` cannot set the Issue Type.
-      const path = `repos/${repository}/issues/${number}`;
-      ghText(gh, ["api", path, "-X", "PATCH", "-f", `type=${can.type}`]);
-      output.out(`Opened ${url} as a ${can.type}`);
+      output.out(`Opened ${url}`);
+      output.out(`Without the Issue Type ${type}: ${without}`);
     }
     for (const name of can.missing) {
       output.out(`Without the label ${printable(name)}: the repository has no such label`);

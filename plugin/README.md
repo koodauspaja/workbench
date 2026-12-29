@@ -51,6 +51,10 @@ runs, uses what it finds, and says what it skipped.
 | Issue Types Feature, Task and Bug (an organisation's) | type each issue by its kind | the issue opens without a type, and the skill says why |
 | Sourcery reviewing pull requests: a `.sourcery.yaml` on the branch a pull request goes into, or Sourcery running on it | wait for its full review and every thread answered before handing off | the hand-off rests on the author's review and your checks |
 
+The names above are fixed, matched whatever their case; a board, label or type
+by another name is skipped like a missing one. Choosing other names waits
+until a project asks for it.
+
 Your own rules stay in your `CLAUDE.md`: how branches and issues are named,
 what your checks are, and what the issue templates hold. The skills read them.
 Kinds of defect your reviews keep finding go in `.claude/self-review.md`,
