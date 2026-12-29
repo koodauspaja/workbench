@@ -51,10 +51,12 @@ this skill, they hold.
    `Backlog`. When nothing does, it puts it on the repository's one board in
    `Backlog` itself, and every card a board gave no status it puts in
    `Backlog`, on each board that has one. A label the repository lacks, an
-   Issue Type its owner lacks or that cannot be read, and a board it cannot
-   use (none, several and none chose the issue, no `Backlog`, or a token that
-   cannot read projects) are left out, and it names each and why. When anything fails once the issue exists, it says the
-   issue was opened, with its link: finish that one, and never open it again.
+   Issue Type its owner lacks or that GitHub will not show the token, and a
+   board it cannot use (none, several and none chose the issue, no
+   `Backlog`, or a token that cannot read projects) are left out, and it
+   names each and why; any other failure to read them stops before the issue
+   is opened. When anything fails once the issue exists, it says the issue
+   was opened, with its link: finish that one, and never open it again.
    When the create itself fails, look at the repository's issues before
    trying again: GitHub may have opened it all the same.
 3. **Say what it printed**: the issue's link, its type, where it is on the

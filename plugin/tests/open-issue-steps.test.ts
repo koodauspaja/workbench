@@ -265,6 +265,7 @@ describe("runCommand", () => {
     "HTTP 502",
     "You have exceeded a secondary rate limit (HTTP 403)",
     "You have triggered an abuse detection mechanism (HTTP 403)",
+    "This resource is not accessible right now (HTTP 403)",
     "Not Found (HTTP 404)",
   ])("fails, naming the opened issue, when setting an unlisted type fails by %j", (failure) => {
     const { code, output } = run([

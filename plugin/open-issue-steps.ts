@@ -6,6 +6,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/070-plugin-follow-ups.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -166,6 +167,7 @@ class OpenedError extends Error {}
  * cannot. GitHub compares label names without case.
  *
  * decisions/061-plugin-anywhere.md
+ * decisions/070-plugin-follow-ups.md
  */
 function available(gh: Gh, repository: string, labels: string[], type: string) {
   const names = (path: string, jq = ".[].name") =>
@@ -234,7 +236,7 @@ function placed(deps: Deps, repository: string, number: number, boards: Board[])
  * decisions/070-plugin-follow-ups.md
  */
 function deniedToToken(message: string): boolean {
-  return /HTTP 403/.test(message) && /not accessible|must have admin rights/i.test(message);
+  return /HTTP 403/.test(message) && /not accessible by|must have admin rights/i.test(message);
 }
 
 /**
@@ -273,6 +275,7 @@ function typed(
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/070-plugin-follow-ups.md
  */
 export function openIssue(
   deps: Deps,
