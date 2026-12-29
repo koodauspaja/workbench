@@ -11,7 +11,15 @@ import { type Output, processOutput } from "../shared/command.ts";
 import type { Ran } from "../shared/process.ts";
 import { runGh, runGit } from "../shared/programs.ts";
 import { type Card, cardToStart, isBranchName, movesToStart, optionOf } from "./board-plan.ts";
-import { cardsOf, clearStatus, type Gh, ghText, repositoryOf, setStatus } from "./github.ts";
+import {
+  cardsOf,
+  clearStatus,
+  type Gh,
+  ghText,
+  printable,
+  repositoryOf,
+  setStatus,
+} from "./github.ts";
 
 /**
  * What the command runs through, passed in for the tests.
@@ -54,46 +62,35 @@ function checkBranch(deps: Deps, branch: string): boolean {
     throw new Error(`git takes no branch named ${branch}`);
   }
   const ref = `refs/heads/${branch}`;
-  const here = deps.git(["rev-parse", "--verify", "--quiet", ref]).ok;
-  // On the branch already, edits are the work itself, and nothing moves them.
-  if (here && gitText(deps, ["branch", "--show-current"]).trim() === branch) return true;
-  if (!here && gitText(deps, ["ls-remote", "--heads", "origin", ref]).trim() !== "") {
+  if (deps.git(["rev-parse", "--verify", "--quiet", ref]).ok) return true;
+  if (gitText(deps, ["ls-remote", "--heads", "origin", ref]).trim() !== "") {
     throw new Error(`${branch} exists already on origin`);
   }
   if (gitText(deps, ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
     throw new Error("tracked files have changes; commit or stash them first");
   }
-  return here;
+  return false;
 }
 
 /**
- * A start run again once it had finished, or was cut off after the branch:
- * with the branch marked as made for this issue and the card in `In Progress`,
- * switches to the branch and says so; otherwise the branch is other work's.
+ * The refusal of a branch that exists here already. With the card in
+ * `In Progress`, a start may have made it, which only the developer can tell,
+ * so it says how to go on rather than guessing.
  *
  * decisions/057-plugin-tightening.md
  */
-function resume(deps: Deps, output: Output, issue: number, branch: string): void {
-  if (deps.git(["config", "--get", markOf(branch)]).stdout.trim() !== String(issue)) {
-    throw new Error(`${branch} exists already, and start-work did not make it for #${issue}`);
+function existing(deps: Deps, issue: number, branch: string): Error {
+  let status: string | null = null;
+  try {
+    status = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue).status;
+  } catch {
+    // Without the card, the plain refusal is all there is to say.
   }
-  const card = cardToStart(cardsOf(deps.gh, repositoryOf(deps.gh), issue).cards, issue);
-  if (card.status !== "In Progress") {
-    throw new Error(`${branch} exists already, and #${issue} is not in In Progress`);
-  }
-  gitText(deps, ["switch", "--quiet", branch]);
-  output.out(`#${issue} is in In Progress on ${card.board}, and ${branch} exists: already started`);
-  output.out(`On ${branch}`);
-}
-
-/**
- * The git setting in which a branch start-work made keeps its issue's number,
- * so that running it again knows the branch is this start's.
- *
- * decisions/057-plugin-tightening.md
- */
-function markOf(branch: string): string {
-  return `branch.${branch}.workbench-issue`;
+  return new Error(
+    status === "In Progress"
+      ? `${branch} exists already, and #${issue} is in In Progress: if this start made it, switch to it with git switch ${branch}`
+      : `${branch} exists already`
+  );
 }
 
 /**
@@ -108,40 +105,31 @@ function restore(gh: Gh, card: Card): void {
 
 /**
  * Starts `issue` on `branch`: checked first, then the card moved and the
- * branch made, the card put back when either fails; a start already made on
- * the branch is resumed instead.
+ * branch made, the card put back when either fails.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  */
 export function startWork(deps: Deps, output: Output, issue: number, branch: string): void {
-  if (checkBranch(deps, branch)) {
-    resume(deps, output, issue, branch);
-    return;
-  }
+  if (checkBranch(deps, branch)) throw existing(deps, issue, branch);
   const head = ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"];
   const main = ghText(deps.gh, head).trim();
+  const shown = printable(main);
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
   const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
   const moves = movesToStart(card.status);
   const options = moves.map((status) => optionOf(card, status));
   let moved = false;
-  let marked = false;
   try {
     moves.forEach((status, index) => {
       setStatus(deps.gh, card, options[index] as string);
       moved = true;
       output.out(`#${issue} on ${card.board}: ${status}`);
     });
-    // Marked before the branch exists, so no moment has the branch without it.
-    gitText(deps, ["config", markOf(branch), String(issue)]);
-    marked = true;
     gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
   } catch (error) {
     const { message } = error as Error;
-    // A mark left for a branch that was never made would mark the next one of that name.
-    if (marked) deps.git(["config", "--unset", markOf(branch)]);
     if (!moved) throw error;
     const was = card.status ?? "no status";
     try {
@@ -153,7 +141,7 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
     }
     throw new Error(`${message}; the card is back in ${was}`);
   }
-  output.out(`On ${branch}, from origin/${main}`);
+  output.out(`On ${branch}, from origin/${shown}`);
 }
 
 /**
