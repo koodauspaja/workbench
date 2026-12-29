@@ -151,6 +151,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
+    [["pulls/9", ".base.sha"], ok(`${BEFORE}\n`)],
   ];
 }
 
@@ -235,6 +236,26 @@ describe("runCommand", () => {
     ]);
   });
 
+  it.each([
+    [
+      "a run of Sourcery's on the head",
+      [],
+      [{ id: 1, app: { slug: "sourcery-ai" }, conclusion: null }],
+    ],
+    ["a review of Sourcery's", [apiReview(HEAD, FULL)], []],
+  ])("judges a repository without .sourcery.yaml that has %s", (_, reviews, runs) => {
+    const rules = pull(reviews as string[], [], runs);
+    rules[6] = [["contents/.sourcery.yaml"], failed("gh: Not Found (HTTP 404)")];
+    expect(run(rules).output.outs.concat(run(rules).output.errs)[0]).toMatch(/^#9 at bbbbbbb: /);
+  });
+
+  it("reads Sourcery's settings from the branch the pull request goes into", () => {
+    const { gh, calls } = fakeGh(pull([apiReview(HEAD, FULL)]));
+    runCommand(["node", "sourcery", "9"], gh, recorder());
+    const read = calls.find((call) => call.some((arg) => arg.includes(".sourcery.yaml")));
+    expect(read?.[1]).toBe(`repos/example/project/contents/.sourcery.yaml?ref=${BEFORE}`);
+  });
+
   it("says why it could not tell whether Sourcery reviews the repository", () => {
     const rules = pull([]);
     rules[6] = [["contents/.sourcery.yaml"], failed("gh: Bad credentials (HTTP 401)")];
@@ -247,7 +268,7 @@ describe("runCommand", () => {
     const rules = pull([apiReview(HEAD, FULL)]);
     rules[1] = [
       ["pulls/9", ".head.sha"],
-      [ok(`${HEAD}\n`), ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
+      [ok(`${HEAD}\n`), ok(`${"c".repeat(40)}\n`)],
     ];
     expect(run(rules).output.errs).toEqual([
       "Could not read Sourcery's review: the pull request's head moved while it was read; run it again",

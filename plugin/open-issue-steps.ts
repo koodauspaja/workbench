@@ -15,6 +15,8 @@ import {
   type Gh,
   ghText,
   graphql,
+  lacksProjectScope,
+  NO_PROJECT_SCOPE,
   printable,
   printableOptions,
   repositoryOf,
@@ -47,6 +49,7 @@ export const USAGE =
  * decisions/053-plugin.md
  */
 const LOOKS = 5;
+const UNLINKED_LOOKS = 2;
 const APART_MS = 2000;
 
 /**
@@ -90,24 +93,14 @@ function boardsOf(gh: Gh, repository: string): Board[] {
 }
 
 /**
- * Adds the issue with node id `content` to the repository's one board in
- * `boards`; throws when there are several to choose from.
+ * Adds the issue with node id `content` to `board`, which has `Backlog`.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
  */
-function addToBoard(gh: Gh, repository: string, boards: Board[], content: string): Card {
-  if (boards.length !== 1) {
-    throw new Error(`${repository} has ${boards.length} boards, so the issue was put on none`);
-  }
-  const board = boards[0] as Board;
+function addToBoard(gh: Gh, board: Board, content: string): Card {
   const { field } = board;
-  // Refused before the card is added, so a refusal leaves the board as it was.
-  if (!field.options.some((option) => option.name === "Backlog")) {
-    const title = printable(board.title);
-    throw new Error(`the board ${title} has no status Backlog, so the issue was put on none`);
-  }
   const mutation = `mutation($project: ID!, $content: ID!) {
     addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
   }`;
@@ -175,9 +168,45 @@ function available(gh: Gh, repository: string, labels: string[], type: string) {
     const why = "Issue Types are an organisation's, and this repository's owner is a person";
     return { labels: kept, missing, type: null, why };
   }
-  const types = names(`orgs/${repository.split("/")[0]}/issue-types`);
+  let types: string[];
+  try {
+    types = names(`orgs/${repository.split("/")[0]}/issue-types`);
+  } catch (error) {
+    const why = `the organisation's Issue Types could not be read: ${(error as Error).message}`;
+    return { labels: kept, missing, type: null, why };
+  }
   const why = `the organisation has no Issue Type ${type}`;
   return { labels: kept, missing, type: types.includes(type) ? type : null, why };
+}
+
+/**
+ * The issue's cards once a board's auto-add has had its moment, each without a
+ * status put in `Backlog`; with none, the issue added to the repository's one
+ * board in `Backlog`. Answers why it is on no board when it cannot be put on
+ * one. A board not linked to the repository can still auto-add, so even with
+ * none linked it is looked for, briefly.
+ *
+ * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
+ */
+function placed(deps: Deps, repository: string, number: number, boards: Board[]): Card[] | string {
+  const { gh } = deps;
+  const looks = boards.length > 0 ? LOOKS : UNLINKED_LOOKS;
+  let found = cardsOf(gh, repository, number);
+  for (let look = 1; look < looks && found.cards.length === 0; look++) {
+    deps.sleep(APART_MS);
+    found = cardsOf(gh, repository, number);
+  }
+  if (found.cards.length > 0) return found.cards.map((each) => inBacklog(gh, each));
+  if (boards.length === 0) return "the repository has none with a Status field";
+  if (boards.length > 1) {
+    return `the repository has ${boards.length} boards and none added it; put it on the right one`;
+  }
+  const board = boards[0] as Board;
+  if (!board.field.options.some((option) => option.name === "Backlog")) {
+    return `the board ${printable(board.title)} has no status Backlog`;
+  }
+  return [toBacklog(gh, addToBoard(gh, board, found.id))];
 }
 
 /**
@@ -196,7 +225,12 @@ export function openIssue(
   const { label, type } = KINDS[issue.kind];
   // Read before the issue is opened, so a failure here leaves nothing to finish.
   const can = available(gh, repository, [label, ...issue.labels], type);
-  const boards = boardsOf(gh, repository);
+  let boards: Board[] | null = null;
+  try {
+    boards = boardsOf(gh, repository);
+  } catch (error) {
+    if (!lacksProjectScope(error)) throw error;
+  }
   const create = ["issue", "create", "--repo", repository, "--title", issue.title];
   const labels = can.labels.length > 0 ? ["--label", can.labels.join(",")] : [];
   let url: string;
@@ -223,20 +257,15 @@ export function openIssue(
     for (const name of can.missing) {
       output.out(`Without the label ${name}: the repository has no such label`);
     }
-    if (boards.length === 0) {
-      output.out("On no board: the repository has none with a Status field");
+    if (boards === null) {
+      output.out(`On no board: ${NO_PROJECT_SCOPE}`);
       return;
     }
-    let found = cardsOf(gh, repository, number);
-    for (let look = 1; look < LOOKS && found.cards.length === 0; look++) {
-      deps.sleep(APART_MS);
-      found = cardsOf(gh, repository, number);
+    const cards = placed(deps, repository, number, boards);
+    if (typeof cards === "string") {
+      output.out(`On no board: ${cards}`);
+      return;
     }
-    // A card this command added met no board workflow, so it goes to `Backlog` or fails.
-    const cards =
-      found.cards.length > 0
-        ? found.cards.map((each) => inBacklog(gh, each))
-        : [toBacklog(gh, addToBoard(gh, repository, boards, found.id))];
     for (const card of cards) {
       output.out(`On ${card.board} in ${card.status ?? "no status"}`);
     }

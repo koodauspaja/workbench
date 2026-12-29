@@ -144,16 +144,16 @@ describe("runCommand", () => {
     expect(waits()).toBe(4);
   });
 
-  it("says so when the repository has no single board to put it on", () => {
+  it("leaves the issue on no board, and says why, when two boards and neither added it", () => {
     const { code, output } = run([
       ...opened,
       [["graphql", "projectItems"], issueCards()],
       [["graphql", "projectsV2"], boards("A", "B")],
     ]);
-    expect(code).toBe(1);
-    expect(output.errs).toEqual([
-      "Opened https://github.com/example/project/issues/12, but example/project has 2 boards, so the issue was put on none; finish it there, and do not open it again",
-    ]);
+    expect(code).toBe(0);
+    expect(output.outs.at(-1)).toBe(
+      "On no board: the repository has 2 boards and none added it; put it on the right one"
+    );
   });
 
   it("opens nothing when the repository has more boards than one read holds", () => {
@@ -170,12 +170,47 @@ describe("runCommand", () => {
     expect(calls.some((call) => call[1] === "create")).toBe(false);
   });
 
-  it("opens the issue on no board, without waiting, in a repository with none", () => {
-    const { code, output, calls, waits } = run([...opened, [["graphql", "projectsV2"], boards()]]);
+  it("opens the issue on no board after a brief look, in a repository with none linked", () => {
+    const { code, output, waits } = run([
+      ...opened,
+      [["graphql", "projectsV2"], boards()],
+      [["graphql", "projectItems"], issueCards()],
+    ]);
     expect(code).toBe(0);
     expect(output.outs.at(-1)).toBe("On no board: the repository has none with a Status field");
-    expect(waits()).toBe(0);
-    expect(calls.some((call) => call.join(" ").includes("projectItems"))).toBe(false);
+    expect(waits()).toBe(1);
+  });
+
+  it("finds the issue a board not linked to the repository added, and puts it in Backlog", () => {
+    const { output } = run([
+      ...opened,
+      [["graphql", "projectsV2"], boards()],
+      [
+        ["graphql", "projectItems"],
+        [issueCards(), issueCards(null)],
+      ],
+    ]);
+    expect(output.outs.at(-1)).toBe("On Board 0 in Backlog");
+  });
+
+  it("opens the issue on no board when the token cannot read projects, and says how to grant it", () => {
+    const scopes = failed("gh: INSUFFICIENT_SCOPES: requires read:project");
+    const { code, output } = run([...opened, [["graphql", "projectsV2"], scopes]]);
+    expect(code).toBe(0);
+    expect(output.outs.at(-1)).toBe(
+      "On no board: the token cannot read projects (gh auth refresh -s project grants it)"
+    );
+  });
+
+  it("opens the issue without its Issue Type when the organisation's types cannot be read", () => {
+    const { output } = run([
+      [["orgs/example/issue-types"], failed("HTTP 404")],
+      ...opened,
+      [["graphql", "projectItems"], issueCards("Backlog")],
+    ]);
+    expect(output.outs[1]).toBe(
+      "Without the Issue Type Task: the organisation's Issue Types could not be read: gh api --paginate failed: HTTP 404"
+    );
   });
 
   it("leaves out the labels the repository lacks, matching names without case, and says which", () => {
@@ -259,9 +294,7 @@ describe("runCommand", () => {
         ok({ data: { addProjectV2ItemById: { item: { id: "C9" } } } }),
       ],
     ]);
-    expect(output.errs[0]).toContain(
-      "but the board Work has no status Backlog, so the issue was put on none"
-    );
+    expect(output.outs.at(-1)).toBe("On no board: the board Work has no status Backlog");
     expect(calls.some((call) => call.join(" ").includes("addProjectV2ItemById"))).toBe(false);
   });
 

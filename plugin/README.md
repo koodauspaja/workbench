@@ -46,10 +46,10 @@ runs, uses what it finds, and says what it skipped.
 
 | When your repository has | The skills | Without it |
 |---|---|---|
-| A GitHub Projects board with a `Status` field: `Backlog`, `Ready`, `In Progress` | move the issue's card as the work goes | the board is skipped, and the skill says so |
+| A GitHub Projects board with a `Status` field: `Backlog`, `Ready`, `In Progress` | move the issue's card as the work goes | the board is skipped, and the skill says why: no board, several and none chosen, no such status, or a token that cannot read projects (`gh auth refresh -s project` grants it) |
 | The labels `enhancement`, `chore` and `bug` | label each issue by its kind | the issue opens without the label, and the skill names it |
 | Issue Types Feature, Task and Bug (an organisation's) | type each issue by its kind | the issue opens without a type, and the skill says why |
-| Sourcery reviewing pull requests (a `.sourcery.yaml`) | wait for its full review and every thread answered before handing off | the hand-off rests on the author's review and your checks |
+| Sourcery reviewing pull requests: a `.sourcery.yaml` on the branch a pull request goes into, or Sourcery running on it | wait for its full review and every thread answered before handing off | the hand-off rests on the author's review and your checks |
 
 Your own rules stay in your `CLAUDE.md`: how branches and issues are named,
 what your checks are, and what the issue templates hold. The skills read them.

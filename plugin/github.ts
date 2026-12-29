@@ -125,6 +125,25 @@ function nameOrNull(name: string | undefined): string | null {
 }
 
 /**
+ * Whether an error is GitHub refusing a token without access to projects,
+ * which `gh auth refresh -s project` grants: the board is then skipped and
+ * said, while any other failure still stops the command.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export function lacksProjectScope(error: unknown): boolean {
+  return /INSUFFICIENT_SCOPES|read:project|required scopes/.test((error as Error).message);
+}
+
+/**
+ * How a skipped board is explained when the token cannot read projects.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export const NO_PROJECT_SCOPE =
+  "the token cannot read projects (gh auth refresh -s project grants it)";
+
+/**
  * An issue's node id and its cards.
  *
  * decisions/053-plugin.md

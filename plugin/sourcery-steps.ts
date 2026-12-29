@@ -175,19 +175,33 @@ function unansweredThreads(gh: Gh, repository: string, pull: number): number {
 }
 
 /**
- * Whether Sourcery reviews the repository: it does when the pull request's
- * head has Sourcery's settings file, `.sourcery.yaml`; a silent Sourcery
- * where it does is a review missing, never a pass.
+ * Whether Sourcery reviews the repository: it does when the branch the pull
+ * request goes into has Sourcery's settings file, `.sourcery.yaml`, or when
+ * Sourcery has run on the pull request at all. Read from the base, so a pull
+ * request cannot take itself out of review; a silent Sourcery where it does
+ * review is a review missing, never a pass.
  *
  * decisions/061-plugin-anywhere.md
  */
 export function reviewedBySourcery(gh: Gh, repository: string, pull: number): boolean {
   const base = `repos/${repository}`;
-  const head = commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".head.sha"]).trim());
-  const ran = gh(["api", `${base}/contents/.sourcery.yaml?ref=${head}`, "--silent"]);
+  const sha = (side: string) =>
+    commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", `.${side}.sha`]).trim());
+  const into = sha("base");
+  const ran = gh(["api", `${base}/contents/.sourcery.yaml?ref=${into}`, "--silent"]);
   if (ran.ok) return true;
-  if (ran.stderr.includes("HTTP 404")) return false;
-  throw new Error(`gh api failed: ${ran.stderr.trim()}`);
+  if (!ran.stderr.includes("HTTP 404")) throw new Error(`gh api failed: ${ran.stderr.trim()}`);
+  const ranHere = (
+    lines(gh, `${base}/commits/${sha("head")}/check-runs`, ".check_runs[]") as {
+      app: { slug: string } | null;
+    }[]
+  ).some((run) => run.app?.slug === SOURCERY_APP);
+  const reviewed = (
+    lines(gh, `${base}/pulls/${pull}/reviews`, ".[]") as {
+      user: { login: string } | null;
+    }[]
+  ).some((review) => review.user?.login === SOURCERY_LOGIN);
+  return ranHere || reviewed;
 }
 
 /**

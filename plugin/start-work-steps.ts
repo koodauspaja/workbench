@@ -16,6 +16,8 @@ import {
   clearStatus,
   type Gh,
   ghText,
+  lacksProjectScope,
+  NO_PROJECT_SCOPE,
   printable,
   repositoryOf,
   setStatus,
@@ -120,9 +122,16 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   const shown = printable(main);
   gitText(deps, ["fetch", "--quiet", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const repository = repositoryOf(deps.gh);
-  const card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
+  let card: Card | null = null;
+  let skipped = `#${issue} is on no board with Ready and In Progress`;
+  try {
+    card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
+  } catch (error) {
+    if (!lacksProjectScope(error)) throw error;
+    skipped = `#${issue}'s board could not be read: ${NO_PROJECT_SCOPE}`;
+  }
   if (card === null) {
-    output.out(`#${issue} is on no board with Ready and In Progress: the board was skipped`);
+    output.out(`${skipped}: the board was skipped`);
     gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
     output.out(`On ${branch}, from origin/${shown}`);
     return;

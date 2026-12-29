@@ -55,9 +55,10 @@ this skill, they hold.
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green
    check is not a review: what the verdict reads is the review's body. Where
-   the repository has no `.sourcery.yaml`, Sourcery does not review it: the
-   verdict says so and passes, and the hand-off rests on the author's review
-   and the checks. Where it has one, a silent Sourcery is a review missing.
+   the branch the pull request goes into has no `.sourcery.yaml` and Sourcery
+   has not run on the pull request, Sourcery does not review the repository:
+   the verdict says so and passes, and the hand-off rests on the author's
+   review and the checks. Otherwise a silent Sourcery is a review missing.
 2. **Answer every thread** of Sourcery's and of any person's: fix it, reply
    with the reason it stays as it is, or move it to an issue of its own and
    say so. Take each finding on its merits, never because a reviewer said it.

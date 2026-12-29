@@ -138,6 +138,22 @@ describe("runCommand", () => {
     expect(edits(calls)).toEqual([]);
   });
 
+  it("makes the branch alone when the token cannot read projects, and fails on any other error", () => {
+    const answer = (error: string) => {
+      const rules = repository("Ready");
+      rules[2] = [["graphql", "projectItems"], failed(error)];
+      const { given } = deps(rules);
+      const output = recorder();
+      return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output];
+    };
+    const [code, output] = answer("INSUFFICIENT_SCOPES") as [number, ReturnType<typeof recorder>];
+    expect(code).toBe(0);
+    expect(output.outs[0]).toBe(
+      "#7's board could not be read: the token cannot read projects (gh auth refresh -s project grants it): the board was skipped"
+    );
+    expect(answer("offline")[0]).toBe(1);
+  });
+
   it("writes out control characters in the default branch's name", () => {
     const rules = repository("Ready");
     rules[1] = [["defaultBranchRef"], ok("ma\u001bin\n")];
