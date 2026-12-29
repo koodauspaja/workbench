@@ -53,6 +53,13 @@ function deps(rules: Rule[], git: (args: readonly string[]) => Ran = () => ok(""
 const edits = (calls: string[][]) =>
   calls.filter((call) => call[1] === "item-edit").map((call) => call.at(-1));
 
+/**
+ * What the GraphQL query asking whether an issue exists, with no board, holds.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+const ISSUE_QUERY = "issue(number: $number) { number }";
+
 describe("runCommand", () => {
   it("moves the card through Ready to In Progress, then creates the branch", () => {
     const { given, calls, gits } = deps(repository("Backlog"));
@@ -142,7 +149,7 @@ describe("runCommand", () => {
     const answer = (error: string) => {
       const rules = repository("Ready");
       rules[2] = [["graphql", "projectItems"], failed(error)];
-      rules.push([["repos/example/project/issues/7"], ok("7\n")]);
+      rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: { number: 7 } } } })]);
       const { given } = deps(rules);
       const output = recorder();
       return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output];
@@ -158,9 +165,11 @@ describe("runCommand", () => {
   it("makes no branch for an issue that does not exist when the token cannot read projects", () => {
     const rules = repository("Ready");
     rules[2] = [["graphql", "projectItems"], failed("INSUFFICIENT_SCOPES")];
-    rules.push([["repos/example/project/issues/7"], failed("HTTP 404")]);
+    rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: null } } })]);
     const { given, gits } = deps(rules);
-    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, recorder())).toBe(1);
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual(["Could not start #7: example/project has no issue #7"]);
     expect(gits.some((args) => args[0] === "switch")).toBe(false);
   });
 

@@ -189,8 +189,11 @@ export function reviewedBySourcery(gh: Gh, repository: string, pull: number): bo
     commitId(ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", `.${side}.sha`]).trim());
   // The branch's name, so the file is read at its tip, not where the pull request last synced.
   const into = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".base.ref"]).trim();
-  const path = `${base}/contents/.sourcery.yaml?ref=${encodeURIComponent(into)}`;
-  const ran = gh(["api", path, "--silent"]);
+  const settings = (ref: string) =>
+    gh(["api", `${base}/contents/.sourcery.yaml?ref=${encodeURIComponent(ref)}`, "--silent"]);
+  let ran = settings(into);
+  // A base branch deleted or renamed since: its last commit the pull request knows.
+  if (!ran.ok && ran.stderr.includes("No commit found")) ran = settings(sha("base"));
   if (ran.ok) return true;
   if (!ran.stderr.includes("HTTP 404")) throw new Error(`gh api failed: ${ran.stderr.trim()}`);
   const ranHere = (

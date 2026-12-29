@@ -16,6 +16,7 @@ import {
   clearStatus,
   type Gh,
   ghText,
+  graphql,
   lacksProjectScope,
   NO_PROJECT_SCOPE,
   printable,
@@ -128,8 +129,16 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
     card = cardToStart(cardsOf(deps.gh, repository, issue).cards, issue);
   } catch (error) {
     if (!lacksProjectScope(error)) throw error;
-    // The board was what proved the issue exists, so it is asked without it.
-    ghText(deps.gh, ["api", `repos/${repository}/issues/${issue}`, "--jq", ".number"]);
+    // The board was what proved the issue exists, so it is asked without it:
+    // GraphQL's issue is never a pull request, and needs no project access.
+    const [owner, name] = repository.split("/") as [string, string];
+    const query = `query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) { issue(number: $number) { number } }
+    }`;
+    const found = graphql(deps.gh, query, { owner, name, number: issue }) as {
+      repository: { issue: { number: number } | null };
+    };
+    if (found.repository.issue === null) throw new Error(`${repository} has no issue #${issue}`);
     skipped = `#${issue}'s board could not be read: ${NO_PROJECT_SCOPE}`;
   }
   if (card === null) {

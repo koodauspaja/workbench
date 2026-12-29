@@ -249,6 +249,18 @@ describe("runCommand", () => {
     expect(run(rules).output.outs.concat(run(rules).output.errs)[0]).toMatch(/^#9 at bbbbbbb: /);
   });
 
+  it("reads Sourcery's settings at the base commit when the base branch is gone", () => {
+    const rules = pull([apiReview(HEAD, FULL)]);
+    rules[6] = [
+      ["contents/.sourcery.yaml?ref=main"],
+      failed("No commit found for the ref main (HTTP 404)"),
+    ];
+    rules.push([["pulls/9", ".base.sha"], ok(`${BEFORE}\n`)]);
+    rules.push([[`contents/.sourcery.yaml?ref=${BEFORE}`], ok("")]);
+    const { code, output } = run(rules);
+    expect([code, output.outs.at(-1)]).toEqual([0, "Enough to hand off."]);
+  });
+
   it("reads Sourcery's settings from the branch the pull request goes into", () => {
     const { gh, calls } = fakeGh(pull([apiReview(HEAD, FULL)]));
     runCommand(["node", "sourcery", "9"], gh, recorder());
