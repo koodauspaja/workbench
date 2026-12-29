@@ -142,7 +142,7 @@ function labels(gh: Gh, output: Output, repo: string): void {
  *
  * decisions/073-new-project-github.md
  */
-function board(gh: Gh, output: Output, repo: string): string | null {
+function board(gh: Gh, output: Output, repo: string): { id: string; created: boolean } | null {
   const boards = boardsOf(gh, repo);
   if (boards.length > 1) {
     output.out(`Board: the repository has ${boards.length} boards; set the one to use by hand`);
@@ -150,7 +150,7 @@ function board(gh: Gh, output: Output, repo: string): string | null {
   }
   if (boards.length === 1) {
     output.out(`Board: ${printable((boards[0] as { title: string }).title)} is linked already`);
-    return (boards[0] as { id: string }).id;
+    return { id: (boards[0] as { id: string }).id, created: false };
   }
   const [owner, name] = repo.split("/") as [string, string];
   const made = ghJson(gh, [
@@ -175,7 +175,7 @@ function board(gh: Gh, output: Output, repo: string): string | null {
     );
   }
   output.out(`Board: created ${name}, linked to ${repo}`);
-  return made.id;
+  return { id: made.id, created: true };
 }
 
 /**
@@ -201,32 +201,21 @@ type BoardNode = {
 };
 
 /**
- * Gives a board the five statuses, a Board view and the repository's
- * visibility, each only where it is still as GitHub makes it; a part anyone
- * has changed is only reported on, since it may be someone's choice.
+ * Gives a board the five statuses and a Board view, each only where it is
+ * still as GitHub makes it, and a board this run created the repository's
+ * visibility; anything else is only reported on, since it may be someone's choice.
  *
  * decisions/073-new-project-github.md
  */
-function columns(gh: Gh, output: Output, project: string, visibility: string): void {
-  const { node } = graphql(gh, BOARD_QUERY, { id: project }) as { node: BoardNode };
+function columns(
+  gh: Gh,
+  output: Output,
+  board: { id: string; created: boolean },
+  visibility: string
+): void {
+  const { node } = graphql(gh, BOARD_QUERY, { id: board.id }) as { node: BoardNode };
   const statuses = hasDefaultStatuses(node.field.options);
   const views = hasDefaultViews(node.views.nodes);
-  // First, so that a run stopped later leaves parts a rerun still recognises.
-  if (visibility === "public" && !node.public) {
-    if (statuses || views) {
-      const open = `mutation($project: ID!) { updateProjectV2(input: {
-        projectId: $project, public: true }) { clientMutationId } }`;
-      // An organisation may forbid public boards; the rest does not depend on it.
-      try {
-        graphql(gh, open, { project });
-        output.out("Visibility: the board is public, as the repository is");
-      } catch (error) {
-        output.out(`Visibility: left private, ${printable((error as Error).message)}`);
-      }
-    } else {
-      output.out("Visibility: the board is private while the repository is public; left as it is");
-    }
-  }
   if (statuses) {
     setStatuses(gh, output, node.field);
   } else {
@@ -247,6 +236,16 @@ function columns(gh: Gh, output: Output, project: string, visibility: string): v
   ) {
     output.out("View: the board has no view named Board laid out as a board; left as it is");
   }
+  if (visibility !== "public" || node.public) return;
+  // An existing private board may hold what is not for everyone, so only a new one opens.
+  if (!board.created) {
+    output.out("Visibility: the board is private while the repository is public; left as it is");
+    return;
+  }
+  const open = `mutation($project: ID!) { updateProjectV2(input: {
+    projectId: $project, public: true }) { clientMutationId } }`;
+  graphql(gh, open, { project: board.id });
+  output.out("Visibility: the board is public, as the repository is");
 }
 
 /**
@@ -274,7 +273,7 @@ function setStatuses(gh: Gh, output: Output, field: BoardNode["field"]): void {
  * decisions/073-new-project-github.md
  */
 function ruleset(gh: Gh, output: Output, repo: string): void {
-  const read = gh(["api", `repos/${repo}/rulesets`, "--jq", ".[].name"]);
+  const read = gh(["api", "--paginate", `repos/${repo}/rulesets`, "--jq", ".[].name"]);
   if (!read.ok) {
     planLimit(output, "Ruleset", read.stderr);
     return;
@@ -310,7 +309,13 @@ function planLimit(output: Output, step: string, stderr: string): void {
  * decisions/073-new-project-github.md
  */
 function variables(gh: Gh, output: Output, repo: string): void {
-  const list = ["variable", "list", "--repo", repo, "--json", "name", "--jq", ".[].name"];
+  const list = [
+    "api",
+    "--paginate",
+    `repos/${repo}/actions/variables`,
+    "--jq",
+    ".variables[].name",
+  ];
   const existing = new Set(ghText(gh, list).split("\n"));
   const missing = WORKFLOW_VARIABLES.filter((name) => !existing.has(name));
   if (missing.length === 0) {
@@ -363,8 +368,8 @@ export function newProject(gh: Gh, output: Output, repo: string, asked: string):
   variables(gh, output, repo);
   forkApproval(gh, output, repo, visibility);
   // Last, so that a board that fails leaves no protection of the repository undone.
-  const project = board(gh, output, repo);
-  if (project !== null) columns(gh, output, project, visibility);
+  const made = board(gh, output, repo);
+  if (made !== null) columns(gh, output, made, visibility);
 }
 
 /**

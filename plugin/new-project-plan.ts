@@ -81,8 +81,8 @@ export const STATUS_OPTIONS = [
 ] as const;
 
 /**
- * Whether a board's statuses are still GitHub's `Todo`, `In Progress` and
- * `Done`. Only such statuses are replaced; changed ones hold someone's choice.
+ * Whether a board's statuses are still the three GitHub gives a new board.
+ * Only such statuses are replaced; changed ones hold someone's choice.
  *
  * decisions/073-new-project-github.md
  */
@@ -118,7 +118,7 @@ export function missingStatuses(options: readonly { name: string }[]): string[] 
 /**
  * The options to give a board's `Status` field, which has
  * `current`: the five statuses, each keeping the id of the option it replaces,
- * so a workflow pointing at it still does; `Todo` becomes `Backlog`.
+ * so a workflow pointing at it still does; GitHub's first status becomes `Backlog`.
  *
  * decisions/073-new-project-github.md
  */

@@ -14,6 +14,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * The repository every test sets up.
+ *
+ * decisions/073-new-project-github.md
+ */
 const REPO = "example/project";
 
 /**
@@ -67,7 +72,7 @@ const fresh = (): Rule[] => [
   [["updateProjectV2("], ok({ data: {} })],
   [["rulesets", "--jq"], ok("")],
   [["rulesets", "-X POST"], ok("{}")],
-  [["variable", "list"], ok("")],
+  [["actions/variables"], ok("")],
   [["api", "user"], ok("someone\n")],
   [["variable", "set"], ok("")],
   [["fork-pr-contributor-approval", "-X PUT"], ok("")],
@@ -118,7 +123,7 @@ const done = (): Rule[] => [
     }),
   ],
   [["rulesets", "--jq"], ok("main\n")],
-  [["variable", "list"], ok("COLLABORATOR_USERNAME\nOWNER_USERNAME\n")],
+  [["actions/variables"], ok("COLLABORATOR_USERNAME\nOWNER_USERNAME\n")],
   [["fork-pr-contributor-approval"], ok("all_external_contributors\n")],
   [
     [`api repos/${REPO}`],
@@ -163,9 +168,9 @@ describe("runCommand", () => {
       "Variables: set OWNER_USERNAME, COLLABORATOR_USERNAME to someone",
       "Fork approval: now required for all outside collaborators",
       `Board: created project, linked to ${REPO}`,
-      "Visibility: the board is public, as the repository is",
       "Statuses: set Backlog, Ready, In Progress, In Review, Done",
       "View: Board, laid out as a board",
+      "Visibility: the board is public, as the repository is",
     ]);
     expect(calls.find((call) => call[1] === "create" && call[0] === "repo")).toEqual([
       "repo",
@@ -187,6 +192,18 @@ describe("runCommand", () => {
       undefined,
       "d",
     ]);
+    const settings = calls.find((call) => call.includes("PATCH") && !call.includes("--input"));
+    expect(settings).toEqual(
+      expect.arrayContaining(["-F", "has_wiki=false", "-f", "squash_merge_commit_title=PR_TITLE"])
+    );
+    const variables = calls.filter((call) => call[0] === "variable" && call[1] === "set");
+    expect(variables.map((call) => [call[2], call.at(-1)])).toEqual([
+      ["OWNER_USERNAME", "someone"],
+      ["COLLABORATOR_USERNAME", "someone"],
+    ]);
+    expect(calls.find((call) => call.includes("PUT"))).toContain(
+      "approval_policy=all_external_contributors"
+    );
     expect(JSON.parse(sent("-X PATCH --input") as string)).toEqual({
       security_and_analysis: {
         secret_scanning: { status: "enabled" },
@@ -196,7 +213,7 @@ describe("runCommand", () => {
   });
 
   it("changes nothing on a repository set up already, and says so for each step", () => {
-    const { code, output, calls } = run(done());
+    const { code, output, calls, inputs } = run(done());
     expect(code).toBe(0);
     expect(output.outs).toEqual([
       `Repository: ${REPO} exists already, public`,
@@ -209,8 +226,11 @@ describe("runCommand", () => {
       "Board: Work is linked already",
       "Statuses: Backlog, Ready, In Progress, In Review, Done already",
     ]);
-    const writes = calls.filter((call) =>
-      call.some((arg) => ["PATCH", "POST", "PUT", "create", "set", "link", "edit"].includes(arg))
+    const writes = calls.filter(
+      (call, index) =>
+        call.some((arg) =>
+          ["PATCH", "POST", "PUT", "create", "set", "link", "edit"].includes(arg)
+        ) || `${call.join(" ")} ${inputs[index] ?? ""}`.includes("mutation")
     );
     expect(writes).toEqual([]);
   });
@@ -258,7 +278,7 @@ describe("runCommand", () => {
         },
       },
     });
-    const { code, output, calls } = run([[["graphql", "node(id"], changed], ...done()]);
+    const { code, output, calls, inputs } = run([[["graphql", "node(id"], changed], ...done()]);
     expect(code).toBe(0);
     expect(output.outs).toEqual(
       expect.arrayContaining([
@@ -267,7 +287,8 @@ describe("runCommand", () => {
         "Visibility: the board is private while the repository is public; left as it is",
       ])
     );
-    expect(calls.some((call) => call.join(" ").includes("mutation"))).toBe(false);
+    const sent = calls.map((call, index) => `${call.join(" ")} ${inputs[index] ?? ""}`);
+    expect(sent.some((call) => call.includes("mutation"))).toBe(false);
   });
 
   it("finishes a board a stopped run left with its statuses set", () => {
@@ -331,14 +352,33 @@ describe("runCommand", () => {
     ]);
   });
 
-  it("leaves the board private when GitHub refuses to make it public, and goes on", () => {
+  it("stops, saying why, when GitHub refuses to make a new board public, the rest done", () => {
     const rules = [[["updateProjectV2("], failed("gh: forbidden\u001b[2J")], ...fresh()] as Rule[];
     const { code, output } = run(rules);
-    expect(code).toBe(0);
-    expect(output.outs).toContain(
-      "Visibility: left private, gh api graphql failed: gh: forbidden\\u{1b}[2J"
-    );
+    expect(code).toBe(1);
+    expect(output.errs).toEqual([
+      `Could not set up ${REPO}: gh api graphql failed: gh: forbidden\\u{1b}[2J`,
+    ]);
     expect(output.outs).toContain("Ruleset: created main");
+  });
+
+  it("never makes public a private board the repository had already", () => {
+    const linked = ok({
+      data: {
+        repository: {
+          projectsV2: {
+            pageInfo: { hasNextPage: false },
+            nodes: [{ id: "P1", title: "Work", field: { id: "F", options: [] } }],
+          },
+        },
+      },
+    });
+    const rules = [[["graphql", "projectsV2"], linked], ...fresh()] as Rule[];
+    const { output, calls } = run(rules);
+    expect(output.outs.at(-1)).toBe(
+      "Visibility: the board is private while the repository is public; left as it is"
+    );
+    expect(calls.some((call) => call.join(" ").includes("public: true"))).toBe(false);
   });
 
   it("takes a label GitHub added while the run read them as existing, and stops on other failures", () => {
