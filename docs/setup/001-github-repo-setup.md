@@ -55,6 +55,12 @@ git push -u origin main
 Skip this step if you work alone, or if your organisation's base permission
 already gives members access, as `koodauspaja`'s does.
 
+**Before inviting anyone to the organisation, decide its base permission
+again.** A member gets the base permission on every repository the moment
+they accept, and a repository's own access cannot lower it; `koodauspaja`'s is
+admin only while its members are its maintainers
+(`decisions/031-base-permission.md`).
+
 1. Organisation → **People** → **Invite member**
 2. Repository → **Settings** → **Collaborators and teams** → add them with
    **Write** access

@@ -22,8 +22,8 @@ file in the same pull request.
 | Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
 The organisation's base permission is admin, so its members have access
-without an invitation. It stays admin while the only members are the two
-maintainers, and is decided again before anyone else joins
+without an invitation. It stays admin while the only members are the
+maintainers, and is decided again before anyone else is invited
 (`decisions/031-base-permission.md`).
 
 ## Tooling
