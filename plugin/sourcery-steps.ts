@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -211,6 +212,7 @@ export function reviewedBySourcery(gh: Gh, repository: string, pull: number): bo
  * The command: arguments in, the verdict printed, an exit code out.
  *
  * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
  */
 export function runCommand(argv: readonly string[], gh: Gh, output: Output): number {
   const [pull = "", ...rest] = argv.slice(2);

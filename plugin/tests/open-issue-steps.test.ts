@@ -172,12 +172,13 @@ describe("runCommand", () => {
   });
 
   it("opens the issue on no board after a brief look, in a repository with none linked", () => {
-    const { code, output, waits } = run([
+    const { code, output, waits, calls } = run([
       ...opened,
       [["graphql", "projectsV2"], boards()],
       [["graphql", "projectItems"], issueCards()],
     ]);
     expect(code).toBe(0);
+    expect(calls.some((call) => call[1] === "create")).toBe(true);
     expect(output.outs.at(-1)).toBe("On no board: the repository has none with a Status field");
     expect(waits()).toBe(1);
   });
@@ -200,15 +201,13 @@ describe("runCommand", () => {
       "gh: INSUFFICIENT_SCOPES: requires read:project",
       "Resource not accessible by personal access token",
     ]) {
-      const { code } = run([...opened, [["graphql", "projectsV2"], failed(denial)]]);
+      const { code, output, calls } = run([...opened, [["graphql", "projectsV2"], failed(denial)]]);
       expect(code).toBe(0);
+      expect(calls.some((call) => call[1] === "create")).toBe(true);
+      expect(output.outs.at(-1)).toBe(
+        "Board not read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings); a board's auto-add may still have added it"
+      );
     }
-    const scopes = failed("gh: INSUFFICIENT_SCOPES: requires read:project");
-    const { code, output } = run([...opened, [["graphql", "projectsV2"], scopes]]);
-    expect(code).toBe(0);
-    expect(output.outs.at(-1)).toBe(
-      "Board not read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings); a board's auto-add may still have added it"
-    );
   });
 
   it("opens nothing when reading the organisation's Issue Types fails otherwise", () => {

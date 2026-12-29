@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";

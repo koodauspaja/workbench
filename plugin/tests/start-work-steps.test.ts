@@ -150,12 +150,14 @@ describe("runCommand", () => {
       const rules = repository("Ready");
       rules[2] = [["graphql", "projectItems"], failed(error)];
       rules.push([[ISSUE_QUERY], ok({ data: { repository: { issue: { number: 7 } } } })]);
-      const { given } = deps(rules);
+      const { given, gits } = deps(rules);
       const output = recorder();
-      return [runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output), output];
+      const code = runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output);
+      return [code, output, gits] as const;
     };
-    const [code, output] = answer("INSUFFICIENT_SCOPES") as [number, ReturnType<typeof recorder>];
+    const [code, output, gits] = answer("INSUFFICIENT_SCOPES");
     expect(code).toBe(0);
+    expect(gits.at(-1)).toEqual(["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"]);
     expect(output.outs[0]).toBe(
       "#7's board could not be read: the token cannot read projects (gh auth refresh -s project, or Projects access in a fine-grained token's settings): the board was skipped"
     );

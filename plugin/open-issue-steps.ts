@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -221,6 +222,7 @@ function placed(deps: Deps, repository: string, number: number, boards: Board[])
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 export function openIssue(
   deps: Deps,
@@ -262,7 +264,7 @@ export function openIssue(
       output.out(`Opened ${url} as a ${can.type}`);
     }
     for (const name of can.missing) {
-      output.out(`Without the label ${name}: the repository has no such label`);
+      output.out(`Without the label ${printable(name)}: the repository has no such label`);
     }
     if (boards === null) {
       output.out(`Board not read: ${NO_PROJECT_SCOPE}; a board's auto-add may still have added it`);

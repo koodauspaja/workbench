@@ -5,6 +5,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -177,6 +178,7 @@ export function issueQuery(
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/061-plugin-anywhere.md
  */
 export function cardsOf(gh: Gh, repository: string, issue: number): { id: string; cards: Card[] } {
   type Node = {

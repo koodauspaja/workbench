@@ -1,6 +1,6 @@
 ---
 name: open-issue
-description: Open an issue for a feature, a chore or a bug, with its label, Issue Type and place on the board. Use whenever work is being filed. Opening an issue agrees nothing and starts nothing.
+description: Open an issue for a feature, a chore or a bug, with its label, Issue Type and place on the board where the repository has them, naming what it skips. Use whenever work is being filed. Opening an issue agrees nothing and starts nothing.
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/open-issue.ts" *)
 ---
 

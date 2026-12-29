@@ -4,6 +4,7 @@
  * each kind of work pairs with. Pure; the steps read and change GitHub.
  *
  * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
  */
 
 /**
