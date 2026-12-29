@@ -73,8 +73,8 @@ describe("runCommand", () => {
     expect(calls.filter((call) => call[1] === "item-edit")).toEqual([edit("R"), edit("IP")]);
     expect(gits.slice(4)).toEqual([
       ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
-      ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
       ["config", "branch.chore/7-tidy.workbench-issue", "7"],
+      ["switch", "--quiet", "-c", "chore/7-tidy", "origin/main"],
     ]);
     expect(output.outs).toEqual([
       "#7 on Board 0: Ready",
@@ -194,6 +194,31 @@ describe("runCommand", () => {
     expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
     expect(output.errs).toEqual(["Could not start #7: chore/7-tidy exists already on origin"]);
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["Backlog", ["R", "IP", "B"]],
+    ["In Progress", []],
+  ])("takes the mark away when the branch cannot be made, from %s", (status, expected) => {
+    const { given, calls, gits } = deps(repository(status), (args) =>
+      args[0] === "switch" ? failed("would be overwritten") : ok("")
+    );
+    runCommand(["node", "start-work", "7", "chore/7-tidy"], given, recorder());
+    expect(gits.at(-1)).toEqual(["config", "--unset", "branch.chore/7-tidy.workbench-issue"]);
+    expect(edits(calls)).toEqual(expected);
+  });
+
+  it("makes no branch when the mark cannot be written, and puts the card back", () => {
+    const { given, calls, gits } = deps(repository("Backlog"), (args) =>
+      args[0] === "config" ? failed("locked") : ok("")
+    );
+    const output = recorder();
+    expect(runCommand(["node", "start-work", "7", "chore/7-tidy"], given, output)).toBe(1);
+    expect(output.errs).toEqual([
+      "Could not start #7: git config failed: locked; the card is back in Backlog",
+    ]);
+    expect(gits.some((args) => args[0] === "switch")).toBe(false);
+    expect(edits(calls)).toEqual(["R", "IP", "B"]);
   });
 
   it("puts the card back when the branch cannot be made", () => {

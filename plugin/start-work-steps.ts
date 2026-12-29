@@ -127,16 +127,21 @@ export function startWork(deps: Deps, output: Output, issue: number, branch: str
   const moves = movesToStart(card.status);
   const options = moves.map((status) => optionOf(card, status));
   let moved = false;
+  let marked = false;
   try {
     moves.forEach((status, index) => {
       setStatus(deps.gh, card, options[index] as string);
       moved = true;
       output.out(`#${issue} on ${card.board}: ${status}`);
     });
-    gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
+    // Marked before the branch exists, so no moment has the branch without it.
     gitText(deps, ["config", markOf(branch), String(issue)]);
+    marked = true;
+    gitText(deps, ["switch", "--quiet", "-c", branch, `origin/${main}`]);
   } catch (error) {
     const { message } = error as Error;
+    // A mark left for a branch that was never made would mark the next one of that name.
+    if (marked) deps.git(["config", "--unset", markOf(branch)]);
     if (!moved) throw error;
     const was = card.status ?? "no status";
     try {
