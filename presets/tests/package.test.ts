@@ -44,7 +44,10 @@ describe("presets/package.json", () => {
   it("is where workbench's own CLAUDE.md takes the rules from, holding no copy", () => {
     const claude = readFileSync(join(folder, "..", "CLAUDE.md"), "utf8");
     expect(claude).toContain("\n@presets/shared-rules.md\n");
-    expect(claude).not.toContain("Three points belong to a human");
+    const rules = readFileSync(join(folder, "shared-rules.md"), "utf8");
+    const openings = [...rules.matchAll(/^- \*\*(.+?)\*\*/gm)].map((match) => match[1]);
+    expect(openings.length).toBeGreaterThan(10);
+    for (const opening of openings) expect(claude, opening).not.toContain(opening);
   });
 
   it("names keywords for npm's search", () => {
