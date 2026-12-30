@@ -1,7 +1,9 @@
 # 076 — The new-project wizard is the exception to repository rule 4
 
 Chore #76. Repository review rule 4 keeps the shared parts from hard-coding
-one project's names, services or values. On the new-project wizard's first
+one project's names, services or values (`decisions/007-sourcery-rules.md`,
+as `decisions/029-block-5-own-names.md` narrowed it). This record adds an
+exception to that rule; both stay as they were. On the new-project wizard's first
 pull request, Sourcery raised six findings under it: the labels, the board
 statuses, the `main` ruleset, the workflow variables, and the skill's
 Sourcery, SonarCloud and Renovate steps. The wizard was agreed as setting up
