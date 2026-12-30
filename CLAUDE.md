@@ -186,7 +186,7 @@ to the others. There are no spec files: the issue is the specification.
   `Sourcery review`
   (`docs/setup/007-ci-and-sonarcloud.md`).
 - **The plugin** `workbench` carries the skills every project shares:
-  `start-work`, `open-issue`, `self-review` and `open-pr`, and the commands
+  `start-work`, `open-issue`, `self-review`, `open-pr` and `new-project`, and the commands
   in `plugin/` they run (`docs/setup/010-plugin.md`). Until workbench
   pins a release of its own plugin, here they are read and followed by hand.
 - **A release** is the pull request `npm run release:pr` opens from `main`:

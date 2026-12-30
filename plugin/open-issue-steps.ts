@@ -13,6 +13,8 @@ import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
 import { type Card, hasStatus, KINDS, type Kind, optionOf, sameName } from "./board-plan.ts";
 import {
+  type Board,
+  boardsOf,
   cardsOf,
   type Gh,
   ghText,
@@ -61,46 +63,6 @@ const APART_MS = 2000;
  * decisions/061-plugin-anywhere.md
  */
 const UNLINKED_LOOKS = 2;
-
-/**
- * The boards linked to a repository, each with its `Status` field.
- *
- * decisions/053-plugin.md
- */
-const BOARDS_QUERY = `query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    projectsV2(first: 100) {
-      pageInfo { hasNextPage }
-      nodes { id title field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } }
-    }
-  }
-}`;
-
-/**
- * A board linked to the repository, with its `Status` field.
- *
- * decisions/061-plugin-anywhere.md
- */
-type Board = { id: string; title: string; field: { id: string; options: Card["options"] } };
-
-/**
- * The repository's boards that have a `Status` field; throws when there are
- * more than one read holds.
- *
- * decisions/053-plugin.md
- * decisions/061-plugin-anywhere.md
- */
-function boardsOf(gh: Gh, repository: string): Board[] {
-  const [owner, name] = repository.split("/") as [string, string];
-  type Node = Omit<Board, "field"> & { field: Board["field"] | null };
-  const { pageInfo, nodes } = (
-    graphql(gh, BOARDS_QUERY, { owner, name }) as {
-      repository: { projectsV2: { pageInfo: { hasNextPage: boolean }; nodes: Node[] } };
-    }
-  ).repository.projectsV2;
-  if (pageInfo.hasNextPage) throw new Error(`${repository} has more boards than one read holds`);
-  return nodes.filter((board): board is Board => board.field !== null);
-}
 
 /**
  * Adds the issue with node id `content` to `board`, which has `Backlog`.

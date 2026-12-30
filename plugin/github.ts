@@ -6,6 +6,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/073-new-project-github.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -19,12 +20,14 @@ import type { Card } from "./board-plan.ts";
 export type Gh = (args: readonly string[], input?: string) => Ran;
 
 /**
- * What the CLI printed for `args`; throws with what it said when it fails.
+ * What the CLI printed for `args`, given `input` on its standard input;
+ * throws with what it said when it fails.
  *
  * decisions/053-plugin.md
+ * decisions/073-new-project-github.md
  */
-export function ghText(gh: Gh, args: readonly string[]): string {
-  const ran = gh(args);
+export function ghText(gh: Gh, args: readonly string[], input?: string): string {
+  const ran = input === undefined ? gh(args) : gh(args, input);
   if (!ran.ok) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${ran.stderr.trim()}`);
   return ran.stdout;
 }
@@ -123,6 +126,47 @@ export function printableOptions(options: Card["options"]): Card["options"] {
  */
 function nameOrNull(name: string | undefined): string | null {
   return name === undefined ? null : printable(name);
+}
+
+/**
+ * The boards linked to a repository, each with its `Status` field.
+ *
+ * decisions/053-plugin.md
+ */
+const BOARDS_QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    projectsV2(first: 100) {
+      pageInfo { hasNextPage }
+      nodes { id title field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } }
+    }
+  }
+}`;
+
+/**
+ * A board linked to the repository, with its `Status` field.
+ *
+ * decisions/061-plugin-anywhere.md
+ */
+export type Board = { id: string; title: string; field: { id: string; options: Card["options"] } };
+
+/**
+ * The repository's boards that have a `Status` field; throws when there are
+ * more than one read holds.
+ *
+ * decisions/053-plugin.md
+ * decisions/061-plugin-anywhere.md
+ * decisions/073-new-project-github.md
+ */
+export function boardsOf(gh: Gh, repository: string): Board[] {
+  const [owner, name] = repository.split("/") as [string, string];
+  type Node = Omit<Board, "field"> & { field: Board["field"] | null };
+  const { pageInfo, nodes } = (
+    graphql(gh, BOARDS_QUERY, { owner, name }) as {
+      repository: { projectsV2: { pageInfo: { hasNextPage: boolean }; nodes: Node[] } };
+    }
+  ).repository.projectsV2;
+  if (pageInfo.hasNextPage) throw new Error(`${repository} has more boards than one read holds`);
+  return nodes.filter((board): board is Board => board.field !== null);
 }
 
 /**
