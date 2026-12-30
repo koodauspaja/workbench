@@ -1,7 +1,7 @@
 {
   "name": "@koodauspaja/presets",
   "version": "0.2.0",
-  "description": "Shared Biome, TypeScript and Renovate presets.",
+  "description": "Shared Biome, TypeScript and Renovate presets, and the rules for Claude Code every project shares.",
   "keywords": [
     "biome",
     "biome-config",
@@ -9,7 +9,8 @@
     "typescript",
     "renovate",
     "renovate-config",
-    "presets"
+    "presets",
+    "claude-code"
   ],
   "license": "MIT",
   "type": "module",
@@ -23,13 +24,15 @@
     "biome-base.json",
     "tsconfig-base.json",
     "renovate-base.json",
+    "shared-rules.md",
     "README.md",
     "CHANGELOG.md"
   ],
   "exports": {
     "./biome": "./biome-base.json",
     "./tsconfig-base.json": "./tsconfig-base.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./shared-rules.md": "./shared-rules.md"
   },
   "publishConfig": {
     "access": "public"
