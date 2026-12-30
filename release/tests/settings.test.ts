@@ -86,6 +86,7 @@ describe("parseSettings", () => {
       "checks",
       "release",
       "plugin",
+      "ci",
     ]);
   });
 

@@ -12,7 +12,7 @@ This project: SonarCloud organisation `koodauspaja`, project key
 
 | What | Where |
 |---|---|
-| The workflows | `.github/workflows/ci.yml`; the checks of a pull request's own text in `.github/workflows/pull-request-text.yml` |
+| The workflows | `.github/workflows/ci.yml`, and the checks of a pull request's own text in `.github/workflows/pull-request-text.yml`; each calls its shared workflow, `shared-ci.yml` and `shared-pull-request-text.yml`, which a project calls by release (`ci/README.md`) |
 | What SonarCloud analyses, and leaves out of coverage | `sonar-project.properties` |
 
 ---
@@ -58,7 +58,12 @@ to yours. They are not secrets.
 
 ## Step 4 — Run it
 
-Open a pull request. Four checks run, and Sourcery's beside them:
+Open a pull request. Four checks run, and Sourcery's beside them. Each runs
+in a shared workflow, so GitHub names it after the job that calls it too:
+`CI / Lint, types and unit tests`, `CI / SonarCloud scan`,
+`Pull request text / Commit messages` and `Pull request text / Issue checkboxes`.
+In workbench the check commands run from source, as below; a project runs the
+same ones from its installed `@koodauspaja/checks`:
 
 | Check | Runs | Fails when |
 |---|---|---|
@@ -105,10 +110,10 @@ jq '.rules += [{ "type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": true,
       "do_not_enforce_on_create": false,
       "required_status_checks": [
-        { "context": "Lint, types and unit tests", "integration_id": 15368 },
-        { "context": "SonarCloud scan", "integration_id": 15368 },
-        { "context": "Commit messages", "integration_id": 15368 },
-        { "context": "Issue checkboxes", "integration_id": 15368 },
+        { "context": "CI / Lint, types and unit tests", "integration_id": 15368 },
+        { "context": "CI / SonarCloud scan", "integration_id": 15368 },
+        { "context": "Pull request text / Commit messages", "integration_id": 15368 },
+        { "context": "Pull request text / Issue checkboxes", "integration_id": 15368 },
         { "context": "Sourcery review", "integration_id": 48477 } ] } }]
     | {name, target, enforcement, conditions, rules, bypass_actors}' "$ruleset_file" \
   | gh api -X PUT "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" --input - \
@@ -121,6 +126,13 @@ app means a status of the same name from anywhere else does not count.
 
 A job that is renamed stops reporting under its old name and blocks every
 merge, so a rename updates the ruleset in the same pull request.
+
+## A project calls the shared CI
+
+A project other than workbench keeps no copy of the workflows: its own two
+call workbench's at a release, `ci--v<version>`, pinned to the commit the tag
+names. `ci/README.md` gives both callers and what the project needs; its
+required checks take the same names as above.
 
 ---
 

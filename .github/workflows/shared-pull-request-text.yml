@@ -1,0 +1,128 @@
+# What a pull request says about itself, called by every project: its commit
+# subjects and title, and the boxes on the issues it closes. The project's own
+# workflow runs it again when the pull request is edited, since a rerun of an
+# earlier run would read the text it started with. The check commands come
+# from the project's installed @koodauspaja/checks, or from source in
+# workbench.
+#
+# decisions/020-commit-subject-check.md
+# decisions/021-issue-checkbox-check.md
+# decisions/081-shared-ci.md
+
+name: Shared pull request text
+
+on:
+  workflow_call:
+    inputs:
+      checks:
+        description: Where the check commands come from, package (the project's @koodauspaja/checks) or source (workbench's own)
+        type: string
+        default: package
+
+permissions:
+  contents: read
+
+jobs:
+  # Every commit a pull request adds, and its title, which a squash merge makes
+  # the subject on main, read against the rule that a subject says what changed.
+  # decisions/020-commit-subject-check.md
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # An edit brings no code, and Sourcery's summary edits the description, so
+      # an edit is judged by the pull request's author alone.
+      - name: Only the people named in setup 001, and Renovate
+        env:
+          ACTOR: ${{ github.event.action == 'edited' && github.event.pull_request.user.login || github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          for person in "$ACTOR" "$AUTHOR"; do
+            case "$person" in
+              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
+            esac
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base and head commits both have to be here for the range.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      # Passed through the environment, never into the script's text.
+      - name: Commit subjects and title
+        env:
+          CHECKS: ${{ inputs.checks }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          subject() {
+            if [ "$CHECKS" = source ]; then
+              node checks/commit-subject.ts "$@"
+            else
+              version=$(node -p "require('./package.json').devDependencies['@koodauspaja/checks']")
+              npx --yes --ignore-scripts --package="@koodauspaja/checks@$version" koodauspaja-commit-subject "$@"
+            fi
+          }
+          subject "$BASE..$HEAD"
+          subject --subject "$TITLE"
+
+  # The boxes on every issue the pull request closes: none may be both unticked
+  # and unexplained. The one job here that installs packages, for its Markdown
+  # parser. decisions/021-issue-checkbox-check.md
+  boxes:
+    name: Issue checkboxes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      # An edit brings no code, and Sourcery's summary edits the description, so
+      # an edit is judged by the pull request's author alone.
+      - name: Only the people named in setup 001, and Renovate
+        env:
+          ACTOR: ${{ github.event.action == 'edited' && github.event.pull_request.user.login || github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          for person in "$ACTOR" "$AUTHOR"; do
+            case "$person" in
+              "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+              *) echo "::error::CI runs only for the people named in setup 001 and Renovate, and $person is neither"; exit 1 ;;
+            esac
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      # The exact npm, as in CI; only the packages the check runs on, and no
+      # package's install script, beside the token.
+      - name: The npm in packageManager
+        run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
+      - if: inputs.checks == 'source'
+        run: npm ci --ignore-scripts --omit=dev
+      - name: Issue checkboxes
+        env:
+          CHECKS: ${{ inputs.checks }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$CHECKS" = source ]; then
+            node checks/issue-boxes.ts "$PULL_REQUEST"
+          else
+            version=$(node -p "require('./package.json').devDependencies['@koodauspaja/checks']")
+            npx --yes --ignore-scripts --package="@koodauspaja/checks@$version" koodauspaja-issue-boxes "$PULL_REQUEST"
+          fi

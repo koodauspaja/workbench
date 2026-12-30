@@ -41,6 +41,15 @@
     },
     {
       "description": [
+        "A project calls workbench's shared CI at a release tag, ci--v<version>: the version is read from the tag, and a new one is proposed without waiting for approval, as workbench's other releases are, since each was reviewed and merged in workbench. decisions/081-shared-ci.md"
+      ],
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["koodauspaja/workbench"],
+      "versioning": "regex:^ci--v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+      "dependencyDashboardApproval": false
+    },
+    {
+      "description": [
         "A new Node major in .nvmrc waits for approval in the Dependency Dashboard: a project's engines and its @types/node hold move with it, by hand."
       ],
       "matchManagers": ["nvm"],

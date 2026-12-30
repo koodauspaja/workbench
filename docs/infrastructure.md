@@ -17,7 +17,7 @@ file in the same pull request.
 | Workflow token | Read-only by default; cannot approve pull requests | setup 001 |
 | Repository secrets | `SONAR_TOKEN`, for the SonarCloud scan | setup 007 |
 | Merge methods | Squash, the usual one, titled by the pull request, and rebase; no merge commits; head branches deleted on merge | setup 005 |
-| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `Lint, types and unit tests`, `SonarCloud scan`, `Commit messages`, `Issue checkboxes` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
+| Branch protection | Ruleset `main` on the default branch, no bypass: no deletion or force push, linear history, a pull request with 0 approvals and its conversations resolved; required checks `CI / Lint, types and unit tests`, `CI / SonarCloud scan`, `Pull request text / Commit messages`, `Pull request text / Issue checkboxes` and `Sourcery review`, each tied to its app, with branches up to date | setups 005, 007 |
 | Tag protection | Ruleset `release tags` on tags matching `*--v*`, no bypass: a release tag cannot be moved or deleted; creating one stays open | setup 009 |
 | Issue templates | Feature, Chore and Bug. Blank issues off for Read and Triage; Write and above, every member here, still see one marked "Maintainers only", which no setting removes | setup 003 |
 
@@ -38,7 +38,8 @@ a shuffled run (setup 006).
 
 ## CI and SonarCloud
 
-`.github/workflows/ci.yml`, on pull requests to `main` and pushes to it, for
+`.github/workflows/ci.yml` calls the shared `shared-ci.yml` at the same commit,
+with the check commands from source, on pull requests to `main` and pushes to it, for
 the two people in the repository variables and Renovate; anyone else's run
 fails at its first step. `Lint, types and unit tests` installs the npm in
 `packageManager` and runs `npm run verify`, and on a release pull request,
@@ -51,7 +52,7 @@ code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
 request, or for `main` at the commit. On a pull request,
 `.github/workflows/pull-request-text.yml`, run again when the pull request is
-edited, holds two more: `Commit messages` (`checks/commit-subject.ts`) refuses
+edited, calls the shared `shared-pull-request-text.yml` for two more: `Commit messages` (`checks/commit-subject.ts`) refuses
 a commit subject or title that names the review instead of the change, and
 `Issue checkboxes` (`checks/issue-boxes.ts`, with a read-only token, installing
 only the Markdown parser it runs on) fails
@@ -91,7 +92,9 @@ published by trusted publishing from that workflow, with publishing by token
 disallowed. The checks and the release tool are built to JavaScript first, in
 a job of the workflow that can write nothing. The plugin `workbench`, in the
 marketplace `koodauspaja`, is released by tag only, from the manifests in
-`.claude-plugin/`, with the whole repository as its folder (setup 010).
+`.claude-plugin/`, with the whole repository as its folder (setup 010). The
+shared CI, `ci`, is released by tag only too, from `ci/ci.json`, its versions
+covering the two shared workflows (setup 007).
 
 ## Sourcery
 
