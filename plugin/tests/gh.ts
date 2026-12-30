@@ -41,9 +41,10 @@ export function failed(stderr: string): Ran {
 export type Rule = [match: string[], answer: Ran | Ran[]];
 
 /**
- * A stand-in CLI following `rules`, and the calls it was given.
+ * A stand-in CLI following `rules`, and the calls and inputs it was given.
  *
  * decisions/053-plugin.md
+ * decisions/073-new-project-github.md
  */
 export function fakeGh(rules: Rule[]): {
   gh: Gh;

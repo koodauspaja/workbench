@@ -6,6 +6,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/073-new-project-github.md
  */
 
 import type { Ran } from "../shared/process.ts";
@@ -19,9 +20,11 @@ import type { Card } from "./board-plan.ts";
 export type Gh = (args: readonly string[], input?: string) => Ran;
 
 /**
- * What the CLI printed for `args`; throws with what it said when it fails.
+ * What the CLI printed for `args`, given `input` on its standard input;
+ * throws with what it said when it fails.
  *
  * decisions/053-plugin.md
+ * decisions/073-new-project-github.md
  */
 export function ghText(gh: Gh, args: readonly string[], input?: string): string {
   const ran = input === undefined ? gh(args) : gh(args, input);

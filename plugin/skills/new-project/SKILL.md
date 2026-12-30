@@ -21,7 +21,8 @@ skill does them in order.
    free on a public repository, and some are not on a private one.
 2. **Check GitHub's CLI**: `gh auth status` lists the scopes; the command
    needs `repo` and `project`. When one is missing, stop and ask the person
-   to run `gh auth refresh -s project` themselves, since it opens a browser.
+   to run `gh auth refresh -s repo,project` themselves, since it opens a
+   browser.
 
 ## The command
 
@@ -36,7 +37,7 @@ protection, the labels `enhancement`, `chore` and `bug`, a board linked to
 the repository with the statuses `Backlog`, `Ready`, `In Progress`,
 `In Review` and `Done` and a board view, the `main` ruleset, the workflow
 variables naming the person running it, and approval for workflows from
-forks on a public repository. It says, for each, what it did or that it was
+forks on a public repository, and a read-only token for workflows. It says, for each, what it did or that it was
 so already. A board someone has changed is left as it is, with what it
 lacks said; offer to add that in the board's settings. What the plan does not offer, such as rulesets on a free private
 repository, it says and goes on; any other failure stops it, saying why. Run
@@ -73,7 +74,9 @@ nothing works around it.
    **Configure** (or **Install**) → the owner → **Repository access** → **Only
    select repositories** → add this one → **Save**.
 6. **The collaborator**: when someone works on it beside the person running
-   this, `gh variable set COLLABORATOR_USERNAME --repo <owner/name> --body <their username>`.
+   this, invite them with write access, as setup 001 says (the repository →
+   **Settings** → **Collaborators** → **Add people**), then
+   `gh variable set COLLABORATOR_USERNAME --repo <owner/name> --body <their username>`.
 
 ## Once the first pull request has run its checks
 

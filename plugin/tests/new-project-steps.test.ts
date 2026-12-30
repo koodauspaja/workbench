@@ -75,6 +75,8 @@ const fresh = (): Rule[] => [
   [["actions/variables"], ok("")],
   [["api", "user"], ok("someone\n")],
   [["variable", "set"], ok("")],
+  [["permissions/workflow", "-X PUT"], ok("")],
+  [["permissions/workflow"], ok("write\n")],
   [["fork-pr-contributor-approval", "-X PUT"], ok("")],
   [
     ["fork-pr-contributor-approval"],
@@ -125,6 +127,7 @@ const done = (): Rule[] => [
   [["rulesets", "--jq"], ok("main\n")],
   [["actions/variables"], ok("COLLABORATOR_USERNAME\nOWNER_USERNAME\n")],
   [["fork-pr-contributor-approval"], ok("all_external_contributors\n")],
+  [["permissions/workflow"], ok("read\n")],
   [
     [`api repos/${REPO}`],
     ok({
@@ -167,6 +170,7 @@ describe("runCommand", () => {
       "Ruleset: created main",
       "Variables: set OWNER_USERNAME, COLLABORATOR_USERNAME to someone",
       "Fork approval: now required for all outside collaborators",
+      "Workflow token: now read-only",
       `Board: created project, linked to ${REPO}`,
       "Statuses: set Backlog, Ready, In Progress, In Review, Done",
       "View: Board, laid out as a board",
@@ -223,6 +227,7 @@ describe("runCommand", () => {
       "Ruleset: main exists already",
       "Variables: OWNER_USERNAME and COLLABORATOR_USERNAME exist already",
       "Fork approval: required for all outside collaborators already",
+      "Workflow token: read-only already",
       "Board: Work is linked already",
       "Statuses: Backlog, Ready, In Progress, In Review, Done already",
       "View: Board already",
@@ -407,6 +412,19 @@ describe("runCommand", () => {
     expect(run(rules).output.outs).toContain(
       "Fork approval: GitHub has not kept the change yet, as happens just after a repository is created; run the command again in a minute"
     );
+  });
+
+  it("stops, creating nothing, when reading the repository fails other than by its absence", () => {
+    const rules = [
+      [["repo", "view"], failed("gh: Bad credentials (HTTP 401)")],
+      ...fresh(),
+    ] as Rule[];
+    const { code, output, calls } = run(rules);
+    expect(code).toBe(1);
+    expect(output.errs).toEqual([
+      `Could not set up ${REPO}: gh repo view failed: gh: Bad credentials (HTTP 401)`,
+    ]);
+    expect(calls.some((call) => call[1] === "create")).toBe(false);
   });
 
   it("follows an existing repository's own visibility, not the one asked for", () => {

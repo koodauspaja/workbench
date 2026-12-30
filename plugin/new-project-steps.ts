@@ -43,6 +43,10 @@ function repository(gh: Gh, output: Output, repo: string, visibility: string): s
     output.out(`Repository: ${repo} exists already, ${actual}`);
     return actual;
   }
+  // Only a repository GitHub says is not there is created; any other failure is a fault.
+  if (!ran.stderr.includes("Could not resolve to a Repository")) {
+    throw new Error(`gh repo view failed: ${ran.stderr.trim()}`);
+  }
   const create = ["repo", "create", repo, `--${visibility}`, "--disable-wiki", "--add-readme"];
   ghText(gh, create);
   output.out(`Repository: created ${repo}, ${visibility}`);
@@ -331,6 +335,22 @@ function variables(gh: Gh, output: Output, repo: string): void {
 }
 
 /**
+ * Keeps the workflows' token read-only, as setup 001 says; a workflow that
+ * needs more asks for it in its own permissions.
+ *
+ * decisions/073-new-project-github.md
+ */
+function workflowToken(gh: Gh, output: Output, repo: string): void {
+  const path = `repos/${repo}/actions/permissions/workflow`;
+  if (ghText(gh, ["api", path, "--jq", ".default_workflow_permissions"]).trim() === "read") {
+    output.out("Workflow token: read-only already");
+    return;
+  }
+  ghText(gh, ["api", path, "-X", "PUT", "-f", "default_workflow_permissions=read"]);
+  output.out("Workflow token: now read-only");
+}
+
+/**
  * Requires approval for workflows from every outside collaborator's fork, on
  * a public repository, which anyone can fork; a private one has no such setting.
  *
@@ -369,6 +389,7 @@ export function newProject(gh: Gh, output: Output, repo: string, asked: string):
   ruleset(gh, output, repo);
   variables(gh, output, repo);
   forkApproval(gh, output, repo, visibility);
+  workflowToken(gh, output, repo);
   // Last, so that a board that fails leaves no protection of the repository undone.
   const made = board(gh, output, repo);
   if (made !== null) columns(gh, output, made, visibility);
