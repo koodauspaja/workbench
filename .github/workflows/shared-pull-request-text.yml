@@ -57,6 +57,9 @@ jobs:
           check-latest: true
       # A project's checks, from its lockfile, its integrity checked, and no
       # package's install script.
+      - name: The npm in packageManager
+        if: inputs.checks != 'source'
+        run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
       - name: The project's checks
         if: inputs.checks != 'source'
         run: npm ci --ignore-scripts
