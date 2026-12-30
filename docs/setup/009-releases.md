@@ -14,9 +14,10 @@ GitHub release. The workflow and the tool arrive with the clone.
 | `checks/` | npm `@koodauspaja/checks`, built to JavaScript, one command per check | `package.json` |
 | `release/` | npm `@koodauspaja/release`, built to JavaScript, one command per step of a release | `package.json` |
 | `plugin/` | the Claude Code plugin `workbench` (setup 010) | `.claude/settings.json`, by release tag |
+| `ci/` | the shared CI workflows in `.github/workflows/`, by tag (setup 007) | its own workflows, at the commit a release tag names |
 
 Release tags are `<name>--v<version>`: `presets--v0.1.0`, `checks--v…`,
-`release--v…`, `workbench--v…`, the shape Claude Code reads a plugin's
+`release--v…`, `workbench--v…`, `ci--v…`, the shape Claude Code reads a plugin's
 versions from.
 
 Each part ships with a `README.md` saying what it is and how a project uses

@@ -1,0 +1,5 @@
+{
+  "name": "ci",
+  "version": "0.0.0",
+  "description": "The CI every koodauspaja project calls: lint, types, unit tests and SonarCloud, and the checks of a pull request's own text."
+}

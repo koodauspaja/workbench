@@ -121,6 +121,43 @@ describe("renovate-base.json", () => {
     expect(new RegExp(String(versioning).slice("regex:".length)).test(tag)).toBe(read);
   });
 
+  // decisions/081-shared-ci.md
+  it.each([
+    ["ci--v0.1.0", true],
+    ["ci--v12.3.40", true],
+    ["workbench--v0.1.0", false],
+    ["presets--v1.0.0", false],
+    ["ci--v0.1", false],
+  ])("reads %s as a version of the shared CI a project calls: %s", (tag, read) => {
+    const versioning = rules.find(
+      (rule) =>
+        rule.matchManagers?.includes("github-actions") &&
+        rule.matchPackageNames?.includes("koodauspaja/workbench")
+    )?.versioning;
+    expect(versioning).toMatch(/^regex:/);
+    expect(new RegExp(String(versioning).slice("regex:".length)).test(tag)).toBe(read);
+  });
+
+  // decisions/081-shared-ci.md
+  it("proposes a new shared CI at once, whichever name Renovate gives the workflow", () => {
+    const held = rules.findIndex(
+      (rule) => rule.matchManagers?.includes("github-actions") && rule.dependencyDashboardApproval
+    );
+    const ci = rules.findIndex(
+      (rule) =>
+        rule.matchManagers?.includes("github-actions") &&
+        rule.matchPackageNames?.includes("koodauspaja/workbench")
+    );
+    expect(rules[ci]?.dependencyDashboardApproval).toBe(false);
+    expect(rules[ci]?.minimumReleaseAge).toBeNull();
+    expect(rules[ci]?.matchPackageNames).toEqual([
+      "koodauspaja/workbench",
+      "koodauspaja/workbench/**",
+    ]);
+    // A later rule wins, so the exception comes after the hold.
+    expect(ci).toBeGreaterThan(held);
+  });
+
   // decisions/025-releases.md
   // decisions/027-release-tool.md
   it("proposes workbench's own releases without the 14-day wait", () => {

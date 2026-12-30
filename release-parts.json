@@ -2,7 +2,10 @@
   "repository": "koodauspaja/workbench",
   "branch": "main",
   "parts": [
-    { "folder": "presets", "exclude": ["presets/tests"] },
+    {
+      "folder": "presets",
+      "exclude": ["presets/tests"]
+    },
     {
       "folder": "checks",
       "paths": [
@@ -37,6 +40,15 @@
         ".claude-plugin"
       ],
       "exclude": ["plugin/tests"]
+    },
+    {
+      "folder": "ci",
+      "manifest": "ci/ci.json",
+      "paths": [
+        "ci",
+        ".github/workflows/shared-ci.yml",
+        ".github/workflows/shared-pull-request-text.yml"
+      ]
     }
   ]
 }
