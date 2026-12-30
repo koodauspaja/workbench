@@ -45,7 +45,8 @@ own `CLAUDE.md` adds what is particular to it.
   a bare one, and an edit to the issue does not run it again, so a late tick
   needs a re-run.
 - **A pull request links its issue with a closing keyword**: `Closes #N`, never
-  a bare `#N`; Renovate's and release pull requests have no issue to link. GitHub also
+  a bare `#N`; Renovate's pull requests and `koodauspaja-release-pr`'s have
+  no issue to link. GitHub also
   reads the keyword in a squash commit body, so a merge that must not close the
   issue does not contain the phrase in any form.
 - **A commit's subject says what the commit changes**, in words a reader of

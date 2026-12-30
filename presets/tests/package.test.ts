@@ -38,6 +38,7 @@ describe("presets/package.json", () => {
     expect(manifest.exports["./shared-rules.md"]).toBe("./shared-rules.md");
     const rules = readFileSync(join(folder, "shared-rules.md"), "utf8");
     expect(rules.startsWith("# Rules every project shares\n")).toBe(true);
+    expect(rules).toContain("Three points belong to a human");
   });
 
   it("is where workbench's own CLAUDE.md takes the rules from, holding no copy", () => {
