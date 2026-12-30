@@ -31,7 +31,8 @@ import {
  * decisions/074-new-project-files.md
  */
 export interface FilesDeps {
-  npm: (args: readonly string[]) => Ran;
+  /** Runs npm in a folder. */
+  npm: (args: readonly string[], cwd: string) => Ran;
   root: string;
 }
 
@@ -237,7 +238,8 @@ function lockfile(manifest: string, deps: FilesDeps): string {
   try {
     writeFileSync(join(folder, "package.json"), manifest);
     const args = ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"];
-    const ran = deps.npm([...args, "--prefix", folder]);
+    // In the folder itself: with --prefix from elsewhere, npm records the folder as a dependency.
+    const ran = deps.npm(args, folder);
     if (!ran.ok) throw new Error(`npm install failed: ${ran.stderr.trim()}`);
     return readFileSync(join(folder, "package-lock.json"), "utf8");
   } finally {

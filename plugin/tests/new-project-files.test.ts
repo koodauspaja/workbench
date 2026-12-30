@@ -6,6 +6,7 @@
  * decisions/074-new-project-files.md
  */
 
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -154,9 +155,8 @@ const fresh = (paths = ["README.md"]): Rule[] => [
  */
 function fakeNpm(answer: Ran = ok("")): FilesDeps & { args: string[][] } {
   const args: string[][] = [];
-  const npm = (given: readonly string[]) => {
+  const npm = (given: readonly string[], folder: string) => {
     args.push([...given]);
-    const folder = given[given.indexOf("--prefix") + 1] as string;
     if (answer.ok) writeFileSync(join(folder, "package-lock.json"), '{ "lockfileVersion": 3 }\n');
     return answer;
   };
@@ -222,6 +222,24 @@ describe("files", () => {
     expect(calls.find((call) => call[0] === "pr" && call[1] === "create")).toEqual(
       expect.arrayContaining(["--head", "chore/7-way-of-working"])
     );
+  });
+
+  it("writes JSON and TypeScript exactly as Biome would format them, so the project's lint passes", () => {
+    const { sent } = run(fresh());
+    const biome = join(root, "node_modules/.bin/biome");
+    const tree = sent("git/trees -X POST").tree as { path: string; content: string }[];
+    const formatted = tree.filter(
+      (entry) => /\.(json|ts)$/.test(entry.path) && entry.path !== "package-lock.json"
+    );
+    expect(formatted.map((entry) => entry.path)).toContain("renovate.json");
+    for (const { path, content } of formatted) {
+      const printed = spawnSync(biome, ["format", `--stdin-file-path=${path}`], {
+        cwd: root,
+        input: content,
+        encoding: "utf8",
+      });
+      expect(printed.stdout, path).toBe(content);
+    }
   });
 
   it("writes only the files the repository lacks, leaving its own package.json and lockfile", () => {

@@ -4,8 +4,9 @@
  * decisions/027-release-tool.md
  */
 
-import { realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runGh, runGit, runNpm, today } from "../programs.ts";
 
@@ -31,6 +32,13 @@ describe("the programs", () => {
     const script = "console.log(process.cwd(), process.env.GH_TOKEN, process.env.GITHUB_TOKEN)";
     const printed = runNpm(["-e", script]);
     expect(printed.stdout.trim()).toBe(`${realpathSync(tmpdir())} undefined undefined`);
+  });
+
+  it("runs npm in a folder the caller names", () => {
+    vi.stubEnv("NPM_EXECUTABLE", process.execPath);
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), "programs-")));
+    expect(runNpm(["-e", "console.log(process.cwd())"], folder).stdout.trim()).toBe(folder);
+    rmSync(folder, { recursive: true });
   });
 
   it("says when a program is not found", () => {

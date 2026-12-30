@@ -60,13 +60,15 @@ export function runGh(args: readonly string[], input?: string): Ran {
 /**
  * Runs npm outside the checkout, so it reads no project's .npmrc, which could
  * name another registry or one of the job's tokens as a registry's, and with
- * no GitHub token in its environment.
+ * no GitHub token in its environment; in `cwd` when given, a folder the caller
+ * made, such as the one a new project's lockfile is made in.
  *
  * decisions/033-publish-checks.md
  * decisions/027-release-tool.md
+ * decisions/074-new-project-files.md
  */
-export function runNpm(args: readonly string[]): Ran {
-  const options = { cwd: tmpdir(), env: { GH_TOKEN: undefined, GITHUB_TOKEN: undefined } };
+export function runNpm(args: readonly string[], cwd: string = tmpdir()): Ran {
+  const options = { cwd, env: { GH_TOKEN: undefined, GITHUB_TOKEN: undefined } };
   return found(npmPath(), "npm, beside node,", (binary) => runFile(binary, args, options));
 }
 

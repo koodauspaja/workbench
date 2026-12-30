@@ -3,9 +3,7 @@
   "extends": ["github>koodauspaja/workbench//presets/renovate-base#presets--v{{presets}}"],
   "packageRules": [
     {
-      "description": [
-        "Node's types follow the Node line .nvmrc names; raise this with .nvmrc."
-      ],
+      "description": ["Node's types follow the Node line .nvmrc names; raise this with .nvmrc."],
       "matchPackageNames": ["@types/node"],
       "allowedVersions": "<{{nodeNext}}"
     }
