@@ -2,6 +2,13 @@
 
 The releases of `@koodauspaja/presets`, newest first.
 
+## 0.3.0 (2026-12-30)
+
+### Features
+
+- Ship the rules every project shares with the presets, for a project's CLAUDE.md to pull in ([#82](https://github.com/koodauspaja/workbench/pull/82))
+- Let a project run the organisation's CI by calling workbench's shared workflows, released with their own version ([#84](https://github.com/koodauspaja/workbench/pull/84))
+
 ## 0.2.0 (2026-12-27)
 
 ### Features

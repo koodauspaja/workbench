@@ -1,6 +1,6 @@
 {
   "name": "@koodauspaja/presets",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shared Biome, TypeScript and Renovate presets, and the rules for Claude Code every project shares.",
   "keywords": [
     "biome",

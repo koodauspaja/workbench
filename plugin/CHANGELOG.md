@@ -2,6 +2,12 @@
 
 The releases of `workbench`, newest first.
 
+## 0.3.0 (2026-12-30)
+
+### Features
+
+- Set a new project's repository, board, labels and rules up on GitHub with one command and a skill ([#75](https://github.com/koodauspaja/workbench/pull/75))
+
 ## 0.2.0 (2026-12-29)
 
 ### Features
