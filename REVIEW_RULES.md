@@ -84,6 +84,14 @@ waiting for approval; and it has no database, server or users. A
 script that touches a developer's files, pushes or writes to GitHub unasked is
 still reported.
 
+**Nor does a command race anyone.** One person runs a command on a repository
+at a time, so a change made on GitHub between a command reading something and
+writing it, or a second run of the same command at once, is not a finding
+(`decisions/078-review-rule-races.md`). Without the sentence, Sourcery raised
+such races round after round, each answered as a limit accepted when the work
+was agreed. A command that changes or overwrites what it was not asked to is
+still reported.
+
 **`**` is plain.** Whether it matches names that start with a dot, such as
 `.github/` or a `.env`, is not established; it has not been seen to miss one. Secrets in any file are also checked by GitHub's secret
 scanning and push protection, which are on (setup 001).
