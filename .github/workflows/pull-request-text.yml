@@ -27,6 +27,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The shared workflow, at this commit, its check commands from source.
+  # decisions/081-shared-ci.md
   text:
     name: Pull request text
     uses: ./.github/workflows/shared-pull-request-text.yml

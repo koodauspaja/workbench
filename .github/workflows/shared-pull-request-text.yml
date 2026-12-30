@@ -55,6 +55,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      # A project's checks, from its lockfile, its integrity checked, and no
+      # package's install script.
+      - name: The project's checks
+        if: inputs.checks != 'source'
+        run: npm ci --ignore-scripts
       # Passed through the environment, never into the script's text.
       - name: Commit subjects and title
         env:
@@ -67,8 +72,7 @@ jobs:
             if [ "$CHECKS" = source ]; then
               node checks/commit-subject.ts "$@"
             else
-              version=$(node -p "require('./package.json').devDependencies['@koodauspaja/checks']")
-              npx --yes --ignore-scripts --package="@koodauspaja/checks@$version" koodauspaja-commit-subject "$@"
+              npx --no-install koodauspaja-commit-subject "$@"
             fi
           }
           subject "$BASE..$HEAD"
@@ -108,12 +112,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
-      # The exact npm, as in CI; only the packages the check runs on, and no
-      # package's install script, beside the token.
+      # The exact npm, as in CI; from the lockfile, its integrity checked, only
+      # the packages the check runs on, in a project its checks among them, and
+      # no package's install script, beside the token.
       - name: The npm in packageManager
         run: npm install --global --ignore-scripts "$(node -p "require('./package.json').packageManager")"
       - if: inputs.checks == 'source'
         run: npm ci --ignore-scripts --omit=dev
+      - if: inputs.checks != 'source'
+        run: npm ci --ignore-scripts
       - name: Issue checkboxes
         env:
           CHECKS: ${{ inputs.checks }}
@@ -123,6 +130,5 @@ jobs:
           if [ "$CHECKS" = source ]; then
             node checks/issue-boxes.ts "$PULL_REQUEST"
           else
-            version=$(node -p "require('./package.json').devDependencies['@koodauspaja/checks']")
-            npx --yes --ignore-scripts --package="@koodauspaja/checks@$version" koodauspaja-issue-boxes "$PULL_REQUEST"
+            npx --no-install koodauspaja-issue-boxes "$PULL_REQUEST"
           fi

@@ -27,7 +27,8 @@ permissions:
   contents: read
 
 jobs:
-  # What npm run verify runs, as before every push, on the exact npm recorded.
+  # What npm run verify runs, the same as a developer runs it before every
+  # push, on the exact npm recorded.
   # decisions/016-ci-and-sonarcloud.md
   verify:
     name: Lint, types and unit tests
@@ -138,6 +139,7 @@ jobs:
         with:
           args: >-
             -Dsonar.scanner.skipNodeProvisioning=true
+            -Dsonar.host.url=https://sonarcloud.io
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -145,6 +147,11 @@ jobs:
       # pull request, or for main at this commit, waived in its interface or not.
       # No token: the project is public, and this runs the pull request's code.
       # decisions/019-strict-sonar-gate.md
+      # A project's checks, from its lockfile, its integrity checked, and no
+      # package's install script; after the scan, which installs nothing.
+      - name: The project's checks
+        if: inputs.checks != 'source'
+        run: npm ci --ignore-scripts
       - name: Nothing in SonarCloud
         env:
           CHECKS: ${{ inputs.checks }}
@@ -154,8 +161,7 @@ jobs:
             if [ "$CHECKS" = source ]; then
               node checks/sonar-gate.ts "$@"
             else
-              version=$(node -p "require('./package.json').devDependencies['@koodauspaja/checks']")
-              npx --yes --ignore-scripts --package="@koodauspaja/checks@$version" koodauspaja-sonar-gate "$@"
+              npx --no-install koodauspaja-sonar-gate "$@"
             fi
           }
           if [ -n "$PULL_REQUEST" ]; then

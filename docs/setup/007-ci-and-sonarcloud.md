@@ -63,7 +63,9 @@ in a shared workflow, so GitHub names it after the job that calls it too:
 `CI / Lint, types and unit tests`, `CI / SonarCloud scan`,
 `Pull request text / Commit messages` and `Pull request text / Issue checkboxes`.
 In workbench the check commands run from source, as below; a project runs the
-same ones from its installed `@koodauspaja/checks`:
+same ones from its `@koodauspaja/checks`, installed from its lockfile with no
+install scripts. The scan is told SonarCloud's address, whatever
+`sonar-project.properties` says:
 
 | Check | Runs | Fails when |
 |---|---|---|
@@ -97,16 +99,17 @@ dependency, so no package's code runs beside `SONAR_TOKEN`.
 
 ## Step 5 — Require the checks
 
-A check can be required only once it has reported, so after Step 4's run add a
-`required_status_checks` rule to `main`'s ruleset (setup 005), each check tied
-to the app that reports it, and branches required to be up to date:
+A check can be required only once it has reported, so after Step 4's run set
+the `required_status_checks` rule of `main`'s ruleset (setup 005), each check
+tied to the app that reports it, and branches required to be up to date. The
+command replaces any such rule the ruleset has, so it also renames checks:
 
 ```bash
 ruleset_id=$(gh api repos/<your-org>/<your-repo>/rulesets \
   --jq '.[] | select(.name == "main") | .id')
 ruleset_file=$(mktemp)
 gh api "repos/<your-org>/<your-repo>/rulesets/${ruleset_id}" > "$ruleset_file"
-jq '.rules += [{ "type": "required_status_checks", "parameters": {
+jq '.rules = [.rules[] | select(.type != "required_status_checks")] + [{ "type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": true,
       "do_not_enforce_on_create": false,
       "required_status_checks": [

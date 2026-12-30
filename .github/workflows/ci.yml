@@ -27,6 +27,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The shared workflow, at this commit, its check commands from source.
+  # decisions/081-shared-ci.md
   ci:
     name: CI
     uses: ./.github/workflows/shared-ci.yml

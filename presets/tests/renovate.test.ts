@@ -139,7 +139,7 @@ describe("renovate-base.json", () => {
   });
 
   // decisions/081-shared-ci.md
-  it("proposes a new shared CI without the approval other GitHub Actions wait for", () => {
+  it("proposes a new shared CI at once, whichever name Renovate gives the workflow", () => {
     const held = rules.findIndex(
       (rule) => rule.matchManagers?.includes("github-actions") && rule.dependencyDashboardApproval
     );
@@ -149,6 +149,11 @@ describe("renovate-base.json", () => {
         rule.matchPackageNames?.includes("koodauspaja/workbench")
     );
     expect(rules[ci]?.dependencyDashboardApproval).toBe(false);
+    expect(rules[ci]?.minimumReleaseAge).toBeNull();
+    expect(rules[ci]?.matchPackageNames).toEqual([
+      "koodauspaja/workbench",
+      "koodauspaja/workbench/**",
+    ]);
     // A later rule wins, so the exception comes after the hold.
     expect(ci).toBeGreaterThan(held);
   });
