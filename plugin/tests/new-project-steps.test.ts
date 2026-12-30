@@ -6,6 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { COPIED, TEMPLATED } from "../new-project-files-plan.ts";
 import { RULESET, STATUS_OPTIONS } from "../new-project-plan.ts";
 import { runCommand, startCommand, USAGE } from "../new-project-steps.ts";
 import { failed, fakeGh, ok, type Rule, recorder } from "./gh.ts";
@@ -22,12 +23,26 @@ afterEach(() => {
 const REPO = "example/project";
 
 /**
+ * A default branch with every shared file, so the files step only says so.
+ *
+ * decisions/074-new-project-files.md
+ */
+const filesThere = (): Rule[] => [
+  [["commits/HEAD"], ok("c1 t1\n")],
+  [
+    ["git/trees/t1"],
+    ok(JSON.stringify([...COPIED, ...TEMPLATED, "package.json", "package-lock.json"])),
+  ],
+];
+
+/**
  * GitHub with nothing yet: no repository, so nothing of it either. Specific
  * rules come first, the stand-in taking the first that matches.
  *
  * decisions/073-new-project-github.md
  */
 const fresh = (): Rule[] => [
+  ...filesThere(),
   [["repo", "view"], failed("Could not resolve to a Repository")],
   [["repo", "create"], ok(`https://github.com/${REPO}\n`)],
   [
@@ -91,6 +106,7 @@ const fresh = (): Rule[] => [
  * decisions/073-new-project-github.md
  */
 const done = (): Rule[] => [
+  ...filesThere(),
   [["repo", "view"], ok("PUBLIC\n")],
   [["labels", "--jq"], ok("bug\nchore\nenhancement\n")],
   [
@@ -175,6 +191,7 @@ describe("runCommand", () => {
       "Statuses: set Backlog, Ready, In Progress, In Review, Done",
       "View: Board, laid out as a board",
       "Visibility: the board is public, as the repository is",
+      "Files: the shared files exist already",
     ]);
     expect(calls.find((call) => call[1] === "create" && call[0] === "repo")).toEqual([
       "repo",
@@ -231,6 +248,7 @@ describe("runCommand", () => {
       "Board: Work is linked already",
       "Statuses: Backlog, Ready, In Progress, In Review, Done already",
       "View: Board already",
+      "Files: the shared files exist already",
     ]);
     const writes = calls.filter(
       (call, index) =>
@@ -381,7 +399,7 @@ describe("runCommand", () => {
     });
     const rules = [[["graphql", "projectsV2"], linked], ...fresh()] as Rule[];
     const { output, calls } = run(rules);
-    expect(output.outs.at(-1)).toBe(
+    expect(output.outs).toContain(
       "Visibility: the board is private while the repository is public; left as it is"
     );
     expect(calls.some((call) => call.join(" ").includes("public: true"))).toBe(false);

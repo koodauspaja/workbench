@@ -14,7 +14,7 @@ GitHub when they run.
 | `open-issue` | Opens an issue with its label, Issue Type and place on the board | `plugin/open-issue.ts` |
 | `self-review` | The author's pass over the diff, for the classes of defect review keeps finding | none |
 | `open-pr` | Takes a branch to a pull request a human can merge, through its reviews | `plugin/sourcery.ts` |
-| `new-project` | Sets a new project's repository, board, labels and rules up on GitHub, and walks the steps only a browser can do | `plugin/new-project.ts` |
+| `new-project` | Sets a new project's repository, board, labels and rules up on GitHub, opens its first pull request with the shared files, and walks the steps only a browser can do | `plugin/new-project.ts` |
 
 ## Step 1 — The marketplace and the plugin
 

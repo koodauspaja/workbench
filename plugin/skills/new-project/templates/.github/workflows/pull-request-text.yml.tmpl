@@ -1,0 +1,26 @@
+# What a pull request says about itself: workbench's shared workflow, at a
+# release, run again when the pull request is edited, since a rerun of an
+# earlier run would read the text it started with.
+
+name: Pull request text
+
+on:
+  pull_request:
+    branches: ["{{branch}}"]
+    types: [opened, synchronize, reopened, edited]
+
+# The most the shared workflow's jobs may ask for.
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+# A newer run of a pull request replaces the older one.
+concurrency:
+  group: pull-request-text-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  text:
+    name: Pull request text
+    uses: koodauspaja/workbench/.github/workflows/shared-pull-request-text.yml@{{ciCommit}} # ci--v{{ci}}
