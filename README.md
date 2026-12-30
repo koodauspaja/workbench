@@ -51,7 +51,8 @@ merges it. Every change that decides something writes a decision record in
 
 ## Documentation
 
-- How we work, in full: [`CLAUDE.md`](CLAUDE.md)
+- How we work, in full: [`CLAUDE.md`](CLAUDE.md), and the rules every project
+  shares, which it pulls in: [`presets/shared-rules.md`](presets/shared-rules.md)
 - What exists now, and how it is set: [`docs/infrastructure.md`](docs/infrastructure.md)
 - Standing the infrastructure up from zero: [`docs/setup/README.md`](docs/setup/README.md)
 - Why things are the way they are: [`decisions/`](decisions/)

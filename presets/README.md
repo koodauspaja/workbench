@@ -22,10 +22,11 @@ the project:
 @node_modules/@koodauspaja/presets/shared-rules.md
 ```
 
-The rules load only once `npm install` has run, and Claude Code skips a file
-it cannot find without saying so: on a fresh clone, install before starting
-it, and `/memory` lists the file pulled in. A rule changed in workbench reaches the project with the next
-version of the package.
+Claude Code skips a file it cannot find without saying so, so the rules load
+only once a version of the package that holds `shared-rules.md` is installed:
+update the package before adding the line, install before starting Claude
+Code on a fresh clone, and check that `/memory` lists the file. A rule changed
+in workbench reaches the project with the next version of the package.
 
 The Renovate preset is read from workbench's repository at a release tag, not
 from this package, and Renovate proposes the next tag as it proposes the next

@@ -46,9 +46,10 @@ Open a pull request from any branch. Its description starts with `Closes #`.
 ## Step 3 — Claude Code reads the rules
 
 Start Claude Code at the repository root and run `/memory`. The list includes
-the project's `CLAUDE.md` and `presets/shared-rules.md`, which it pulls in.
-Another project pulls
-the same rules in from `@koodauspaja/presets`, as its README says.
+the project's `CLAUDE.md` and `presets/shared-rules.md`, which it pulls in
+from the repository itself, so nothing needs installing first. Another project
+pulls the same rules in from `@koodauspaja/presets`, once installed, as its
+README says.
 
 ## Step 4 — Describe what exists
 
