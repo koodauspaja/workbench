@@ -46,7 +46,27 @@ const versionIn = (path: string) =>
 
 describe("missingFiles", () => {
   it("answers every shared file a repository lacks, and the lockfile only with package.json", () => {
-    expect(missingFiles(["README.md"])).toEqual(ALL);
+    expect(missingFiles(["README.md"])).toEqual([
+      ".github/ISSUE_TEMPLATE/chore.md",
+      ".github/ISSUE_TEMPLATE/config.yml",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+      ".sourcery.yaml",
+      ".gitignore",
+      ".nvmrc",
+      ".npmrc",
+      ".github/ISSUE_TEMPLATE/feature.md",
+      ".github/ISSUE_TEMPLATE/bug.md",
+      "CLAUDE.md",
+      "biome.json",
+      "tsconfig.json",
+      "vitest.config.ts",
+      "renovate.json",
+      "sonar-project.properties",
+      ".github/workflows/ci.yml",
+      ".github/workflows/pull-request-text.yml",
+      "package.json",
+      "package-lock.json",
+    ]);
     expect(missingFiles([...ALL])).toEqual([]);
     expect(missingFiles(["package.json", ".nvmrc"])).not.toContain("package-lock.json");
     expect(missingFiles(["package.json", ".nvmrc"])).not.toContain(".nvmrc");
@@ -180,7 +200,7 @@ describe("files", () => {
     expect(content("CLAUDE.md")).toContain("@node_modules/@koodauspaja/presets/shared-rules.md");
     expect(content("package-lock.json")).toBe('{ "lockfileVersion": 3 }\n');
     expect(content(".npmrc")).toBe(readFileSync(join(root, ".npmrc"), "utf8"));
-    expect(content(".github/workflows/pull-request-text.yml")).toContain("branches: [trunk]");
+    expect(content(".github/workflows/pull-request-text.yml")).toContain('branches: ["trunk"]');
     const node = Number(readFileSync(join(root, ".nvmrc"), "utf8").trim());
     expect(JSON.parse(content("renovate.json") as string).packageRules[0].allowedVersions).toBe(
       `<${node + 1}`

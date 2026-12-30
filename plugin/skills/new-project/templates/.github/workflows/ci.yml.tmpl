@@ -5,9 +5,9 @@ name: CI
 
 on:
   push:
-    branches: [{{branch}}]
+    branches: ["{{branch}}"]
   pull_request:
-    branches: [{{branch}}]
+    branches: ["{{branch}}"]
     types: [opened, synchronize, reopened]
 
 # The most the shared workflow's jobs may ask for.
