@@ -8,7 +8,7 @@ with the clone.
 
 | What | Where |
 |---|---|
-| The rules and the workflow | `CLAUDE.md` |
+| The rules and the workflow | `CLAUDE.md`, which pulls in the rules every project shares from `presets/shared-rules.md` |
 | The issue templates: feature, chore and bug | `.github/ISSUE_TEMPLATE/` |
 | The pull request template | `.github/PULL_REQUEST_TEMPLATE.md` |
 | How the repository and board are set now | `docs/infrastructure.md` |
@@ -46,7 +46,10 @@ Open a pull request from any branch. Its description starts with `Closes #`.
 ## Step 3 — Claude Code reads the rules
 
 Start Claude Code at the repository root and run `/memory`. The list includes
-the project's `CLAUDE.md`.
+the project's `CLAUDE.md` and `presets/shared-rules.md`, which it pulls in
+from the repository itself, so nothing needs installing first. Another project
+pulls the same rules in from `@koodauspaja/presets`, once installed, as its
+README says.
 
 ## Step 4 — Describe what exists
 
@@ -64,7 +67,8 @@ setting changes this file too.
 - [ ] `config.yml` on `main` has `blank_issues_enabled: false`; the only blank
       issue offered is the one marked "Maintainers only"
 - [ ] A new pull request opens with the template
-- [ ] `/memory` in Claude Code lists the project's `CLAUDE.md`
+- [ ] `/memory` in Claude Code lists the project's `CLAUDE.md` and the shared
+      rules it pulls in
 - [ ] `docs/infrastructure.md` matches your repository and board
 
 ## Next
