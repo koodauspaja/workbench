@@ -124,6 +124,11 @@ describe("issueBody", () => {
   });
 });
 
+/**
+ * The repository every test sets up.
+ *
+ * decisions/074-new-project-files.md
+ */
 const REPO = "example/project";
 
 /**
@@ -263,9 +268,10 @@ describe("files", () => {
     expect(output.outs).toEqual([
       `Files: https://github.com/${REPO}/pull/4 adds them already; merge it once its checks pass`,
     ]);
-    expect(calls.find((call) => call[0] === "pr" && call[1] === "list")).toContain(
-      "chore/3-way-of-working"
-    );
+    const listed = calls.find((call) => call[0] === "pr" && call[1] === "list");
+    expect(listed).toContain("chore/3-way-of-working");
+    // A fork's pull request by the same branch name is not the setup's.
+    expect(listed?.join(" ")).toContain("select(.isCrossRepository | not)");
     expect(calls.some((call) => call.includes("create"))).toBe(false);
   });
 

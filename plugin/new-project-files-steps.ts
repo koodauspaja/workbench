@@ -47,7 +47,7 @@ export const defaultFilesDeps: FilesDeps = {
 };
 
 /**
- * Where the shared CI is released from, and the files the plugin reads.
+ * Where the shared CI is released from.
  *
  * decisions/074-new-project-files.md
  */
@@ -60,6 +60,12 @@ const WORKBENCH = "koodauspaja/workbench";
  */
 export const WORKFLOW_SCOPE =
   "writing the workflow files needs gh's workflow scope: run gh auth refresh -s workflow, then run this again";
+
+/**
+ * Where the plugin keeps the templates, in the new-project skill's folder.
+ *
+ * decisions/074-new-project-files.md
+ */
 const TEMPLATES = "plugin/skills/new-project/templates";
 
 /**
@@ -93,7 +99,9 @@ export function files(gh: Gh, output: Output, repo: string, deps: FilesDeps): vo
   const issue = setupIssue(gh, output, repo, missing);
   const branch = `chore/${issue}-way-of-working`;
   const list = ["pr", "list", "--repo", repo, "--head", branch, "--state", "open"];
-  const open = ghText(gh, [...list, "--json", "url", "--jq", '.[0].url // ""']).trim();
+  // Only one from the repository itself: a fork's could take the same branch name.
+  const own = '[.[] | select(.isCrossRepository | not)][0].url // ""';
+  const open = ghText(gh, [...list, "--json", "url,isCrossRepository", "--jq", own]).trim();
   if (open !== "") {
     output.out(`Files: ${open} adds them already; merge it once its checks pass`);
     return;
