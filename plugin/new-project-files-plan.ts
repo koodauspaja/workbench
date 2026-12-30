@@ -12,14 +12,13 @@
  * decisions/074-new-project-files.md
  */
 export const COPIED = [
-  ".github/ISSUE_TEMPLATE/feature.md",
   ".github/ISSUE_TEMPLATE/chore.md",
-  ".github/ISSUE_TEMPLATE/bug.md",
   ".github/ISSUE_TEMPLATE/config.yml",
   ".github/PULL_REQUEST_TEMPLATE.md",
   ".sourcery.yaml",
   ".gitignore",
   ".nvmrc",
+  ".npmrc",
 ] as const;
 
 /**
@@ -28,6 +27,8 @@ export const COPIED = [
  * decisions/074-new-project-files.md
  */
 export const TEMPLATED = [
+  ".github/ISSUE_TEMPLATE/feature.md",
+  ".github/ISSUE_TEMPLATE/bug.md",
   "CLAUDE.md",
   "biome.json",
   "tsconfig.json",

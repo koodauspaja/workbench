@@ -68,13 +68,15 @@ const TEMPLATES = "plugin/skills/new-project/templates";
  * decisions/074-new-project-files.md
  */
 export function files(gh: Gh, output: Output, repo: string, deps: FilesDeps): void {
-  const head = ghText(gh, [
-    "api",
-    `repos/${repo}/commits/HEAD`,
-    "--jq",
-    '.sha + " " + .commit.tree.sha',
-  ]);
-  const [commit, tree] = head.trim().split(" ") as [string, string];
+  const read = gh(["api", `repos/${repo}/commits/HEAD`, "--jq", '.sha + " " + .commit.tree.sha']);
+  // A repository made empty in the browser has no default branch to branch from.
+  if (!read.ok && read.stderr.includes("Git Repository is empty")) {
+    throw new Error(
+      "the repository has no commit yet; add one, such as a README, and run this again"
+    );
+  }
+  if (!read.ok) throw new Error(`gh api failed: ${read.stderr.trim()}`);
+  const [commit, tree] = read.stdout.trim().split(" ") as [string, string];
   const paths = ghText(gh, [
     "api",
     `repos/${repo}/git/trees/${commit}?recursive=1`,
@@ -119,7 +121,14 @@ export function files(gh: Gh, output: Output, repo: string, deps: FilesDeps): vo
   }
   const message = `chore: set up the way of working\n\nCloses #${issue}`;
   const added = post("git/commits", { message, tree: made.sha, parents: [commit] });
-  post("git/refs", { ref: `refs/heads/${branch}`, sha: added.sha });
+  // A branch a stopped run left, with no pull request, is the wizard's own to move.
+  const left = gh(["api", `repos/${repo}/git/ref/heads/${branch}`]).ok;
+  if (left) {
+    const path = `repos/${repo}/git/refs/heads/${branch}`;
+    ghText(gh, ["api", path, "-X", "PATCH", "-f", `sha=${added.sha}`, "-F", "force=true"]);
+  } else {
+    post("git/refs", { ref: `refs/heads/${branch}`, sha: added.sha });
+  }
   const title = "chore: set up the way of working";
   const body = `Closes #${issue}\n\nThe shared files the repository did not have, written by the new-project wizard.\n`;
   const url = ghText(gh, [
@@ -144,6 +153,7 @@ export function files(gh: Gh, output: Output, repo: string, deps: FilesDeps): vo
  * decisions/074-new-project-files.md
  */
 function setupIssue(gh: Gh, output: Output, repo: string, missing: string[]): number {
+  // Listed, not searched: GitHub's search lags behind an issue opened moments ago.
   const search = [
     "issue",
     "list",
@@ -151,8 +161,10 @@ function setupIssue(gh: Gh, output: Output, repo: string, missing: string[]): nu
     repo,
     "--state",
     "open",
-    "--search",
-    `in:title "${SETUP_TITLE}"`,
+    "--label",
+    "chore",
+    "--limit",
+    "200",
   ];
   const found = JSON.parse(ghText(gh, [...search, "--json", "number,title"])) as {
     number: number;
@@ -188,7 +200,15 @@ function contents(gh: Gh, repo: string, missing: string[], deps: FilesDeps): [st
     "--jq",
     ".sha",
   ]).trim();
-  const values = { owner, name, ci, ciCommit, presets: version("presets/package.json") };
+  const node = Number(read(".nvmrc").trim());
+  const values = {
+    owner,
+    name,
+    ci,
+    ciCommit,
+    presets: version("presets/package.json"),
+    nodeNext: String(node + 1),
+  };
   const manifest = packageJson(name, JSON.parse(read("package.json")) as Workbench, {
     presets: values.presets,
     checks: version("checks/package.json"),

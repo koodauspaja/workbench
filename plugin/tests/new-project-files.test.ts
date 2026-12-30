@@ -178,6 +178,12 @@ describe("files", () => {
     expect(content("sonar-project.properties")).toContain("sonar.projectKey=example_project");
     expect(content("CLAUDE.md")).toContain("@node_modules/@koodauspaja/presets/shared-rules.md");
     expect(content("package-lock.json")).toBe('{ "lockfileVersion": 3 }\n');
+    expect(content(".npmrc")).toBe(readFileSync(join(root, ".npmrc"), "utf8"));
+    const node = Number(readFileSync(join(root, ".nvmrc"), "utf8").trim());
+    expect(JSON.parse(content("renovate.json") as string).packageRules[0].allowedVersions).toBe(
+      `<${node + 1}`
+    );
+    expect(content(".github/ISSUE_TEMPLATE/feature.md")).not.toMatch(/skill|preset/);
     expect(JSON.parse(content("package.json") as string).name).toBe("project");
     for (const entry of tree.tree) expect(entry.content, entry.path).not.toMatch(/\{\{\w+\}\}/);
     expect(deps.args[0]).toEqual(
@@ -244,6 +250,32 @@ describe("files", () => {
     expect(() => run([[["git/trees", "-X POST"], refused], ...plain])).toThrow(
       /^gh api .* failed: gh: Not Found \(HTTP 404\)$/
     );
+  });
+
+  it("moves a setup branch a stopped run left without a pull request", () => {
+    const { calls } = run([[["git/ref/heads/chore/7-way-of-working"], ok("{}")], ...fresh()]);
+    const moved = calls.find(
+      (call) => call.includes("PATCH") && call.join(" ").includes("git/refs/heads")
+    );
+    expect(moved).toEqual(expect.arrayContaining(["sha=c2", "force=true"]));
+    expect(calls.some((call) => call.join(" ").includes("git/refs -X POST"))).toBe(false);
+  });
+
+  it("refuses a repository with no commit, saying what to do", () => {
+    const empty = failed("gh: Git Repository is empty. (HTTP 409)");
+    expect(() => run([[["commits/HEAD"], empty], ...fresh()])).toThrow(
+      "the repository has no commit yet; add one, such as a README, and run this again"
+    );
+    expect(() => run([[["commits/HEAD"], failed("gh: Bad credentials")], ...fresh()])).toThrow(
+      "gh api failed: gh: Bad credentials"
+    );
+  });
+
+  it("finds the setup issue by listing the open chore issues, not by search", () => {
+    const { calls } = run(fresh());
+    const listed = calls.find((call) => call[0] === "issue" && call[1] === "list");
+    expect(listed).toEqual(expect.arrayContaining(["--label", "chore"]));
+    expect(listed).not.toContain("--search");
   });
 
   it("stops when GitHub's CLI answers no issue's address", () => {
