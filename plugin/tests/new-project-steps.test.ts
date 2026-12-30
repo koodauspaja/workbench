@@ -30,8 +30,8 @@ const REPO = "example/project";
 const filesThere = (): Rule[] => [
   [["commits/HEAD"], ok("c1 t1\n")],
   [
-    ["git/trees/c1"],
-    ok(`${[...COPIED, ...TEMPLATED, "package.json", "package-lock.json"].join("\n")}\n`),
+    ["git/trees/t1"],
+    ok(JSON.stringify([...COPIED, ...TEMPLATED, "package.json", "package-lock.json"])),
   ],
 ];
 

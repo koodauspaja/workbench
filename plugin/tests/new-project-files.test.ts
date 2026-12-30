@@ -69,7 +69,7 @@ describe("packageJson", () => {
 
   it("runs verify on workbench's tools at its versions, and the presets and checks as released", () => {
     const made = JSON.parse(
-      packageJson("My-Project", workbench, { presets: "1.0.0", checks: "2.0.0" })
+      packageJson("_My-Project", workbench, { presets: "1.0.0", checks: "2.0.0" })
     );
     expect(made.name).toBe("my-project");
     expect(made.packageManager).toBe(workbench.packageManager);
@@ -114,7 +114,8 @@ const REPO = "example/project";
 const fresh = (paths = ["README.md"]): Rule[] => [
   [["commits/HEAD"], ok("c1 t1\n")],
   [["git/trees", "-X POST"], ok({ sha: "t2" })],
-  [["git/trees/c1"], ok(`${paths.join("\n")}\n`)],
+  [["git/trees/t1"], ok(JSON.stringify(paths))],
+  [["--jq", ".default_branch"], ok("trunk\n")],
   [["issue", "list"], ok("[]")],
   [["issue", "create"], ok(`https://github.com/${REPO}/issues/7\n`)],
   [["issues/7", "PATCH"], ok("{}")],
@@ -179,6 +180,7 @@ describe("files", () => {
     expect(content("CLAUDE.md")).toContain("@node_modules/@koodauspaja/presets/shared-rules.md");
     expect(content("package-lock.json")).toBe('{ "lockfileVersion": 3 }\n');
     expect(content(".npmrc")).toBe(readFileSync(join(root, ".npmrc"), "utf8"));
+    expect(content(".github/workflows/pull-request-text.yml")).toContain("branches: [trunk]");
     const node = Number(readFileSync(join(root, ".nvmrc"), "utf8").trim());
     expect(JSON.parse(content("renovate.json") as string).packageRules[0].allowedVersions).toBe(
       `<${node + 1}`

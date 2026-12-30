@@ -6,7 +6,7 @@ name: Pull request text
 
 on:
   pull_request:
-    branches: [main]
+    branches: [{{branch}}]
     types: [opened, synchronize, reopened, edited]
 
 # The most the shared workflow's jobs may ask for.

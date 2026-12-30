@@ -77,13 +77,14 @@ export function files(gh: Gh, output: Output, repo: string, deps: FilesDeps): vo
   }
   if (!read.ok) throw new Error(`gh api failed: ${read.stderr.trim()}`);
   const [commit, tree] = read.stdout.trim().split(" ") as [string, string];
-  const paths = ghText(gh, [
+  // As JSON, so a path with a line break in it reads as one path.
+  const listed = ghText(gh, [
     "api",
-    `repos/${repo}/git/trees/${commit}?recursive=1`,
+    `repos/${repo}/git/trees/${tree}?recursive=1`,
     "--jq",
-    ".tree[].path",
+    "[.tree[].path]",
   ]);
-  const missing = missingFiles(paths.split("\n"));
+  const missing = missingFiles(JSON.parse(listed) as string[]);
   if (missing.length === 0) {
     output.out("Files: the shared files exist already");
     return;
@@ -201,9 +202,11 @@ function contents(gh: Gh, repo: string, missing: string[], deps: FilesDeps): [st
     ".sha",
   ]).trim();
   const node = Number(read(".nvmrc").trim());
+  const branch = ghText(gh, ["api", `repos/${repo}`, "--jq", ".default_branch"]).trim();
   const values = {
     owner,
     name,
+    branch,
     ci,
     ciCommit,
     presets: version("presets/package.json"),

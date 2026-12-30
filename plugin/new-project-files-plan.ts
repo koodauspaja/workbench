@@ -113,7 +113,8 @@ export function packageJson(
     })
   );
   const manifest = {
-    name: name.toLowerCase(),
+    // npm refuses a name that is not lower case, or starts with a dot or an underscore.
+    name: name.toLowerCase().replace(/^[._]+/, ""),
     private: true,
     type: "module",
     engines: workbench.engines,
