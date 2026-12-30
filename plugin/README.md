@@ -11,7 +11,7 @@ a new project up to work this way.
 | `start-work` | Once a human has agreed and started the work, moves its card through `Ready` to `In Progress`, where you have a board, and makes its branch from the default branch |
 | `self-review` | The author's pass over the diff, for the kinds of defect review keeps finding, before anyone else reads it |
 | `open-pr` | Opens the pull request, takes it through the author's review and Sourcery's, and hands it to a human to merge; it never merges |
-| `new-project` | Makes a new repository and sets it up in this way of working: settings, labels, a board with its statuses, the branch ruleset, and the browser steps for Sourcery, SonarCloud and Renovate, each skippable |
+| `new-project` | Makes a new repository and sets it up in this way of working: settings, labels, a board with its statuses, the branch ruleset, the shared files as its first pull request, and the browser steps for Sourcery, SonarCloud and Renovate, each skippable |
 
 Each procedure is a tested command the skill runs, so it is done the same way
 every time.

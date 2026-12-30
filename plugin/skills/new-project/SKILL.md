@@ -20,8 +20,9 @@ skill does them in order.
    projects are: SonarCloud and GitHub's secret scanning and rulesets are
    free on a public repository, and some are not on a private one.
 2. **Check GitHub's CLI**: `gh auth status` lists the scopes; the command
-   needs `repo` and `project`. When one is missing, stop and ask the person
-   to run `gh auth refresh -s repo,project` themselves, since it opens a
+   needs `repo`, `project` and `workflow`, the last to write the workflow
+   files. When one is missing, stop and ask the person to run
+   `gh auth refresh -s repo,project,workflow` themselves, since it opens a
    browser.
 
 ## The command
@@ -43,6 +44,14 @@ lacks said; offer to add that in the board's settings. What the plan does not of
 repository, it says and goes on; any other failure stops it, saying why. Run
 it again after fixing the cause: nothing set already is set again. When a
 line says to run it again in a minute, wait that minute and run it again.
+
+Last, it opens the issue `Set up the way of working` and the repository's
+first pull request, adding the shared files the default branch lacks: the
+issue and pull request templates, a `CLAUDE.md` that pulls in the rules every
+project shares, Sourcery's settings, `package.json` with `npm run verify` and
+its lockfile, the Biome, TypeScript, Vitest, Renovate and SonarCloud settings,
+and the two workflows that call workbench's CI. A file the repository has is
+never touched. Run again while that pull request is open, it says so.
 
 Say what it printed, part by part.
 
@@ -68,9 +77,10 @@ nothing works around it.
    analysis **With GitHub Actions**, copying the token it shows; then
    **Administration** → **Analysis Method** → **Automatic Analysis** off.
    Store the token, which `gh` reads from a prompt:
-   `gh secret set SONAR_TOKEN --repo <owner/name>`.
-5. **Renovate**: once the repository has a `renovate.json` on `main`, since
-   Renovate reads it from there: <https://github.com/apps/renovate> →
+   `gh secret set SONAR_TOKEN --repo <owner/name>`. Then run the files' pull
+   request's checks again: its `CI / SonarCloud scan` needs the token.
+5. **Renovate**: once the files' pull request has merged, which puts
+   `renovate.json` on `main`, where Renovate reads it: <https://github.com/apps/renovate> →
    **Configure** (or **Install**) → the owner → **Repository access** → **Only
    select repositories** → add this one → **Save**.
 6. **The collaborator**: when someone works on it beside the person running
@@ -81,9 +91,12 @@ nothing works around it.
 ## Once the first pull request has run its checks
 
 The ruleset requires no checks until they have reported, since a required
-check that never reports blocks every merge. After the first pull request's
-checks and Sourcery's review have run, add them as required, as workbench's
-setup 007, Step 5, shows.
+check that never reports blocks every merge. After the files' pull request
+has run `CI / Lint, types and unit tests`, `CI / SonarCloud scan`,
+`Pull request text / Commit messages`, `Pull request text / Issue checkboxes`
+and Sourcery's review, add them as required, as workbench's setup 007, Step 5,
+shows. The person merges that pull request once they pass; never merge it for
+them unless they say to.
 
 ## At the end
 

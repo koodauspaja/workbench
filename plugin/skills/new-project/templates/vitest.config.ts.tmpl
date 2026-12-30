@@ -1,0 +1,22 @@
+/**
+ * Unit tests in tests/ as *.test.*, with coverage of src/ held at 100% on every
+ * metric; a source file counts even when no test imports it.
+ */
+
+import { defineConfig } from "vitest/config";
+
+const extensions = "{ts,tsx,mts,cts,js,mjs,cjs}";
+
+export default defineConfig({
+  test: {
+    include: [`tests/**/*.test.${extensions}`],
+    passWithNoTests: true,
+    coverage: {
+      provider: "v8",
+      // `lcov` for SonarCloud's analysis in CI.
+      reporter: ["text", "json", "lcov"],
+      include: [`src/**/*.${extensions}`],
+      thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
+    },
+  },
+});

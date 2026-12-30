@@ -1,14 +1,17 @@
 /**
  * Sets a new project up on GitHub as setups 001, 002 and 005 say: its
  * repository and settings, labels, ruleset, workflow variables and board, each
- * read first and changed only where it differs. GitHub's CLI is passed in.
+ * read first and changed only where it differs, then its shared files as its
+ * first pull request. GitHub's CLI is passed in.
  *
  * decisions/073-new-project-github.md
+ * decisions/074-new-project-files.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
 import { runGh } from "../shared/programs.ts";
 import { boardsOf, type Gh, ghJson, ghText, graphql, printable } from "./github.ts";
+import { defaultFilesDeps, type FilesDeps, files } from "./new-project-files-steps.ts";
 import {
   hasDefaultStatuses,
   hasDefaultViews,
@@ -377,11 +380,19 @@ function forkApproval(gh: Gh, output: Output, repo: string, visibility: string):
 }
 
 /**
- * Sets `repo` up, step by step, in the order the setup steps take.
+ * Sets `repo` up, step by step, in the order the setup steps take, its files
+ * last.
  *
  * decisions/073-new-project-github.md
+ * decisions/074-new-project-files.md
  */
-export function newProject(gh: Gh, output: Output, repo: string, asked: string): void {
+export function newProject(
+  gh: Gh,
+  output: Output,
+  repo: string,
+  asked: string,
+  deps: FilesDeps = defaultFilesDeps
+): void {
   const visibility = repository(gh, output, repo, asked);
   settings(gh, output, repo);
   secretScanning(gh, output, repo);
@@ -393,14 +404,22 @@ export function newProject(gh: Gh, output: Output, repo: string, asked: string):
   // Last, so that a board that fails leaves no protection of the repository undone.
   const made = board(gh, output, repo);
   if (made !== null) columns(gh, output, made, visibility);
+  // The files' pull request runs the checks the steps above set up.
+  files(gh, output, repo, deps);
 }
 
 /**
  * The command: arguments in, an exit code out.
  *
  * decisions/073-new-project-github.md
+ * decisions/074-new-project-files.md
  */
-export function runCommand(argv: readonly string[], gh: Gh, output: Output): number {
+export function runCommand(
+  argv: readonly string[],
+  gh: Gh,
+  output: Output,
+  deps: FilesDeps = defaultFilesDeps
+): number {
   const [repo = "", visibility = "", ...rest] = argv.slice(2);
   const named = /^[\w.-]+\/[\w.-]+$/.test(repo);
   if (!named || !["public", "private"].includes(visibility) || rest.length > 0) {
@@ -408,7 +427,7 @@ export function runCommand(argv: readonly string[], gh: Gh, output: Output): num
     return 1;
   }
   try {
-    newProject(gh, output, repo, visibility);
+    newProject(gh, output, repo, visibility, deps);
     return 0;
   } catch (error) {
     output.err(`Could not set up ${repo}: ${printable((error as Error).message)}`);
