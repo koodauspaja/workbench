@@ -89,8 +89,9 @@ at a time, so a change made on GitHub between a command reading something and
 writing it, or a second run of the same command at once, is not a finding
 (`decisions/078-review-rule-races.md`). Without the sentence, Sourcery raised
 such races round after round, each answered as a limit accepted when the work
-was agreed. A command that changes or overwrites what it was not asked to is
-still reported.
+was agreed. A command that changes or overwrites what it was not asked to, and
+a risk a fork's pull request brings, are still reported, and the rule's text
+says so beside the exclusion.
 
 **`**` is plain.** Whether it matches names that start with a dot, such as
 `.github/` or a `.env`, is not established; it has not been seen to miss one. Secrets in any file are also checked by GitHub's secret
