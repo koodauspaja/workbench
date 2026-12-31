@@ -161,6 +161,9 @@ jobs:
         env:
           CHECKS: ${{ inputs.checks }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+          # The branch a push analysed; a tag names none, so its push gates the default branch.
+          # decisions/087-sonar-gate-branch.md
+          BRANCH: ${{ github.ref_type == 'branch' && github.ref_name || github.event.repository.default_branch }}
         run: |
           gate() {
             if [ "$CHECKS" = source ]; then
@@ -169,11 +172,8 @@ jobs:
               npx --no-install koodauspaja-sonar-gate "$@"
             fi
           }
-          # A push gates the pushed branch. On main this is the call an older
-          # @koodauspaja/checks always took; another branch needs the checks
-          # released with this CI, which Renovate brings beside it.
           if [ -n "$PULL_REQUEST" ]; then
             gate "$PULL_REQUEST"
           else
-            gate "$GITHUB_REF_NAME" "$GITHUB_SHA"
+            gate "$BRANCH" "$GITHUB_SHA"
           fi
