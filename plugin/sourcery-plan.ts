@@ -127,10 +127,10 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 }
 
 /**
- * Whether a changed file is documentation: Markdown outside any test folder,
- * whatever its common name, other than a skill, whose text is what a plugin
- * does, and the rules that decide what may merge: `CLAUDE.md`, a file named for
- * rules, and anything under `.github/`.
+ * Whether a changed file is documentation: a `README` or `CHANGELOG`, or
+ * Markdown under `docs/` or `decisions/`, outside any test folder. Any other
+ * Markdown, a skill, `CLAUDE.md`, an agent's or a review's instructions among
+ * them, says what a tool does or what may merge, so it counts as code.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
@@ -138,8 +138,8 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
  */
 export function isDocumentation(path: string): boolean {
   const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
-  const rules = /(?:^|\/)(?:SKILL\.md|CLAUDE\.md|[^/]*rules[^/]*)$|(?:^|\/)\.github\//i;
-  return /\.md$/i.test(path) && !tests.test(path) && !rules.test(path);
+  const text = /(?:^|\/)(?:README|CHANGELOG)[^/]*\.md$|(?:^|\/)(?:docs|decisions)\/[^]*\.md$/i;
+  return text.test(path) && !tests.test(path);
 }
 
 /**
@@ -157,18 +157,23 @@ export type Risk = "low" | "high";
 const RATING = /^Risk: (low|high) for ([0-9a-f]{40})\b/gm;
 
 /**
- * Each commit's rating in the comments of `author`, the pull request's, in the
- * order they were written; a later rating of a commit stands. Nobody else's
- * counts, so a comment cannot rate another's commit low.
+ * Each commit's rating in the comments of `author`, the pull request's, where
+ * they can write to the repository, in the order they were written; a later
+ * rating of a commit stands. Nobody else's counts, and neither does an outside
+ * author's own, so no one without write access can rate a commit low.
  *
  * decisions/068-risk-rated-commits.md
  */
 export function ratingsFrom(
-  comments: readonly { author: string; body: string }[],
+  comments: readonly { author: string; association: string; body: string }[],
   author: string
 ): Record<string, Risk> {
+  const trusted = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
   const ratings: Record<string, Risk> = {};
-  for (const comment of comments.filter((each) => each.author === author)) {
+  const counted = comments.filter(
+    (each) => each.author === author && trusted.has(each.association)
+  );
+  for (const comment of counted) {
     for (const [, risk, commit] of comment.body.matchAll(RATING)) {
       ratings[commit as string] = risk as Risk;
     }

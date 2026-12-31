@@ -49,10 +49,12 @@ this skill, they hold.
 
    It passes only with a full review of the head, or, since a full review
    the head is ahead of, over nothing but documentation or over commits all
-   rated low, a quick check or no review with a successful check; a skill's
-   `SKILL.md`, `CLAUDE.md`, a file named for rules and anything under
-   `.github/` count as code, since they decide what a plugin does or what may
-   merge; and with none of Sourcery's threads left unanswered; an unresolved thread with
+   rated low, a quick check or no review with a successful check.
+   Documentation is a `README` or `CHANGELOG`, or Markdown under `docs/` or
+   `decisions/`; any other Markdown, a skill's `SKILL.md`, `CLAUDE.md` or an
+   agent's instructions among them, counts as code, since it says what a tool
+   does or what may merge. And it passes only with none of Sourcery's threads
+   left unanswered; an unresolved thread with
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green
    check is not a review: what the verdict reads is the review's body. Where
@@ -83,8 +85,10 @@ this skill, they hold.
    | A test that weakens no test | A big change to what a page shows |
    | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
 
-   In doubt, it is high, and a commit holding both is high. Only the pull
-   request's author's ratings count, and a later rating of a commit stands.
+   In doubt, it is high, and a commit holding both is high. Only ratings by
+   the pull request's author, where they can write to the repository, count,
+   so an outside contributor cannot rate their own commits low; a later
+   rating of a commit stands.
 6. **When the verdict asks for a full review**, because a commit since the
    last one is rated high, not rated, or a rebase came after it, ask for one
    with `@sourcery-ai review` alone in a comment, once every thread is

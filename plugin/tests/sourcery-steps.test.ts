@@ -113,15 +113,32 @@ describe("commits rated by their author", () => {
   const one = "c".repeat(40);
   const two = "d".repeat(40);
 
-  it("reads the author's ratings alone, a later one of a commit standing", () => {
+  it("reads the author's ratings alone, where they can write, a later one of a commit standing", () => {
+    const member = "MEMBER";
     const comments = [
-      { author: "author", body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test` },
-      { author: "someone", body: `Risk: low for ${one}: says so` },
-      { author: "author", body: `Risk: low for ${one}: the logic was reverted` },
-      { author: "author", body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}` },
+      {
+        author: "author",
+        association: member,
+        body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test`,
+      },
+      { author: "someone", association: member, body: `Risk: low for ${one}: says so` },
+      {
+        author: "author",
+        association: "OWNER",
+        body: `Risk: low for ${one}: the logic was reverted`,
+      },
+      {
+        author: "author",
+        association: member,
+        body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}`,
+      },
     ];
     expect(ratingsFrom(comments, "author")).toEqual({ [one]: "low", [two]: "low" });
     expect(ratingsFrom(comments, "someone")).toEqual({ [one]: "low" });
+    const outsider = [
+      { author: "fork", association: "CONTRIBUTOR", body: `Risk: low for ${one}: typo` },
+    ];
+    expect(ratingsFrom(outsider, "fork")).toEqual({});
   });
 
   it("passes the quick check over code only when every commit since is rated low", () => {
@@ -142,16 +159,29 @@ describe("commits rated by their author", () => {
     );
   });
 
-  it("counts the rules that decide what may merge as code, whatever their file type", () => {
-    for (const path of [
+  it("counts only READMEs, changelogs and docs as documentation, any other Markdown as code", () => {
+    const code = [
       "CLAUDE.md",
+      "CLAUDE.local.md",
+      "AGENTS.md",
+      "REVIEW.md",
       "REVIEW_RULES.md",
       "presets/shared-rules.md",
       ".github/PULL_REQUEST_TEMPLATE.md",
+      ".claude/agents/reviewer.md",
+      "plugin/skills/open-pr/SKILL.md",
+      "tests/docs/a.md",
+    ];
+    for (const path of code) expect(isDocumentation(path), path).toBe(false);
+    for (const path of [
+      "README.md",
+      "ci/README.md",
+      "CHANGELOG.md",
+      "docs/setup/007.md",
+      "decisions/068-a.md",
     ]) {
-      expect(isDocumentation(path), path).toBe(false);
+      expect(isDocumentation(path), path).toBe(true);
     }
-    expect(isDocumentation("docs/setup/README.md")).toBe(true);
   });
 });
 
@@ -404,7 +434,8 @@ describe("runCommand", () => {
       apiReview(BEFORE, FULL),
       apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
     ];
-    const comment = (login: string, body: string) => JSON.stringify({ user: { login }, body });
+    const comment = (login: string, body: string) =>
+      JSON.stringify({ user: { login }, author_association: "MEMBER", body });
     const rules = [
       [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "src/a.ts" }] })],
       [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
@@ -414,7 +445,7 @@ describe("runCommand", () => {
           [
             comment("author", `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`),
             comment("someone", `Risk: high for ${two}: says so`),
-            JSON.stringify({ user: null, body: null }),
+            JSON.stringify({ user: null, author_association: "NONE", body: null }),
           ].join("\n")
         ),
       ],

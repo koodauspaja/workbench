@@ -157,9 +157,17 @@ function rated(
 ): { commits: string[]; ratings: Record<string, Risk> } {
   const commits = lines(gh, `${base}/compare/${range}`, ".commits[].sha | tojson") as string[];
   const author = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".user.login"]).trim();
-  type ApiComment = { user: { login: string } | null; body: string | null };
+  type ApiComment = {
+    user: { login: string } | null;
+    author_association: string;
+    body: string | null;
+  };
   const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[]).map(
-    (row) => ({ author: row.user?.login ?? "", body: row.body ?? "" })
+    (row) => ({
+      author: row.user?.login ?? "",
+      association: row.author_association,
+      body: row.body ?? "",
+    })
   );
   return { commits: commits.map(commitId), ratings: ratingsFrom(comments, author) };
 }
