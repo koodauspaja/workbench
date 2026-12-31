@@ -216,15 +216,16 @@ export function duplicatedLines(answer: unknown, scope: SonarScope): number {
 }
 
 /**
- * The commit SonarCloud's latest analysis of `main` was of.
+ * The commit SonarCloud's latest analysis of a branch was of.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function analysedRevision(answer: unknown): string {
   const analyses = (answer as { analyses?: unknown } | null)?.analyses;
   const revision = Array.isArray(analyses) ? (analyses[0] as Row | undefined)?.revision : undefined;
   if (typeof revision !== "string" || !COMMIT.test(revision)) {
-    throw new TypeError("SonarCloud names no analysed commit of main");
+    throw new TypeError("SonarCloud names no analysed commit of the branch");
   }
   return revision;
 }
@@ -252,7 +253,7 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   let passed = true;
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
-    lines.push(anotherCommit(String(report.analysed), scope.revision));
+    lines.push(anotherCommit(scope.branch, String(report.analysed), scope.revision));
   }
   for (const [name, findings] of [
     ["Issues", report.issues],
@@ -270,15 +271,16 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
 }
 
 /**
- * What to say when main's latest analysis is of another commit: which came
+ * What to say when a branch's latest analysis is of another commit: which came
  * first decides whether this run can be left or must be run again, and git
  * tells it.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
-function anotherCommit(analysed: string, judged: string): string {
+function anotherCommit(branch: string, analysed: string, judged: string): string {
   const check = `git merge-base --is-ancestor ${judged} ${analysed}`;
-  return `  Its latest analysis is of ${analysed.slice(0, 7)}, not ${judged.slice(0, 7)}. After a fetch, \`${check}\` tells which came first: exit 0, a later push's gate judges main and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`;
+  return `  Its latest analysis is of ${analysed.slice(0, 7)}, not ${judged.slice(0, 7)}. After a fetch, \`${check}\` tells which came first: exit 0, a later push's gate judges ${branch} and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`;
 }
 
 /**

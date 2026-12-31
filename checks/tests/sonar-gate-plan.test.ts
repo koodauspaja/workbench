@@ -246,6 +246,13 @@ describe("verdict", () => {
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
     ).toBe(true);
   });
+
+  it("names the branch it judges, not main, when that branch's analysis is of another commit", () => {
+    const report = { issues: none, hotspots: none, duplicated: 0, analysed: "b".repeat(40) };
+    const judged = verdict({ branch: "trunk", revision: commit }, report);
+    expect(judged.lines[0]).toBe("SonarCloud, trunk at aaaaaaa:");
+    expect(judged.lines[1]).toContain("a later push's gate judges trunk");
+  });
 });
 
 describe("scopeFromArguments", () => {
