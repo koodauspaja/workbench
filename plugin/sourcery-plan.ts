@@ -4,6 +4,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 
 /**
@@ -127,27 +128,69 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 
 /**
  * Whether a changed file is documentation: Markdown outside any test folder,
- * whatever its common name, other than a skill, whose text is what a plugin does.
+ * whatever its common name, other than a skill, whose text is what a plugin
+ * does, and the rules that decide what may merge: `CLAUDE.md`, a file named for
+ * rules, and anything under `.github/`.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 export function isDocumentation(path: string): boolean {
   const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
-  return /\.md$/i.test(path) && !tests.test(path) && !/(?:^|\/)SKILL\.md$/.test(path);
+  const rules = /(?:^|\/)(?:SKILL\.md|CLAUDE\.md|[^/]*rules[^/]*)$|(?:^|\/)\.github\//i;
+  return /\.md$/i.test(path) && !tests.test(path) && !rules.test(path);
+}
+
+/**
+ * A commit's risk, as the author rates it after the first full review.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+export type Risk = "low" | "high";
+
+/**
+ * A rating as it stands on its own line of a comment.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+const RATING = /^Risk: (low|high) for ([0-9a-f]{40})\b/gm;
+
+/**
+ * Each commit's rating in the comments of `author`, the pull request's, in the
+ * order they were written; a later rating of a commit stands. Nobody else's
+ * counts, so a comment cannot rate another's commit low.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+export function ratingsFrom(
+  comments: readonly { author: string; body: string }[],
+  author: string
+): Record<string, Risk> {
+  const ratings: Record<string, Risk> = {};
+  for (const comment of comments.filter((each) => each.author === author)) {
+    for (const [, risk, commit] of comment.body.matchAll(RATING)) {
+      ratings[commit as string] = risk as Risk;
+    }
+  }
+  return ratings;
 }
 
 /**
  * What changed since the last full review: whether the head is ahead of it,
- * whether GitHub listed every file, and the files.
+ * whether GitHub listed every file, the files, and, when not all documentation,
+ * the commits and their author's ratings.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 export interface Since {
   commit: string;
   ahead: boolean;
   complete: boolean;
   paths: string[];
+  commits?: string[];
+  ratings?: Record<string, Risk>;
 }
 
 /**
@@ -169,10 +212,11 @@ export interface Judged {
 
 /**
  * Whether the review is enough. The quick check, or silence beside a green
- * check-run, stands in for a full review only over documentation alone since
- * one the head is ahead of.
+ * check-run, stands in for a full review only over documentation alone, or
+ * commits all rated low, since one the head is ahead of.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 export function enough(judged: Judged): boolean {
   if (judged.unanswered > 0) return false;
@@ -180,13 +224,18 @@ export function enough(judged: Judged): boolean {
   if (judged.kind === "budget" || judged.kind === "skip") return false;
   if (judged.kind === "nothing" && (judged.check !== "success" || judged.dismissed)) return false;
   const since = judged.since;
-  return since?.ahead === true && since.complete && since.paths.every(isDocumentation);
+  if (since?.ahead !== true || !since.complete) return false;
+  if (since.paths.every(isDocumentation)) return true;
+  const { commits = [], ratings = {} } = since;
+  return commits.length > 0 && commits.every((commit) => ratings[commit] === "low");
 }
 
 /**
- * What changed since the last full review, as lines a person reads.
+ * What changed since the last full review, and each commit's rating, as lines
+ * a person reads.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 function changedLines(judged: Judged): string[] {
   const { since } = judged;
@@ -198,6 +247,10 @@ function changedLines(judged: Judged): string[] {
   return [
     `Changed since the full review of ${since.commit.slice(0, 7)}${rebased}${more}:`,
     ...since.paths.map((path) => `  ${isDocumentation(path) ? "documentation" : "code"}: ${path}`),
+    ...(since.commits === undefined ? [] : ["Commits since, as their author rated them:"]),
+    ...(since.commits ?? []).map(
+      (commit) => `  ${since.ratings?.[commit] ?? "not rated"}: ${commit.slice(0, 7)}`
+    ),
   ];
 }
 
@@ -224,7 +277,7 @@ export function verdict(judged: Judged): { passed: boolean; lines: string[] } {
         : []),
       passed
         ? "Enough to hand off."
-        : "Not enough to hand off: it needs a full review, every thread answered.",
+        : "Not enough to hand off: it needs a full review, or every commit since one rated low, and every thread answered.",
     ],
   };
 }

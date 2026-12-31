@@ -6,6 +6,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/068-risk-rated-commits.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -15,9 +16,12 @@ import {
   COMPARISON_FILE_LIMIT,
   dismissedFull,
   headReview,
+  isDocumentation,
   type Judged,
   lastFullReview,
   type Review,
+  type Risk,
+  ratingsFrom,
   type Since,
   SOURCERY_APP,
   SOURCERY_LOGIN,
@@ -76,6 +80,7 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 export function judge(gh: Gh, repository: string, pull: number): Judged {
   const base = `repos/${repository}`;
@@ -118,6 +123,9 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
         .flatMap((file) => [file.previous_filename ?? [], file.filename].flat())
         .map(printable),
     };
+    if (since.ahead && since.complete && !since.paths.every(isDocumentation)) {
+      Object.assign(since, rated(gh, base, pull, `${commitId(reviewed)}...${head}`));
+    }
   }
   const unanswered = unansweredThreads(gh, repository, pull);
   // A push while the verdict was read would have it judge a head no longer there.
@@ -133,6 +141,27 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
     since,
     unanswered,
   };
+}
+
+/**
+ * The commits of `range` and their ratings in the pull request author's
+ * comments, read only when more than documentation changed.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+function rated(
+  gh: Gh,
+  base: string,
+  pull: number,
+  range: string
+): { commits: string[]; ratings: Record<string, Risk> } {
+  const commits = lines(gh, `${base}/compare/${range}`, ".commits[].sha | tojson") as string[];
+  const author = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".user.login"]).trim();
+  type ApiComment = { user: { login: string } | null; body: string | null };
+  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[]).map(
+    (row) => ({ author: row.user?.login ?? "", body: row.body ?? "" })
+  );
+  return { commits: commits.map(commitId), ratings: ratingsFrom(comments, author) };
 }
 
 /**

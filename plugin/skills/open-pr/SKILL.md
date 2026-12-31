@@ -47,11 +47,12 @@ this skill, they hold.
    node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" <pull request>
    ```
 
-   It passes only with a full review of the head, or, over nothing but
-   documentation since a full review the head is ahead of, a quick check or
-   no review with a successful check; a skill's `SKILL.md` is what a plugin
-   does, so it counts as code; and
-   with none of Sourcery's threads left unanswered; an unresolved thread with
+   It passes only with a full review of the head, or, since a full review
+   the head is ahead of, over nothing but documentation or over commits all
+   rated low, a quick check or no review with a successful check; a skill's
+   `SKILL.md`, `CLAUDE.md`, a file named for rules and anything under
+   `.github/` count as code, since they decide what a plugin does or what may
+   merge; and with none of Sourcery's threads left unanswered; an unresolved thread with
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green
    check is not a review: what the verdict reads is the review's body. Where
@@ -67,11 +68,29 @@ this skill, they hold.
    `code-review` again, on what it changes.
 4. **At most three rounds.** When a third round still finds something, stop
    and ask the human how to go on.
-5. **Only Markdown changed since the last full review** is the one case where
-   Sourcery's quick check is enough; the verdict decides it. Anything else
-   needs a full review of the head: once every thread is answered, ask for
-   one with `@sourcery-ai review` alone in a comment, and read the verdict
-   again when it comes. A push gets only the quick check by itself.
+5. **Rate each commit pushed after the first full review**, in a comment on
+   the pull request, one line a commit, the full commit id, the level, and
+   why:
+
+   ```text
+   Risk: low for <full commit id>: a test for the empty case, weakening none
+   ```
+
+   | Low | High |
+   |---|---|
+   | Documentation, comments, formatting | Logic, anything that writes data |
+   | A rename that changes no behaviour | Access, secrets, a migration |
+   | A test that weakens no test | A big change to what a page shows |
+   | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
+
+   In doubt, it is high, and a commit holding both is high. Only the pull
+   request's author's ratings count, and a later rating of a commit stands.
+6. **When the verdict asks for a full review**, because a commit since the
+   last one is rated high, not rated, or a rebase came after it, ask for one
+   with `@sourcery-ai review` alone in a comment, once every thread is
+   answered, and read the verdict again when it comes. A push gets only the
+   quick check by itself; over documentation alone, or commits all rated low,
+   the verdict takes that.
 
 ## Keeping it current
 

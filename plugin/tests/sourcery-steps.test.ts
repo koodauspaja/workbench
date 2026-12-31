@@ -1,13 +1,22 @@
 /**
  * Whether Sourcery's review of a pull request's head is enough: its kinds of
  * review, documentation since a full review, a dismissed review, unanswered
- * threads, and the command around them, with GitHub's CLI stood in for.
+ * threads, commits rated by their author, and the command around them, with
+ * GitHub's CLI stood in for.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Judged, reviewKind, SOURCERY_LOGIN, verdict } from "../sourcery-plan.ts";
+import {
+  isDocumentation,
+  type Judged,
+  ratingsFrom,
+  reviewKind,
+  SOURCERY_LOGIN,
+  verdict,
+} from "../sourcery-plan.ts";
 import { runCommand, startCommand, USAGE } from "../sourcery-steps.ts";
 import { failed, fakeGh, ok, type Rule, recorder } from "./gh.ts";
 
@@ -95,8 +104,54 @@ describe("reviewKind and verdict", () => {
       "A full review of this head was dismissed, and does not count.",
       "No full review came before it.",
       "1 of Sourcery's threads are unanswered.",
-      "Not enough to hand off: it needs a full review, every thread answered.",
+      "Not enough to hand off: it needs a full review, or every commit since one rated low, and every thread answered.",
     ]);
+  });
+});
+
+describe("commits rated by their author", () => {
+  const one = "c".repeat(40);
+  const two = "d".repeat(40);
+
+  it("reads the author's ratings alone, a later one of a commit standing", () => {
+    const comments = [
+      { author: "author", body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test` },
+      { author: "someone", body: `Risk: low for ${one}: says so` },
+      { author: "author", body: `Risk: low for ${one}: the logic was reverted` },
+      { author: "author", body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}` },
+    ];
+    expect(ratingsFrom(comments, "author")).toEqual({ [one]: "low", [two]: "low" });
+    expect(ratingsFrom(comments, "someone")).toEqual({ [one]: "low" });
+  });
+
+  it("passes the quick check over code only when every commit since is rated low", () => {
+    const since = { commit: BEFORE, ahead: true, complete: true, paths: ["src/a.ts"] };
+    const low = { [one]: "low", [two]: "low" } as const;
+    const quick = (more: object) =>
+      verdict(judged({ kind: "quick", since: { ...since, ...more } }));
+    expect(quick({ commits: [one, two], ratings: low }).passed).toBe(true);
+    expect(quick({ commits: [one, two], ratings: { ...low, [two]: "high" } }).passed).toBe(false);
+    expect(quick({ commits: [one, two], ratings: { [one]: "low" } }).passed).toBe(false);
+    expect(quick({ commits: [], ratings: {} }).passed).toBe(false);
+    expect(quick({ commits: [one, two], ratings: { [one]: "low" } }).lines).toEqual(
+      expect.arrayContaining([
+        "Commits since, as their author rated them:",
+        "  low: ccccccc",
+        "  not rated: ddddddd",
+      ])
+    );
+  });
+
+  it("counts the rules that decide what may merge as code, whatever their file type", () => {
+    for (const path of [
+      "CLAUDE.md",
+      "REVIEW_RULES.md",
+      "presets/shared-rules.md",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+    ]) {
+      expect(isDocumentation(path), path).toBe(false);
+    }
+    expect(isDocumentation("docs/setup/README.md")).toBe(true);
   });
 });
 
@@ -148,10 +203,13 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["pulls/9 --jq .head.sha"], ok(`${HEAD}\n`)],
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
     [[`commits/${HEAD}/check-runs`], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
-    [["compare/"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
+    [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
     [["pulls/9 --jq [.base.ref"], ok(JSON.stringify(["main", BEFORE, HEAD]))],
+    [["compare/", ".commits[]"], ok("")],
+    [["pulls/9 --jq .user.login"], ok("author\n")],
+    [["issues/9/comments"], ok("")],
   ];
 }
 
@@ -327,7 +385,7 @@ describe("runCommand", () => {
     ];
     const rules = pull(reviews);
     rules[4] = [
-      ["compare/"],
+      ["compare/", "per_page=1"],
       ok({ status: "ahead", files: [{ filename: "docs/\u001b[31mred.md" }] }),
     ];
     const { gh, calls } = fakeGh(rules);
@@ -339,6 +397,42 @@ describe("runCommand", () => {
     expect(output.outs).toContain("  documentation: docs/\\u{1b}[31mred.md");
   });
 
+  it("passes the quick check over code whose every commit since its author rated low", () => {
+    const one = "c".repeat(40);
+    const two = "d".repeat(40);
+    const reviews = [
+      apiReview(BEFORE, FULL),
+      apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
+    ];
+    const comment = (login: string, body: string) => JSON.stringify({ user: { login }, body });
+    const rules = [
+      [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "src/a.ts" }] })],
+      [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
+      [
+        ["issues/9/comments"],
+        ok(
+          [
+            comment("author", `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`),
+            comment("someone", `Risk: high for ${two}: says so`),
+            JSON.stringify({ user: null, body: null }),
+          ].join("\n")
+        ),
+      ],
+      ...pull(reviews),
+    ] as Rule[];
+    const { gh, calls } = fakeGh(rules);
+    const output = recorder();
+    expect(runCommand(["node", "sourcery", "9"], gh, output)).toBe(0);
+    expect(output.outs).toEqual(expect.arrayContaining(["  low: ccccccc", "  low: ddddddd"]));
+    const range = calls.find((call) => call.join(" ").includes(".commits[]"));
+    expect(range?.join(" ")).toContain(`compare/${BEFORE}...${HEAD}`);
+    const high = [
+      [["issues/9/comments"], ok(comment("author", `Risk: high for ${two}: logic`))],
+      ...rules,
+    ] as Rule[];
+    expect(run(high).code).toBe(1);
+  });
+
   it("judges a renamed file by its old path too", () => {
     const reviews = [
       apiReview(BEFORE, FULL),
@@ -346,7 +440,7 @@ describe("runCommand", () => {
     ];
     const rules = pull(reviews);
     rules[4] = [
-      ["compare/"],
+      ["compare/", "per_page=1"],
       ok({ status: "ahead", files: [{ filename: "docs/a.md", previous_filename: "src/a.ts" }] }),
     ];
     const { code, output } = run(rules);
