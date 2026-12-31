@@ -6,6 +6,7 @@
  *
  * decisions/019-strict-sonar-gate.md
  * decisions/033-publish-checks.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import { runWhenMain } from "../shared/command.ts";

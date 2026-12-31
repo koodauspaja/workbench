@@ -63,7 +63,7 @@ export const paths = {
     `/api/issues/search?${scoped({ componentKeys: project, issueStatuses: ISSUE_STATUSES, ps: String(PAGE_SIZE) }, scope)}`,
   hotspots: (project: string, scope: SonarScope, status: (typeof HOTSPOT_STATUSES)[number]) =>
     `/api/hotspots/search?${scoped({ projectKey: project, status, ps: String(PAGE_SIZE) }, scope)}`,
-  // New duplicated lines for a pull request, all of them for main; new_lines and
+  // New duplicated lines for a pull request, all of them for a branch; new_lines and
   // new_violations tell a count Sonar left out from one that is missing.
   duplication: (project: string, scope: SonarScope) =>
     `/api/measures/component?${scoped({ component: project, metricKeys: [duplicationMetric(scope), "new_lines", "new_violations"].join(",") }, scope)}`,
