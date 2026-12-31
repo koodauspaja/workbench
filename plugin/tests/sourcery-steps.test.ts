@@ -122,6 +122,8 @@ describe("commits rated by their author", () => {
     ];
     expect(ratingsFrom(comments, "author")).toEqual({ [one]: "low", [two]: "low" });
     expect(ratingsFrom(comments, "someone")).toEqual({ [one]: "low" });
+    // A rating gives its reason.
+    expect(ratingsFrom([{ author: "author", body: `Risk: low for ${one}` }], "author")).toEqual({});
   });
 
   it("passes the quick check over code only when every commit since is rated low", () => {
@@ -133,6 +135,9 @@ describe("commits rated by their author", () => {
     expect(quick({ commits: [one, two], ratings: { ...low, [two]: "high" } }).passed).toBe(false);
     expect(quick({ commits: [one, two], ratings: { [one]: "low" } }).passed).toBe(false);
     expect(quick({ commits: [], ratings: {} }).passed).toBe(false);
+    // Code changed and changed back leaves no file: its commits are rated like any.
+    expect(quick({ paths: [], commits: [one], ratings: { [one]: "low" } }).passed).toBe(true);
+    expect(quick({ paths: [], commits: [one], ratings: {} }).passed).toBe(false);
     expect(quick({ commits: [one, two], ratings: { [one]: "low" } }).lines).toEqual(
       expect.arrayContaining([
         "Commits since, as their author rated them:",
@@ -221,7 +226,10 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["pulls/9 --jq .head.sha"], ok(`${HEAD}\n`)],
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
     [[`commits/${HEAD}/check-runs`], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
-    [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "docs/a.md" }] })],
+    [
+      ["compare/", "per_page=1"],
+      ok({ status: "ahead", files: [{ filename: "docs/a.md" }], total_commits: 0 }),
+    ],
     [["reviewThreads"], threadPage(threads, null)],
     [["contents/.sourcery.yaml"], ok("")],
     [["pulls/9 --jq [.base.ref"], ok(JSON.stringify(["main", BEFORE, HEAD]))],
@@ -423,9 +431,13 @@ describe("runCommand", () => {
       apiReview(BEFORE, FULL),
       apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
     ];
-    const comment = (login: string, body: string) => JSON.stringify({ user: { login }, body });
+    const comment = (login: string, body: string, at = "2026-12-31T10:00:00Z") =>
+      JSON.stringify({ user: { login }, body, updated_at: at });
     const rules = [
-      [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "src/a.ts" }] })],
+      [
+        ["compare/", "per_page=1"],
+        ok({ status: "ahead", files: [{ filename: "src/a.ts" }], total_commits: 2 }),
+      ],
       [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
       [
         ["issues/9/comments"],
@@ -433,7 +445,7 @@ describe("runCommand", () => {
           [
             comment("author", `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`),
             comment("someone", `Risk: high for ${two}: says so`),
-            JSON.stringify({ user: null, body: null }),
+            JSON.stringify({ user: null, body: null, updated_at: "2026-12-31T09:00:00Z" }),
           ].join("\n")
         ),
       ],
@@ -457,6 +469,33 @@ describe("runCommand", () => {
       ...rules,
     ] as Rule[];
     expect(run(unread).code).toBe(1);
+    // A rating edited later stands, though its comment came first.
+    const edited = [
+      [
+        ["issues/9/comments"],
+        ok(
+          [
+            comment(
+              "author",
+              `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`,
+              "2026-12-31T12:00:00Z"
+            ),
+            comment("author", `Risk: high for ${two}: logic`, "2026-12-31T11:00:00Z"),
+          ].join("\n")
+        ),
+      ],
+      ...rules,
+    ] as Rule[];
+    expect(run(edited).code).toBe(0);
+    // A comparison with more commits than GitHub listed is not read as rated.
+    const truncated = [
+      [
+        ["compare/", "per_page=1"],
+        ok({ status: "ahead", files: [{ filename: "src/a.ts" }], total_commits: 300 }),
+      ],
+      ...rules,
+    ] as Rule[];
+    expect(run(truncated).code).toBe(1);
   });
 
   it("judges a renamed file by its old path too", () => {

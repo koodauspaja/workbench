@@ -110,9 +110,14 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
   if (kind !== "full" && reviewed !== undefined) {
     // With a paging parameter, GitHub lists the comparison's files whole, up to its limit.
     const compare = `${base}/compare/${commitId(reviewed)}...${head}?per_page=1`;
-    const { status, files = [] } = ghJson(gh, ["api", compare]) as {
+    const {
+      status,
+      files = [],
+      total_commits: total,
+    } = ghJson(gh, ["api", compare]) as {
       status: string;
       files?: { filename: string; previous_filename?: string }[];
+      total_commits: number;
     };
     since = {
       commit: reviewed,
@@ -123,8 +128,9 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
         .flatMap((file) => [file.previous_filename ?? [], file.filename].flat())
         .map(printable),
     };
-    if (since.ahead && since.complete && !since.paths.every(isDocumentation)) {
-      Object.assign(since, rated(gh, base, pull, `${commitId(reviewed)}...${head}`));
+    const documentation = since.paths.length > 0 && since.paths.every(isDocumentation);
+    if (since.ahead && since.complete && !documentation) {
+      Object.assign(since, rated(gh, base, pull, `${commitId(reviewed)}...${head}`, total));
     }
   }
   const unanswered = unansweredThreads(gh, repository, pull);
@@ -153,9 +159,12 @@ function rated(
   gh: Gh,
   base: string,
   pull: number,
-  range: string
+  range: string,
+  total: number
 ): { commits: string[]; ratings: Record<string, Risk> } {
   const commits = lines(gh, `${base}/compare/${range}`, ".commits[].sha | tojson") as string[];
+  // GitHub lists at most 250 commits of a comparison; one not listed is one not rated.
+  if (commits.length !== total) return { commits: commits.map(commitId), ratings: {} };
   const author = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".user.login"]).trim();
   // An author who cannot write, such as a fork's, rates nothing; a permission not read counts as none.
   const permission = gh([
@@ -167,10 +176,11 @@ function rated(
   if (!permission.ok || !["admin", "maintain", "write"].includes(permission.stdout.trim())) {
     return { commits: commits.map(commitId), ratings: {} };
   }
-  type ApiComment = { user: { login: string } | null; body: string | null };
-  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[]).map(
-    (row) => ({ author: row.user?.login ?? "", body: row.body ?? "" })
-  );
+  type ApiComment = { user: { login: string } | null; body: string | null; updated_at: string };
+  // In the order each was last written, so an edited rating is the latest.
+  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[])
+    .sort((a, b) => a.updated_at.localeCompare(b.updated_at))
+    .map((row) => ({ author: row.user?.login ?? "", body: row.body ?? "" }));
   return { commits: commits.map(commitId), ratings: ratingsFrom(comments, author) };
 }
 

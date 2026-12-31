@@ -88,7 +88,8 @@ this skill, they hold.
    | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
    | | Any other Markdown that tells a tool what to do: a skill's files, an agent's instructions |
 
-   In doubt, it is high, and a commit holding both is high. Only ratings by
+   In doubt, it is high, and a commit holding both is high. A rating without
+   its reason does not count. Only ratings by
    the pull request's author count, and only when GitHub gives them write
    access to the repository, so an outside contributor cannot rate their own
    commits low; a later rating of a commit stands.

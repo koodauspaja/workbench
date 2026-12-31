@@ -138,10 +138,14 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
  * decisions/068-risk-rated-commits.md
  */
 export function isDocumentation(path: string): boolean {
-  const text = /^(?:docs|decisions)\/.+\.md$|(?:^|\/)(?:README|CHANGELOG)[^/]*\.md$/i;
-  const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
-  const instructions = /(?:^|\/)(?:\.[^/]+|skills)\/|(?:^|\/)(?:CLAUDE|AGENTS)[^/]*\.md$/i;
-  return text.test(path) && !tests.test(path) && !instructions.test(path);
+  const folders = path.split("/");
+  const name = folders.pop() as string;
+  if (!/\.md$/i.test(name) || /^(?:CLAUDE|AGENTS)/i.test(name)) return false;
+  // A test folder, a dot-folder such as .github/ or .claude/, or a skill's folder.
+  const instructions = (folder: string) =>
+    /^(?:__tests?__|tests?|specs?|skills)$/i.test(folder) || folder.startsWith(".");
+  if (folders.some(instructions)) return false;
+  return /^(?:README|CHANGELOG)/i.test(name) || ["docs", "decisions"].includes(folders[0] ?? "");
 }
 
 /**
@@ -156,7 +160,7 @@ export type Risk = "low" | "high";
  *
  * decisions/068-risk-rated-commits.md
  */
-const RATING = /^Risk: (low|high) for ([0-9a-f]{40})\b/gm;
+const RATING = /^Risk: (low|high) for ([0-9a-f]{40}): \S/gm;
 
 /**
  * Each commit's rating in the comments of `author`, the pull request's, in the
@@ -227,7 +231,8 @@ export function enough(judged: Judged): boolean {
   if (judged.kind === "nothing" && (judged.check !== "success" || judged.dismissed)) return false;
   const since = judged.since;
   if (since?.ahead !== true || !since.complete) return false;
-  if (since.paths.every(isDocumentation)) return true;
+  // No file changed at all, as when code was changed and changed back, is not documentation.
+  if (since.paths.length > 0 && since.paths.every(isDocumentation)) return true;
   const { commits = [], ratings = {} } = since;
   return commits.length > 0 && commits.every((commit) => ratings[commit] === "low");
 }
