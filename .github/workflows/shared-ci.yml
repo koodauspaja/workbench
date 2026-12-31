@@ -148,6 +148,7 @@ jobs:
       # interface or not.
       # No token: the project is public, and this runs the pull request's code.
       # decisions/019-strict-sonar-gate.md
+      # decisions/087-sonar-gate-branch.md
       # A project's checks, from its lockfile, its integrity checked, and no
       # package's install script; after the scan, which installs nothing.
       - name: The npm in packageManager

@@ -78,7 +78,7 @@ install scripts. The scan is told SonarCloud's address, whatever
 judges new code by ratings, so a single minor finding can pass it. So after the
 scan the strict gate reads SonarCloud's findings itself and fails on any issue,
 security hotspot or duplicated line it holds: for a pull request, that pull
-request's; for a push to `main`, `main`'s at the commit just analysed, so a rule
+request's; for a push, the pushed branch's at the commit just analysed, so a rule
 SonarCloud adds later fails the next push. A finding waived in SonarCloud's
 interface still counts: a finding that is wrong for the code is ignored in
 `sonar-project.properties`, with its reason. The gate needs no token, the
