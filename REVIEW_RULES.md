@@ -95,6 +95,14 @@ was agreed. A command that changes or overwrites what it was not asked to, and
 a risk a fork's pull request brings, are still reported, and the rule's text
 says so beside the exclusion.
 
+**Nor does the wizard meet an old repository.** The new-project wizard sets up
+a new repository, so in its files a repository that already has its own files,
+a limit a new repository does not reach and a name no repository has are not
+findings (`decisions/088-wizard-new-repository.md`). Without the sentence,
+about 30 of Sourcery's 50 threads on the wizard's files were such cases,
+repeated round after round. The wizard writing over a file a repository has is
+still reported.
+
 **`**` is plain.** Whether it matches names that start with a dot, such as
 `.github/` or a `.env`, is not established; it has not been seen to miss one. Secrets in any file are also checked by GitHub's secret
 scanning and push protection, which are on (setup 001).
