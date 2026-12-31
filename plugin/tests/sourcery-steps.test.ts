@@ -113,32 +113,15 @@ describe("commits rated by their author", () => {
   const one = "c".repeat(40);
   const two = "d".repeat(40);
 
-  it("reads the author's ratings alone, where they can write, a later one of a commit standing", () => {
-    const member = "MEMBER";
+  it("reads the author's ratings alone, a later one of a commit standing", () => {
     const comments = [
-      {
-        author: "author",
-        association: member,
-        body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test`,
-      },
-      { author: "someone", association: member, body: `Risk: low for ${one}: says so` },
-      {
-        author: "author",
-        association: "OWNER",
-        body: `Risk: low for ${one}: the logic was reverted`,
-      },
-      {
-        author: "author",
-        association: member,
-        body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}`,
-      },
+      { author: "author", body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test` },
+      { author: "someone", body: `Risk: low for ${one}: says so` },
+      { author: "author", body: `Risk: low for ${one}: the logic was reverted` },
+      { author: "author", body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}` },
     ];
     expect(ratingsFrom(comments, "author")).toEqual({ [one]: "low", [two]: "low" });
     expect(ratingsFrom(comments, "someone")).toEqual({ [one]: "low" });
-    const outsider = [
-      { author: "fork", association: "CONTRIBUTOR", body: `Risk: low for ${one}: typo` },
-    ];
-    expect(ratingsFrom(outsider, "fork")).toEqual({});
   });
 
   it("passes the quick check over code only when every commit since is rated low", () => {
@@ -168,8 +151,13 @@ describe("commits rated by their author", () => {
       "REVIEW_RULES.md",
       "presets/shared-rules.md",
       ".github/PULL_REQUEST_TEMPLATE.md",
+      ".github/docs/a.md",
       ".claude/agents/reviewer.md",
       "plugin/skills/open-pr/SKILL.md",
+      "plugin/skills/open-pr/README.md",
+      "plugin/skills/x/docs/rules.md",
+      "docs/CLAUDE.md",
+      "src/docs/a.md",
       "tests/docs/a.md",
     ];
     for (const path of code) expect(isDocumentation(path), path).toBe(false);
@@ -240,6 +228,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["compare/", ".commits[]"], ok("")],
     [["pulls/9 --jq .user.login"], ok("author\n")],
     [["issues/9/comments"], ok("")],
+    [["collaborators/author/permission"], ok("write\n")],
   ];
 }
 
@@ -434,8 +423,7 @@ describe("runCommand", () => {
       apiReview(BEFORE, FULL),
       apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
     ];
-    const comment = (login: string, body: string) =>
-      JSON.stringify({ user: { login }, author_association: "MEMBER", body });
+    const comment = (login: string, body: string) => JSON.stringify({ user: { login }, body });
     const rules = [
       [["compare/", "per_page=1"], ok({ status: "ahead", files: [{ filename: "src/a.ts" }] })],
       [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
@@ -445,7 +433,7 @@ describe("runCommand", () => {
           [
             comment("author", `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`),
             comment("someone", `Risk: high for ${two}: says so`),
-            JSON.stringify({ user: null, author_association: "NONE", body: null }),
+            JSON.stringify({ user: null, body: null }),
           ].join("\n")
         ),
       ],
@@ -462,6 +450,13 @@ describe("runCommand", () => {
       ...rules,
     ] as Rule[];
     expect(run(high).code).toBe(1);
+    const reader = [[["collaborators/author/permission"], ok("read\n")], ...rules] as Rule[];
+    expect(run(reader).code).toBe(1);
+    const unread = [
+      [["collaborators/author/permission"], failed("gh: Not Found (HTTP 404)")],
+      ...rules,
+    ] as Rule[];
+    expect(run(unread).code).toBe(1);
   });
 
   it("judges a renamed file by its old path too", () => {

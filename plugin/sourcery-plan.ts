@@ -128,18 +128,20 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 
 /**
  * Whether a changed file is documentation: a `README` or `CHANGELOG`, or
- * Markdown under `docs/` or `decisions/`, outside any test folder. Any other
- * Markdown, a skill, `CLAUDE.md`, an agent's or a review's instructions among
- * them, says what a tool does or what may merge, so it counts as code.
+ * Markdown under the repository's own `docs/` or `decisions/`. Never inside a
+ * test folder, a dot-folder such as `.github/` or `.claude/`, or a skill's
+ * folder, and never `CLAUDE` or `AGENTS` instructions: any other Markdown says
+ * what a tool does or what may merge, so it counts as code.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/068-risk-rated-commits.md
  */
 export function isDocumentation(path: string): boolean {
+  const text = /^(?:docs|decisions)\/.+\.md$|(?:^|\/)(?:README|CHANGELOG)[^/]*\.md$/i;
   const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
-  const text = /(?:^|\/)(?:README|CHANGELOG)[^/]*\.md$|(?:^|\/)(?:docs|decisions)\/[^]*\.md$/i;
-  return text.test(path) && !tests.test(path);
+  const instructions = /(?:^|\/)(?:\.[^/]+|skills)\/|(?:^|\/)(?:CLAUDE|AGENTS)[^/]*\.md$/i;
+  return text.test(path) && !tests.test(path) && !instructions.test(path);
 }
 
 /**
@@ -157,23 +159,18 @@ export type Risk = "low" | "high";
 const RATING = /^Risk: (low|high) for ([0-9a-f]{40})\b/gm;
 
 /**
- * Each commit's rating in the comments of `author`, the pull request's, where
- * they can write to the repository, in the order they were written; a later
- * rating of a commit stands. Nobody else's counts, and neither does an outside
- * author's own, so no one without write access can rate a commit low.
+ * Each commit's rating in the comments of `author`, the pull request's, in the
+ * order they were written; a later rating of a commit stands. Nobody else's
+ * counts; the steps give no ratings at all when the author cannot write.
  *
  * decisions/068-risk-rated-commits.md
  */
 export function ratingsFrom(
-  comments: readonly { author: string; association: string; body: string }[],
+  comments: readonly { author: string; body: string }[],
   author: string
 ): Record<string, Risk> {
-  const trusted = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
   const ratings: Record<string, Risk> = {};
-  const counted = comments.filter(
-    (each) => each.author === author && trusted.has(each.association)
-  );
-  for (const comment of counted) {
+  for (const comment of comments.filter((each) => each.author === author)) {
     for (const [, risk, commit] of comment.body.matchAll(RATING)) {
       ratings[commit as string] = risk as Risk;
     }
