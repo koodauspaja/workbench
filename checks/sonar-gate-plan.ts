@@ -57,6 +57,7 @@ function scoped(query: Record<string, string>, scope: SonarScope): string {
  * The paths to read for a scope.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export const paths = {
   issues: (project: string, scope: SonarScope) =>
@@ -75,6 +76,7 @@ export const paths = {
  * The duplication metric: new lines for a pull request, all lines for a branch.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 function duplicationMetric(scope: SonarScope): string {
   return "pullRequest" in scope ? "new_duplicated_lines" : "duplicated_lines";
@@ -84,6 +86,7 @@ function duplicationMetric(scope: SonarScope): string {
  * What the output calls a scope.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function scopeName(scope: SonarScope): string {
   if ("pullRequest" in scope) return `pull request #${scope.pullRequest}`;
@@ -299,17 +302,9 @@ const PULL_REQUEST = /^[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
- * A branch name as git allows it: no space, control character or `~^:?*[\`,
- * and no leading dash an option could be read from.
- *
- * decisions/087-sonar-gate-branch.md
- */
-const BRANCH = /^(?!-)[^\s\p{Cc}~^:?*[\\]+$/u;
-
-/**
- * The scope the arguments name: a pull request number, or a branch with an
- * optional full commit id; with a commit, the first is always a branch, so a
- * branch named in digits is read as one. `null` for anything else.
+ * The scope the arguments name: with a full commit id, the branch before it,
+ * as given, since SonarCloud says when it holds no such branch; alone, a pull
+ * request number, or else a branch. `null` for anything else.
  *
  * decisions/019-strict-sonar-gate.md
  * decisions/087-sonar-gate-branch.md
@@ -317,11 +312,10 @@ const BRANCH = /^(?!-)[^\s\p{Cc}~^:?*[\\]+$/u;
 export function scopeFromArguments(args: readonly string[]): SonarScope | null {
   const [first, revision, ...rest] = args;
   if (rest.length > 0 || first === undefined) return null;
-  if (revision !== undefined) {
-    return BRANCH.test(first) && COMMIT.test(revision) ? { branch: first, revision } : null;
-  }
-  if (!PULL_REQUEST.test(first))
-    return BRANCH.test(first) && !/^\d+$/.test(first) ? { branch: first } : null;
+  if (first === "") return null;
+  if (revision !== undefined) return COMMIT.test(revision) ? { branch: first, revision } : null;
+  // Digits alone are a pull request's, which a branch so named gives way to.
+  if (!/^\d+$/.test(first)) return { branch: first };
   const pullRequest = Number(first);
-  return Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
+  return PULL_REQUEST.test(first) && Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
 }

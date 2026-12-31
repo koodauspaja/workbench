@@ -9,7 +9,7 @@ hold. Miikka: "go ahead with #87".
 
 | Decision | Why |
 |---|---|
-| The gate takes any branch name where it took only `main`: `koodauspaja-sonar-gate <branch> [commit]`; alone, a name of digits is a pull request, as before, and with a commit the first argument is always a branch; a branch is any name git allows, with no leading dash | `main [commit]` reads as it always did, so a project on an earlier shared CI is not broken. A push always passes a commit, so a branch named in digits is read as one; following git's own rules, rather than a shorter list, means no branch git takes is refused, and an option cannot pass for a branch |
+| The gate takes any branch name where it took only `main`: `koodauspaja-sonar-gate <branch> [commit]`; with a commit, the first argument is the branch, taken as given; alone, digits are a pull request, as before, and anything else a branch | `main [commit]` reads as it always did, so a project on an earlier shared CI is not broken. The branch comes from CI's own `$GITHUB_REF_NAME`, and SonarCloud refuses one it does not hold, which fails the gate, so a check of the name's form here would only refuse what git allows; an earlier draft of this change had one, and each review found a name it judged wrongly |
 | The analysis read before and after, which tells a newer analysis apart, is the branch's, not `main`'s | It was always `main`'s, which is right only for `main` |
 | The shared CI passes `$GITHUB_REF_NAME`, the branch pushed | A push to any default branch is then gated on its own analysis |
 | What the gate says about a branch's latest analysis names that branch | It named `main`, which misleads on any other |

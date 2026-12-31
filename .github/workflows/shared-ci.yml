@@ -169,6 +169,9 @@ jobs:
               npx --no-install koodauspaja-sonar-gate "$@"
             fi
           }
+          # A push gates the pushed branch. On main this is the call an older
+          # @koodauspaja/checks always took; another branch needs the checks
+          # released with this CI, which Renovate brings beside it.
           if [ -n "$PULL_REQUEST" ]; then
             gate "$PULL_REQUEST"
           else

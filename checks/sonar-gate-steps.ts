@@ -94,6 +94,7 @@ export async function checkGate(
  *
  * decisions/019-strict-sonar-gate.md
  * decisions/033-publish-checks.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function runGate(
   argv: readonly string[],

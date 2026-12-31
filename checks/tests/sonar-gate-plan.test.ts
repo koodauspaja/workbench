@@ -3,6 +3,7 @@
  * verdict.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -264,13 +265,10 @@ describe("scopeFromArguments", () => {
     [["release/1.2"], { branch: "release/1.2" }],
     [["release/1.0+hotfix"], { branch: "release/1.0+hotfix" }],
     [["123", commit], { branch: "123", revision: commit }],
-    [["a~b"], null],
-    [["a\u0007b"], null],
+    [["", commit], null],
     [["0x10"], { branch: "0x10" }],
     [[], null],
     [["0"], null],
-    [["-x"], null],
-    [["a b"], null],
     [["26", "extra"], null],
     [["main", "abc1234"], null],
     [["main", commit, "extra"], null],

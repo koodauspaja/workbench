@@ -3,6 +3,7 @@
  * by the test.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -157,6 +158,24 @@ describe("checkGate", () => {
     );
   });
 
+  it("reads the analysis of the branch it judges, before and after", async () => {
+    const read = answering({
+      project_analyses: [
+        { analyses: [{ revision: commit }] },
+        { analyses: [{ revision: "d".repeat(40) }] },
+      ],
+      "issues/search": empty.issues,
+      "hotspots/search": empty.hotspots,
+      measures: noDuplication,
+    });
+    await expect(checkGate({ branch: "trunk", revision: commit }, "p", read)).rejects.toThrow(
+      "analysed trunk again"
+    );
+    const analyses = read.asked.filter((path) => path.includes("project_analyses"));
+    expect(analyses).toHaveLength(2);
+    for (const path of analyses) expect(path).toContain("branch=trunk");
+  });
+
   it("reads no analysis for main without a commit", async () => {
     const read = answering({
       "issues/search": empty.issues,
@@ -195,7 +214,7 @@ describe("runGate", () => {
 
   it("fails with its usage on arguments it cannot read", async () => {
     const output = recorder();
-    expect(await runGate(["node", "g", "not a branch"], {}, properties, output)).toBe(1);
+    expect(await runGate(["node", "g", "main", "abc"], {}, properties, output)).toBe(1);
     expect(output.errs[0]).toMatch(/^Usage:/);
   });
 
