@@ -162,7 +162,9 @@ function rated(
   range: string,
   total: number
 ): { commits: string[]; ratings: Record<string, Risk> } {
-  const commits = lines(gh, `${base}/compare/${range}`, ".commits[].sha | tojson") as string[];
+  // In pages of a fixed size, since GitHub's unpaged answer is a window of its own.
+  const path = `${base}/compare/${range}?per_page=100`;
+  const commits = [...new Set(lines(gh, path, ".commits[].sha | tojson") as string[])];
   // GitHub lists at most 250 commits of a comparison; one not listed is one not rated.
   if (commits.length !== total) return { commits: commits.map(commitId), ratings: {} };
   const author = ghText(gh, ["api", `${base}/pulls/${pull}`, "--jq", ".user.login"]).trim();
@@ -176,12 +178,12 @@ function rated(
   if (!permission.ok || !["admin", "maintain", "write"].includes(permission.stdout.trim())) {
     return { commits: commits.map(commitId), ratings: {} };
   }
-  type ApiComment = { user: { login: string } | null; body: string | null; updated_at: string };
-  // In the order each was last written, so an edited rating is the latest.
-  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[])
-    .sort((a, b) => a.updated_at.localeCompare(b.updated_at))
-    .map((row) => ({ author: row.user?.login ?? "", body: row.body ?? "" }));
-  return { commits: commits.map(commitId), ratings: ratingsFrom(comments, author) };
+  type ApiComment = { user: { login: string } | null; body: string | null };
+  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[]).map(
+    (row) => ({ author: row.user?.login ?? "", body: row.body ?? "" })
+  );
+  const ids = commits.map(commitId);
+  return { commits: ids, ratings: ratingsFrom(comments, author, ids) };
 }
 
 /**

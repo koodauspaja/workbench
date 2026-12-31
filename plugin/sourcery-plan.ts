@@ -129,9 +129,9 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 /**
  * Whether a changed file is documentation: a `README` or `CHANGELOG`, or
  * Markdown under the repository's own `docs/` or `decisions/`. Never inside a
- * test folder, a dot-folder such as `.github/` or `.claude/`, or a skill's
- * folder, and never `CLAUDE` or `AGENTS` instructions: any other Markdown says
- * what a tool does or what may merge, so it counts as code.
+ * test folder, a dot-folder such as `.github/` or `.claude/`, or a folder a
+ * plugin loads as instructions, and never `CLAUDE` or `AGENTS` instructions:
+ * any other Markdown says what a tool does or what may merge, so it is code.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
@@ -141,9 +141,11 @@ export function isDocumentation(path: string): boolean {
   const folders = path.split("/");
   const name = folders.pop() as string;
   if (!/\.md$/i.test(name) || /^(?:CLAUDE|AGENTS)/i.test(name)) return false;
-  // A test folder, a dot-folder such as .github/ or .claude/, or a skill's folder.
+  // A test folder, a dot-folder such as .github/ or .claude/, or a folder whose
+  // every file a plugin loads as instructions: a skill's, a command's, an agent's.
   const instructions = (folder: string) =>
-    /^(?:__tests?__|tests?|specs?|skills)$/i.test(folder) || folder.startsWith(".");
+    /^(?:__tests?__|tests?|specs?|skills|commands|agents|output-styles|hooks)$/i.test(folder) ||
+    folder.startsWith(".");
   if (folders.some(instructions)) return false;
   return /^(?:README|CHANGELOG)/i.test(name) || ["docs", "decisions"].includes(folders[0] ?? "");
 }
@@ -156,28 +158,40 @@ export function isDocumentation(path: string): boolean {
 export type Risk = "low" | "high";
 
 /**
- * A rating as it stands on its own line of a comment.
+ * A low rating, the one form that counts: `Risk: low for <full commit id>: why`.
  *
  * decisions/068-risk-rated-commits.md
  */
-const RATING = /^Risk: (low|high) for ([0-9a-f]{40}): \S/gm;
+const LOW = /^Risk: low for ([0-9a-f]{40}): \S/;
 
 /**
- * Each commit's rating in the comments of `author`, the pull request's, in the
- * order they were written; a later rating of a commit stands. Nobody else's
- * counts; the steps give no ratings at all when the author cannot write.
+ * Each of `commits`' rating in the comments of `author`, the pull request's, as
+ * they stand: low only when a line rates it low exactly and no other line
+ * names it, by its id or the start of one, seven characters at least as git
+ * shortens ids; any other mention, a high rating
+ * however written among them, makes it high. Nobody else's counts; the steps
+ * give no ratings at all when the author cannot write.
  *
  * decisions/068-risk-rated-commits.md
  */
 export function ratingsFrom(
   comments: readonly { author: string; body: string }[],
-  author: string
+  author: string,
+  commits: readonly string[]
 ): Record<string, Risk> {
+  const lines = comments
+    .filter((each) => each.author === author)
+    .flatMap((each) => each.body.split("\n"));
+  const names = (line: string, commit: string) =>
+    (line.toLowerCase().match(/[0-9a-f]{7,40}/g) ?? []).some((id) => commit.startsWith(id));
   const ratings: Record<string, Risk> = {};
-  for (const comment of comments.filter((each) => each.author === author)) {
-    for (const [, risk, commit] of comment.body.matchAll(RATING)) {
-      ratings[commit as string] = risk as Risk;
-    }
+  for (const commit of commits) {
+    const low = (line: string) => LOW.exec(line)?.[1] === commit;
+    const named = lines.filter((line) => names(line, commit));
+    if (named.length === 0) continue;
+    ratings[commit] = named.every((line) => low(line) && !names(line.replace(commit, ""), commit))
+      ? "low"
+      : "high";
   }
   return ratings;
 }

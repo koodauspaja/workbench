@@ -113,17 +113,34 @@ describe("commits rated by their author", () => {
   const one = "c".repeat(40);
   const two = "d".repeat(40);
 
-  it("reads the author's ratings alone, a later one of a commit standing", () => {
-    const comments = [
-      { author: "author", body: `Risk: high for ${one}: logic\nRisk: low for ${two}: a test` },
-      { author: "someone", body: `Risk: low for ${one}: says so` },
-      { author: "author", body: `Risk: low for ${one}: the logic was reverted` },
-      { author: "author", body: `Risk: low for ${one.slice(0, 7)}: short\n  Risk: low for ${two}` },
-    ];
-    expect(ratingsFrom(comments, "author")).toEqual({ [one]: "low", [two]: "low" });
-    expect(ratingsFrom(comments, "someone")).toEqual({ [one]: "low" });
-    // A rating gives its reason.
-    expect(ratingsFrom([{ author: "author", body: `Risk: low for ${one}` }], "author")).toEqual({});
+  it("rates a commit low only when the author rates it low exactly and names it nowhere else", () => {
+    const rate = (...bodies: string[]) =>
+      ratingsFrom(
+        bodies.map((body) => ({ author: "author", body })),
+        "author",
+        [one, two]
+      );
+    expect(rate(`Risk: low for ${one}: a test`, `Risk: low for ${two}: a typo`)).toEqual({
+      [one]: "low",
+      [two]: "low",
+    });
+    // Any other mention, a high rating however written among them, makes it high.
+    for (const later of [
+      `Risk: high for ${one}: logic`,
+      `- Risk: high for ${one.slice(0, 7)}`,
+      `**Risk:** high for ${one}`,
+      `Risk for ${one}: high`,
+      `Risk: low for ${two}: and ${one} too`,
+    ]) {
+      expect(rate(`Risk: low for ${one}: a test`, later)[one], later).toBe("high");
+    }
+    // A low rating must be exact: no reason, or a short id, rates nothing low.
+    expect(rate(`Risk: low for ${one}`)).toEqual({ [one]: "high" });
+    expect(rate(`Risk: low for ${one.slice(0, 7)}: short`)).toEqual({ [one]: "high" });
+    expect(rate("nothing here")).toEqual({});
+    // Nobody else's comments count.
+    const others = [{ author: "someone", body: `Risk: high for ${one}: says so` }];
+    expect(ratingsFrom(others, "author", [one])).toEqual({});
   });
 
   it("passes the quick check over code only when every commit since is rated low", () => {
@@ -161,6 +178,8 @@ describe("commits rated by their author", () => {
       "plugin/skills/open-pr/SKILL.md",
       "plugin/skills/open-pr/README.md",
       "plugin/skills/x/docs/rules.md",
+      "plugin/commands/README.md",
+      "plugin/agents/CHANGELOG.md",
       "docs/CLAUDE.md",
       "src/docs/a.md",
       "tests/docs/a.md",
@@ -227,7 +246,7 @@ function pull(reviews: string[], threads: unknown[] = [], runs: unknown[] = []):
     [["pulls/9/reviews"], ok(reviews.join("\n"))],
     [[`commits/${HEAD}/check-runs`], ok(runs.map((run) => JSON.stringify(run)).join("\n"))],
     [
-      ["compare/", "per_page=1"],
+      ["api repos/", "compare/"],
       ok({ status: "ahead", files: [{ filename: "docs/a.md" }], total_commits: 0 }),
     ],
     [["reviewThreads"], threadPage(threads, null)],
@@ -412,7 +431,7 @@ describe("runCommand", () => {
     ];
     const rules = pull(reviews);
     rules[4] = [
-      ["compare/", "per_page=1"],
+      ["api repos/", "compare/"],
       ok({ status: "ahead", files: [{ filename: "docs/\u001b[31mred.md" }] }),
     ];
     const { gh, calls } = fakeGh(rules);
@@ -431,11 +450,10 @@ describe("runCommand", () => {
       apiReview(BEFORE, FULL),
       apiReview(HEAD, QUICK, "COMMENTED", "2026-12-28T12:00:00Z"),
     ];
-    const comment = (login: string, body: string, at = "2026-12-31T10:00:00Z") =>
-      JSON.stringify({ user: { login }, body, updated_at: at });
+    const comment = (login: string, body: string) => JSON.stringify({ user: { login }, body });
     const rules = [
       [
-        ["compare/", "per_page=1"],
+        ["api repos/", "compare/"],
         ok({ status: "ahead", files: [{ filename: "src/a.ts" }], total_commits: 2 }),
       ],
       [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
@@ -445,7 +463,7 @@ describe("runCommand", () => {
           [
             comment("author", `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`),
             comment("someone", `Risk: high for ${two}: says so`),
-            JSON.stringify({ user: null, body: null, updated_at: "2026-12-31T09:00:00Z" }),
+            JSON.stringify({ user: null, body: null }),
           ].join("\n")
         ),
       ],
@@ -456,7 +474,10 @@ describe("runCommand", () => {
     expect(runCommand(["node", "sourcery", "9"], gh, output)).toBe(0);
     expect(output.outs).toEqual(expect.arrayContaining(["  low: ccccccc", "  low: ddddddd"]));
     const range = calls.find((call) => call.join(" ").includes(".commits[]"));
-    expect(range?.join(" ")).toContain(`compare/${BEFORE}...${HEAD}`);
+    expect(range?.join(" ")).toContain(`compare/${BEFORE}...${HEAD}?per_page=100`);
+    // Pages that repeat a commit do not make up for one never listed.
+    const repeated = [[["compare/", ".commits[]"], ok(`"${one}"\n"${one}"\n`)], ...rules] as Rule[];
+    expect(run(repeated).code).toBe(1);
     const high = [
       [["issues/9/comments"], ok(comment("author", `Risk: high for ${two}: logic`))],
       ...rules,
@@ -469,28 +490,10 @@ describe("runCommand", () => {
       ...rules,
     ] as Rule[];
     expect(run(unread).code).toBe(1);
-    // A rating edited later stands, though its comment came first.
-    const edited = [
-      [
-        ["issues/9/comments"],
-        ok(
-          [
-            comment(
-              "author",
-              `Risk: low for ${one}: a test\nRisk: low for ${two}: a typo`,
-              "2026-12-31T12:00:00Z"
-            ),
-            comment("author", `Risk: high for ${two}: logic`, "2026-12-31T11:00:00Z"),
-          ].join("\n")
-        ),
-      ],
-      ...rules,
-    ] as Rule[];
-    expect(run(edited).code).toBe(0);
     // A comparison with more commits than GitHub listed is not read as rated.
     const truncated = [
       [
-        ["compare/", "per_page=1"],
+        ["api repos/", "compare/"],
         ok({ status: "ahead", files: [{ filename: "src/a.ts" }], total_commits: 300 }),
       ],
       ...rules,
@@ -505,7 +508,7 @@ describe("runCommand", () => {
     ];
     const rules = pull(reviews);
     rules[4] = [
-      ["compare/", "per_page=1"],
+      ["api repos/", "compare/"],
       ok({ status: "ahead", files: [{ filename: "docs/a.md", previous_filename: "src/a.ts" }] }),
     ];
     const { code, output } = run(rules);

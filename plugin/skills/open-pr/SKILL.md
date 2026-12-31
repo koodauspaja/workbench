@@ -41,7 +41,8 @@ this skill, they hold.
 
 ## Its review
 
-1. **Wait for every check**, then read Sourcery's verdict:
+1. **Wait for every check**, post the ratings of any commits pushed since
+   the last full review (step 5), then read Sourcery's verdict:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" <pull request>
@@ -52,7 +53,8 @@ this skill, they hold.
    rated low, a quick check or no review with a successful check.
    Documentation is a `README` or `CHANGELOG`, or Markdown under the
    repository's own `docs/` or `decisions/`, never in a dot-folder such as
-   `.github/`, in a skill's folder, or named `CLAUDE` or `AGENTS`; any other
+   `.github/`, in a skill's, a command's, an agent's or a hook's folder, or
+   named `CLAUDE` or `AGENTS`; any other
    Markdown counts as code, since it says what a tool does or what may merge.
    Instructions kept under `docs/` would pass as documentation, so they are
    kept elsewhere. And it passes only with none of Sourcery's threads
@@ -88,15 +90,19 @@ this skill, they hold.
    | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
    | | Any other Markdown that tells a tool what to do: a skill's files, an agent's instructions |
 
-   In doubt, it is high, and a commit holding both is high. A rating without
-   its reason does not count. Only ratings by
+   In doubt, it is high, and a commit holding both is high. A commit is low
+   only when a line rates it low exactly as above, with its full commit id
+   and its reason, and no other line of the author's comments names it, by
+   its id or seven of its first characters at least; any other mention of it
+   counts as high. Only ratings by
    the pull request's author count, and only when GitHub gives them write
    access to the repository, so an outside contributor cannot rate their own
-   commits low; a later rating of a commit stands.
-6. **When the verdict asks for a full review**, because a commit since the
-   last one is rated high, not rated, or a rebase came after it, ask for one
-   with `@sourcery-ai review` alone in a comment, once every thread is
-   answered, and read the verdict again when it comes. A push gets only the
+   commits low.
+6. **When the verdict asks for a full review**, rate first any commit it
+   shows not rated, and read it again. When a commit is still rated high, or
+   a rebase came after the last full review, ask for one with
+   `@sourcery-ai review` alone in a comment, once every thread is answered,
+   and read the verdict again when it comes. A push gets only the
    quick check by itself; over documentation alone, or commits all rated low,
    the verdict takes that.
 
