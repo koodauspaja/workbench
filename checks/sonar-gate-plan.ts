@@ -243,10 +243,11 @@ export interface Report {
 }
 
 /**
- * Passes only with no issue, no hotspot and no duplicated line, and for `main`
- * at a commit, an analysis of that commit. Every finding is listed.
+ * Passes only with no issue, no hotspot and no duplicated line, and for a
+ * branch at a commit, an analysis of that commit. Every finding is listed.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function verdict(scope: SonarScope, report: Report): Verdict {
   const lines = [`SonarCloud, ${scopeName(scope)}:`];
@@ -298,16 +299,17 @@ const PULL_REQUEST = /^[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
- * A branch name: what git allows, without a leading dash an option could be
- * read from, and never all digits, which name a pull request.
+ * A branch name as git allows it: no space, control character or `~^:?*[\`,
+ * and no leading dash an option could be read from.
  *
  * decisions/087-sonar-gate-branch.md
  */
-const BRANCH = /^(?!-)(?!\d+$)[\w./-]+$/;
+const BRANCH = /^(?!-)[^\s\p{Cc}~^:?*[\\]+$/u;
 
 /**
  * The scope the arguments name: a pull request number, or a branch with an
- * optional full commit id. `null` for anything else.
+ * optional full commit id; with a commit, the first is always a branch, so a
+ * branch named in digits is read as one. `null` for anything else.
  *
  * decisions/019-strict-sonar-gate.md
  * decisions/087-sonar-gate-branch.md
@@ -315,11 +317,11 @@ const BRANCH = /^(?!-)(?!\d+$)[\w./-]+$/;
 export function scopeFromArguments(args: readonly string[]): SonarScope | null {
   const [first, revision, ...rest] = args;
   if (rest.length > 0 || first === undefined) return null;
-  if (BRANCH.test(first)) {
-    if (revision === undefined) return { branch: first };
-    return COMMIT.test(revision) ? { branch: first, revision } : null;
+  if (revision !== undefined) {
+    return BRANCH.test(first) && COMMIT.test(revision) ? { branch: first, revision } : null;
   }
-  if (revision !== undefined || !PULL_REQUEST.test(first)) return null;
+  if (!PULL_REQUEST.test(first))
+    return BRANCH.test(first) && !/^\d+$/.test(first) ? { branch: first } : null;
   const pullRequest = Number(first);
   return Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
 }
