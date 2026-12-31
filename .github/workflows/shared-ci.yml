@@ -170,5 +170,5 @@ jobs:
           if [ -n "$PULL_REQUEST" ]; then
             gate "$PULL_REQUEST"
           else
-            gate main "$GITHUB_SHA"
+            gate "$GITHUB_REF_NAME" "$GITHUB_SHA"
           fi

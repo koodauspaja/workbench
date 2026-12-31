@@ -50,7 +50,7 @@ any file but a changelog or a manifest's version;
 `SonarCloud scan` analyses the
 code with that run's coverage and installs nothing, then the strict gate
 (`checks/sonar-gate.ts`) fails it on anything SonarCloud holds for the pull
-request, or for `main` at the commit. On a pull request,
+request, or for the pushed branch at the commit. On a pull request,
 `.github/workflows/pull-request-text.yml`, run again when the pull request is
 edited, calls the shared `shared-pull-request-text.yml` for two more: `Commit messages` (`checks/commit-subject.ts`) refuses
 a commit subject or title that names the review instead of the change, and

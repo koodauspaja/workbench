@@ -102,7 +102,7 @@ describe("the built package, alone", () => {
       const run = node(file);
       expect(run.status).toBe(1);
       expect(run.stderr).toBe(
-        "Usage: koodauspaja-sonar-gate <pull request number | main [commit]>\n"
+        "Usage: koodauspaja-sonar-gate <pull request number | branch [commit]>\n"
       );
     }
   });

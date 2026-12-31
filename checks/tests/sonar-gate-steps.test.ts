@@ -195,7 +195,7 @@ describe("runGate", () => {
 
   it("fails with its usage on arguments it cannot read", async () => {
     const output = recorder();
-    expect(await runGate(["node", "g", "seven"], {}, properties, output)).toBe(1);
+    expect(await runGate(["node", "g", "not a branch"], {}, properties, output)).toBe(1);
     expect(output.errs[0]).toMatch(/^Usage:/);
   });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `koodauspaja-sonar-gate <pull request number | main [commit]>`, run from
+ * `koodauspaja-sonar-gate <pull request number | branch [commit]>`, run from
  * source in workbench: fails on any issue, hotspot or duplicated line
  * SonarCloud holds for that scope. Nothing runs when the file is imported.
  *

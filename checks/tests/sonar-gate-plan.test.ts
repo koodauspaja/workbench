@@ -62,8 +62,10 @@ describe("paths", () => {
     );
   });
 
-  it("asks for main's latest analysis", () => {
-    expect(paths.analysis("p")).toBe("/api/project_analyses/search?project=p&branch=main&ps=1");
+  it("asks for the branch's latest analysis", () => {
+    expect(paths.analysis("p", "trunk")).toBe(
+      "/api/project_analyses/search?project=p&branch=trunk&ps=1"
+    );
   });
 });
 
@@ -72,6 +74,7 @@ describe("scopeName", () => {
     [pr, "pull request #26"],
     [main, "main"],
     [{ branch: "main", revision: commit } as SonarScope, "main at aaaaaaa"],
+    [{ branch: "trunk" } as SonarScope, "trunk"],
   ])("names %j as %s", (scope, name) => {
     expect(scopeName(scope)).toBe(name);
   });
@@ -250,10 +253,13 @@ describe("scopeFromArguments", () => {
     [["26"], { pullRequest: 26 }],
     [["main"], { branch: "main" }],
     [["main", commit], { branch: "main", revision: commit }],
+    [["trunk", commit], { branch: "trunk", revision: commit }],
+    [["release/1.2"], { branch: "release/1.2" }],
+    [["0x10"], { branch: "0x10" }],
     [[], null],
     [["0"], null],
-    [["0x10"], null],
-    [["1e2"], null],
+    [["-x"], null],
+    [["a b"], null],
     [["26", "extra"], null],
     [["main", "abc1234"], null],
     [["main", commit, "extra"], null],

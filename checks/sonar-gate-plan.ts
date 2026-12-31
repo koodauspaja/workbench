@@ -1,19 +1,21 @@
 /**
- * What SonarCloud must hold for a pull request, or for `main` at a commit, to
+ * What SonarCloud must hold for a pull request, or for a branch at a commit, to
  * pass: nothing at all. Which answers to ask for, how to read them, and the
  * findings to name. Pure; the requests are in `sonar-gate-steps.ts`.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import type { Verdict } from "../shared/command.ts";
 
 /**
- * A pull request, or `main`, optionally at the commit its analysis must be of.
+ * A pull request, or a branch, optionally at the commit its analysis must be of.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
-export type SonarScope = { pullRequest: number } | { branch: "main"; revision?: string };
+export type SonarScope = { pullRequest: number } | { branch: string; revision?: string };
 
 /**
  * Every issue SonarCloud holds, those accepted or marked false positive in its
@@ -65,12 +67,12 @@ export const paths = {
   // new_violations tell a count Sonar left out from one that is missing.
   duplication: (project: string, scope: SonarScope) =>
     `/api/measures/component?${scoped({ component: project, metricKeys: [duplicationMetric(scope), "new_lines", "new_violations"].join(",") }, scope)}`,
-  analysis: (project: string) =>
-    `/api/project_analyses/search?${new URLSearchParams({ project, branch: "main", ps: "1" }).toString()}`,
+  analysis: (project: string, branch: string) =>
+    `/api/project_analyses/search?${new URLSearchParams({ project, branch, ps: "1" }).toString()}`,
 };
 
 /**
- * The duplication metric: new lines for a pull request, all lines for `main`.
+ * The duplication metric: new lines for a pull request, all lines for a branch.
  *
  * decisions/019-strict-sonar-gate.md
  */
@@ -85,7 +87,9 @@ function duplicationMetric(scope: SonarScope): string {
  */
 export function scopeName(scope: SonarScope): string {
   if ("pullRequest" in scope) return `pull request #${scope.pullRequest}`;
-  return scope.revision === undefined ? "main" : `main at ${scope.revision.slice(0, 7)}`;
+  return scope.revision === undefined
+    ? scope.branch
+    : `${scope.branch} at ${scope.revision.slice(0, 7)}`;
 }
 
 /**
@@ -292,19 +296,28 @@ const PULL_REQUEST = /^[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
- * The scope the arguments name: a pull request number, or `main` with an
+ * A branch name: what git allows, without a leading dash an option could be
+ * read from, and never all digits, which name a pull request.
+ *
+ * decisions/087-sonar-gate-branch.md
+ */
+const BRANCH = /^(?!-)(?!\d+$)[\w./-]+$/;
+
+/**
+ * The scope the arguments name: a pull request number, or a branch with an
  * optional full commit id. `null` for anything else.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function scopeFromArguments(args: readonly string[]): SonarScope | null {
   const [first, revision, ...rest] = args;
-  if (rest.length > 0) return null;
-  if (first === "main") {
-    if (revision === undefined) return { branch: "main" };
-    return COMMIT.test(revision) ? { branch: "main", revision } : null;
+  if (rest.length > 0 || first === undefined) return null;
+  if (BRANCH.test(first)) {
+    if (revision === undefined) return { branch: first };
+    return COMMIT.test(revision) ? { branch: first, revision } : null;
   }
-  if (first === undefined || revision !== undefined || !PULL_REQUEST.test(first)) return null;
+  if (revision !== undefined || !PULL_REQUEST.test(first)) return null;
   const pullRequest = Number(first);
   return Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
 }
