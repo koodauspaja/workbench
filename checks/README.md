@@ -8,7 +8,7 @@ npm install --save-dev --save-exact @koodauspaja/checks
 
 | Command | Fails when | Needs |
 |---|---|---|
-| `koodauspaja-sonar-gate <pull request number>` or `koodauspaja-sonar-gate main [commit]` | SonarCloud holds any issue, security hotspot or duplicated line for the pull request, or for `main` at that commit, waived in SonarCloud or not | `sonar-project.properties` with `sonar.projectKey`, in the folder it runs in; `SONAR_TOKEN` only for a private project |
+| `koodauspaja-sonar-gate <pull request number>` or `koodauspaja-sonar-gate <branch> [commit]` | SonarCloud holds any issue, security hotspot or duplicated line for the pull request, or for the branch at that commit, waived in SonarCloud or not | `sonar-project.properties` with `sonar.projectKey`, in the folder it runs in; `SONAR_TOKEN` only for a private project |
 | `koodauspaja-commit-subject <base>..<head>`, `--subject <text>` or `--message <file>` | a commit subject, a pull request title or a commit message file names the review it answers instead of the change | git, for a range |
 | `koodauspaja-issue-boxes <pull request number>` | a box on an issue the pull request closes is neither ticked nor explained after an em dash in bold: `- [ ] The criterion — **not ticked: why**` | `GITHUB_REPOSITORY=owner/name`; `GH_TOKEN` or `GITHUB_TOKEN` for a private repository |
 

@@ -70,7 +70,7 @@ install scripts. The scan is told SonarCloud's address, whatever
 | Check | Runs | Fails when |
 |---|---|---|
 | `CI / Lint, types and unit tests` | the exact npm in `package.json`'s `packageManager`, `npm ci --ignore-scripts`, then `npm run verify`; on a release pull request, from a `release/` branch, with every commit fetched, also `node release/release-pr.ts --check` (setup 009) | as `npm run verify` would, or a release pull request no longer holds what `main` plans |
-| `CI / SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| main <commit>>`, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
+| `CI / SonarCloud scan` | the analysis, with the first check's coverage report, then the strict gate, `node checks/sonar-gate.ts <pull request number \| branch <commit>>`, the branch pushed, which also runs by hand from a clone | SonarCloud's quality gate fails, or SonarCloud holds anything at all |
 | `Pull request text / Commit messages` | the pull request text workflow, on a pull request only, run again when the pull request is edited: `node checks/commit-subject.ts <base>..<head>` on every commit it adds, and `--subject` on its title, which a squash merge makes the subject on `main` | a subject or the title names the review it answers instead of the change (`CLAUDE.md`) |
 | `Pull request text / Issue checkboxes` | the same workflow and runs, with a read-only token for issues and pull requests: the exact npm, `npm ci --ignore-scripts --omit=dev` for its Markdown parser, then `node checks/issue-boxes.ts <pull request number>`, which also runs by hand with `GITHUB_REPOSITORY` set. An edit to an issue starts nothing, so a box ticked after the pull request opened needs the job re-run | a box on an issue the pull request closes is neither ticked nor explained after an em dash in bold (`CLAUDE.md`) |
 
@@ -78,7 +78,7 @@ install scripts. The scan is told SonarCloud's address, whatever
 judges new code by ratings, so a single minor finding can pass it. So after the
 scan the strict gate reads SonarCloud's findings itself and fails on any issue,
 security hotspot or duplicated line it holds: for a pull request, that pull
-request's; for a push to `main`, `main`'s at the commit just analysed, so a rule
+request's; for a push, the pushed branch's at the commit just analysed, so a rule
 SonarCloud adds later fails the next push. A finding waived in SonarCloud's
 interface still counts: a finding that is wrong for the code is ignored in
 `sonar-project.properties`, with its reason. The gate needs no token, the

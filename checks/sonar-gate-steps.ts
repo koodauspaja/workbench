@@ -1,9 +1,10 @@
 /**
- * Reads what SonarCloud holds for a pull request or for `main`, and fails on
+ * Reads what SonarCloud holds for a pull request or for a branch, and fails on
  * anything at all, naming each finding. The reading is passed in, so the tests
  * need no network.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -57,10 +58,11 @@ export function sonarReader(token: string | undefined): ReadJson {
 
 /**
  * Reads a scope's issues, its hotspots in both review statuses and its
- * duplication, and judges them. For `main` at a commit, the analysed commit is
- * read before and after, so a newer analysis's findings are never judged as its.
+ * duplication, and judges them. For a branch at a commit, the analysed commit
+ * is read before and after, so a newer analysis's findings are never judged as its.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export async function checkGate(
   scope: SonarScope,
@@ -68,7 +70,10 @@ export async function checkGate(
   read: ReadJson
 ): Promise<Verdict> {
   const atCommit = "branch" in scope && scope.revision !== undefined;
-  const analysed = atCommit ? analysedRevision(await read(paths.analysis(project))) : undefined;
+  const branch = "branch" in scope ? scope.branch : "";
+  const analysed = atCommit
+    ? analysedRevision(await read(paths.analysis(project, branch)))
+    : undefined;
   const issues = issueFindings(await read(paths.issues(project, scope)));
   const hotspots: Findings = { total: 0, lines: [] };
   for (const status of HOTSPOT_STATUSES) {
@@ -77,8 +82,8 @@ export async function checkGate(
     hotspots.lines.push(...found.lines);
   }
   const duplicated = duplicatedLines(await read(paths.duplication(project, scope)), scope);
-  if (atCommit && analysedRevision(await read(paths.analysis(project))) !== analysed) {
-    throw new Error("SonarCloud analysed main again while this read it; run it again");
+  if (atCommit && analysedRevision(await read(paths.analysis(project, branch))) !== analysed) {
+    throw new Error(`SonarCloud analysed ${branch} again while this read it; run it again`);
   }
   return verdict(scope, { issues, hotspots, duplicated, analysed });
 }
@@ -89,6 +94,7 @@ export async function checkGate(
  *
  * decisions/019-strict-sonar-gate.md
  * decisions/033-publish-checks.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function runGate(
   argv: readonly string[],
@@ -99,7 +105,7 @@ export function runGate(
 ): Promise<number> {
   const scope = scopeFromArguments(argv.slice(2));
   if (scope === null) {
-    output.err("Usage: koodauspaja-sonar-gate <pull request number | main [commit]>");
+    output.err("Usage: koodauspaja-sonar-gate <pull request number | branch [commit]>");
     return Promise.resolve(1);
   }
   if (properties === null) {

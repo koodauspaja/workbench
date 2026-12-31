@@ -144,9 +144,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       # Stricter than SonarCloud's built-in gate: nothing at all held for this
-      # pull request, or for main at this commit, waived in its interface or not.
+      # pull request, or for the pushed branch at this commit, waived in its
+      # interface or not.
       # No token: the project is public, and this runs the pull request's code.
       # decisions/019-strict-sonar-gate.md
+      # decisions/087-sonar-gate-branch.md
       # A project's checks, from its lockfile, its integrity checked, and no
       # package's install script; after the scan, which installs nothing.
       - name: The npm in packageManager
@@ -159,6 +161,9 @@ jobs:
         env:
           CHECKS: ${{ inputs.checks }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+          # The branch a push analysed; a tag names none, so its push gates the default branch.
+          # decisions/087-sonar-gate-branch.md
+          BRANCH: ${{ github.ref_type == 'branch' && github.ref_name || github.event.repository.default_branch }}
         run: |
           gate() {
             if [ "$CHECKS" = source ]; then
@@ -170,5 +175,5 @@ jobs:
           if [ -n "$PULL_REQUEST" ]; then
             gate "$PULL_REQUEST"
           else
-            gate main "$GITHUB_SHA"
+            gate "$BRANCH" "$GITHUB_SHA"
           fi

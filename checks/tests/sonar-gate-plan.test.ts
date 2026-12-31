@@ -3,6 +3,7 @@
  * verdict.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -62,8 +63,10 @@ describe("paths", () => {
     );
   });
 
-  it("asks for main's latest analysis", () => {
-    expect(paths.analysis("p")).toBe("/api/project_analyses/search?project=p&branch=main&ps=1");
+  it("asks for the branch's latest analysis", () => {
+    expect(paths.analysis("p", "trunk")).toBe(
+      "/api/project_analyses/search?project=p&branch=trunk&ps=1"
+    );
   });
 });
 
@@ -72,6 +75,7 @@ describe("scopeName", () => {
     [pr, "pull request #26"],
     [main, "main"],
     [{ branch: "main", revision: commit } as SonarScope, "main at aaaaaaa"],
+    [{ branch: "trunk" } as SonarScope, "trunk"],
   ])("names %j as %s", (scope, name) => {
     expect(scopeName(scope)).toBe(name);
   });
@@ -243,6 +247,13 @@ describe("verdict", () => {
       verdict(scope, { issues: none, hotspots: none, duplicated: 0, analysed: commit }).passed
     ).toBe(true);
   });
+
+  it("names the branch it judges, not main, when that branch's analysis is of another commit", () => {
+    const report = { issues: none, hotspots: none, duplicated: 0, analysed: "b".repeat(40) };
+    const judged = verdict({ branch: "trunk", revision: commit }, report);
+    expect(judged.lines[0]).toBe("SonarCloud, trunk at aaaaaaa:");
+    expect(judged.lines[1]).toContain("a later push's gate judges trunk");
+  });
 });
 
 describe("scopeFromArguments", () => {
@@ -250,10 +261,14 @@ describe("scopeFromArguments", () => {
     [["26"], { pullRequest: 26 }],
     [["main"], { branch: "main" }],
     [["main", commit], { branch: "main", revision: commit }],
+    [["trunk", commit], { branch: "trunk", revision: commit }],
+    [["release/1.2"], { branch: "release/1.2" }],
+    [["release/1.0+hotfix"], { branch: "release/1.0+hotfix" }],
+    [["123", commit], { branch: "123", revision: commit }],
+    [["", commit], null],
+    [["0x10"], { branch: "0x10" }],
     [[], null],
     [["0"], null],
-    [["0x10"], null],
-    [["1e2"], null],
     [["26", "extra"], null],
     [["main", "abc1234"], null],
     [["main", commit, "extra"], null],

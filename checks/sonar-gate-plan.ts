@@ -1,19 +1,21 @@
 /**
- * What SonarCloud must hold for a pull request, or for `main` at a commit, to
+ * What SonarCloud must hold for a pull request, or for a branch at a commit, to
  * pass: nothing at all. Which answers to ask for, how to read them, and the
  * findings to name. Pure; the requests are in `sonar-gate-steps.ts`.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 
 import type { Verdict } from "../shared/command.ts";
 
 /**
- * A pull request, or `main`, optionally at the commit its analysis must be of.
+ * A pull request, or a branch, optionally at the commit its analysis must be of.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
-export type SonarScope = { pullRequest: number } | { branch: "main"; revision?: string };
+export type SonarScope = { pullRequest: number } | { branch: string; revision?: string };
 
 /**
  * Every issue SonarCloud holds, those accepted or marked false positive in its
@@ -55,24 +57,26 @@ function scoped(query: Record<string, string>, scope: SonarScope): string {
  * The paths to read for a scope.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export const paths = {
   issues: (project: string, scope: SonarScope) =>
     `/api/issues/search?${scoped({ componentKeys: project, issueStatuses: ISSUE_STATUSES, ps: String(PAGE_SIZE) }, scope)}`,
   hotspots: (project: string, scope: SonarScope, status: (typeof HOTSPOT_STATUSES)[number]) =>
     `/api/hotspots/search?${scoped({ projectKey: project, status, ps: String(PAGE_SIZE) }, scope)}`,
-  // New duplicated lines for a pull request, all of them for main; new_lines and
+  // New duplicated lines for a pull request, all of them for a branch; new_lines and
   // new_violations tell a count Sonar left out from one that is missing.
   duplication: (project: string, scope: SonarScope) =>
     `/api/measures/component?${scoped({ component: project, metricKeys: [duplicationMetric(scope), "new_lines", "new_violations"].join(",") }, scope)}`,
-  analysis: (project: string) =>
-    `/api/project_analyses/search?${new URLSearchParams({ project, branch: "main", ps: "1" }).toString()}`,
+  analysis: (project: string, branch: string) =>
+    `/api/project_analyses/search?${new URLSearchParams({ project, branch, ps: "1" }).toString()}`,
 };
 
 /**
- * The duplication metric: new lines for a pull request, all lines for `main`.
+ * The duplication metric: new lines for a pull request, all lines for a branch.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 function duplicationMetric(scope: SonarScope): string {
   return "pullRequest" in scope ? "new_duplicated_lines" : "duplicated_lines";
@@ -82,10 +86,13 @@ function duplicationMetric(scope: SonarScope): string {
  * What the output calls a scope.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function scopeName(scope: SonarScope): string {
   if ("pullRequest" in scope) return `pull request #${scope.pullRequest}`;
-  return scope.revision === undefined ? "main" : `main at ${scope.revision.slice(0, 7)}`;
+  return scope.revision === undefined
+    ? scope.branch
+    : `${scope.branch} at ${scope.revision.slice(0, 7)}`;
 }
 
 /**
@@ -212,15 +219,16 @@ export function duplicatedLines(answer: unknown, scope: SonarScope): number {
 }
 
 /**
- * The commit SonarCloud's latest analysis of `main` was of.
+ * The commit SonarCloud's latest analysis of a branch was of.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function analysedRevision(answer: unknown): string {
   const analyses = (answer as { analyses?: unknown } | null)?.analyses;
   const revision = Array.isArray(analyses) ? (analyses[0] as Row | undefined)?.revision : undefined;
   if (typeof revision !== "string" || !COMMIT.test(revision)) {
-    throw new TypeError("SonarCloud names no analysed commit of main");
+    throw new TypeError("SonarCloud names no analysed commit of the branch");
   }
   return revision;
 }
@@ -238,17 +246,18 @@ export interface Report {
 }
 
 /**
- * Passes only with no issue, no hotspot and no duplicated line, and for `main`
- * at a commit, an analysis of that commit. Every finding is listed.
+ * Passes only with no issue, no hotspot and no duplicated line, and for a
+ * branch at a commit, an analysis of that commit. Every finding is listed.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function verdict(scope: SonarScope, report: Report): Verdict {
   const lines = [`SonarCloud, ${scopeName(scope)}:`];
   let passed = true;
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
-    lines.push(anotherCommit(String(report.analysed), scope.revision));
+    lines.push(anotherCommit(scope.branch, String(report.analysed), scope.revision));
   }
   for (const [name, findings] of [
     ["Issues", report.issues],
@@ -266,15 +275,16 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
 }
 
 /**
- * What to say when main's latest analysis is of another commit: which came
+ * What to say when a branch's latest analysis is of another commit: which came
  * first decides whether this run can be left or must be run again, and git
  * tells it.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
-function anotherCommit(analysed: string, judged: string): string {
+function anotherCommit(branch: string, analysed: string, judged: string): string {
   const check = `git merge-base --is-ancestor ${judged} ${analysed}`;
-  return `  Its latest analysis is of ${analysed.slice(0, 7)}, not ${judged.slice(0, 7)}. After a fetch, \`${check}\` tells which came first: exit 0, a later push's gate judges main and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`;
+  return `  Its latest analysis is of ${analysed.slice(0, 7)}, not ${judged.slice(0, 7)}. After a fetch, \`${check}\` tells which came first: exit 0, a later push's gate judges ${branch} and this run can be left; exit 1, rerun it; any other exit, git could not tell, so fetch again before deciding.`;
 }
 
 /**
@@ -292,19 +302,20 @@ const PULL_REQUEST = /^[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
- * The scope the arguments name: a pull request number, or `main` with an
- * optional full commit id. `null` for anything else.
+ * The scope the arguments name: with a full commit id, the branch before it,
+ * as given, since SonarCloud says when it holds no such branch; alone, a pull
+ * request number, or else a branch. `null` for anything else.
  *
  * decisions/019-strict-sonar-gate.md
+ * decisions/087-sonar-gate-branch.md
  */
 export function scopeFromArguments(args: readonly string[]): SonarScope | null {
   const [first, revision, ...rest] = args;
-  if (rest.length > 0) return null;
-  if (first === "main") {
-    if (revision === undefined) return { branch: "main" };
-    return COMMIT.test(revision) ? { branch: "main", revision } : null;
-  }
-  if (first === undefined || revision !== undefined || !PULL_REQUEST.test(first)) return null;
+  if (rest.length > 0 || first === undefined) return null;
+  if (first === "") return null;
+  if (revision !== undefined) return COMMIT.test(revision) ? { branch: first, revision } : null;
+  // Digits alone are a pull request's, which a branch so named gives way to.
+  if (!/^\d+$/.test(first)) return { branch: first };
   const pullRequest = Number(first);
-  return Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
+  return PULL_REQUEST.test(first) && Number.isSafeInteger(pullRequest) ? { pullRequest } : null;
 }
