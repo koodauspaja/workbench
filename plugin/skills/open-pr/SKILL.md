@@ -53,7 +53,9 @@ this skill, they hold.
    Documentation is a `README` or `CHANGELOG`, or Markdown under the
    repository's own `docs/` or `decisions/`, never in a dot-folder such as
    `.github/`, in a skill's folder, or named `CLAUDE` or `AGENTS`; any other
-   Markdown counts as code, since it says what a tool does or what may merge. And it passes only with none of Sourcery's threads
+   Markdown counts as code, since it says what a tool does or what may merge.
+   Instructions kept under `docs/` would pass as documentation, so they are
+   kept elsewhere. And it passes only with none of Sourcery's threads
    left unanswered; an unresolved thread with
    more replies than it can read at once it refuses to judge, and that one is
    read on GitHub. A green
@@ -80,10 +82,11 @@ this skill, they hold.
 
    | Low | High |
    |---|---|
-   | Documentation, comments, formatting | Logic, anything that writes data |
+   | Documentation as the verdict counts it, comments, formatting | Logic, anything that writes data |
    | A rename that changes no behaviour | Access, secrets, a migration |
    | A test that weakens no test | A big change to what a page shows |
    | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
+   | | Any other Markdown that tells a tool what to do: a skill's files, an agent's instructions |
 
    In doubt, it is high, and a commit holding both is high. Only ratings by
    the pull request's author count, and only when GitHub gives them write
