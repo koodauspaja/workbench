@@ -2,6 +2,12 @@
 
 The releases of `@koodauspaja/release`, newest first.
 
+## 0.4.0 (2026-12-31)
+
+### Features
+
+- Write a new project's shared files as its first pull request, under an issue of its own ([#86](https://github.com/koodauspaja/workbench/pull/86))
+
 ## 0.3.0 (2026-12-28)
 
 ### Features
