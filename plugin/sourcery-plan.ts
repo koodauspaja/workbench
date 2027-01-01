@@ -5,6 +5,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/068-risk-rated-commits.md
+ * decisions/093-unread-ratings-list.md
  */
 
 /**
@@ -170,8 +171,9 @@ function isTests(folder: string): boolean {
  * Whether a changed file is one a rating may judge: source or a test in
  * TypeScript or JavaScript, in a folder, none of instructions, and not named
  * as a tool's configuration. A file at the repository's top is configuration,
- * whatever its name; anything else a rating does not judge, CI, a dot-file or
- * instructions among them, needs a full review, however its commit is rated.
+ * whatever its name; anything else a rating does not judge, a workflow, a
+ * dot-file or instructions among them, needs a full review, however its
+ * commit is rated.
  *
  * decisions/068-risk-rated-commits.md
  */
@@ -199,11 +201,11 @@ const LOW = /^Risk: low for ([0-9a-f]{40}): \S/;
 
 /**
  * Each of `commits`' rating in the comments of `author`, the pull request's, as
- * they stand: low only when a line rates it low exactly and no other line
- * names it, by its first seven characters, as git shortens ids, wherever they
- * stand; any other mention, a high rating however written among them, makes
- * it high. Nobody else's counts; the steps
- * give no ratings at all when the author cannot write.
+ * they stand: low only when every line naming it, by its first seven
+ * characters, as git shortens ids, wherever they stand, rates it low exactly
+ * and names it nowhere else; any other mention, a high rating however written
+ * among them, makes it high. Nobody else's counts; the steps give no ratings
+ * at all when the author cannot write.
  *
  * decisions/068-risk-rated-commits.md
  */
@@ -303,6 +305,7 @@ function kindOf(path: string): string {
  *
  * decisions/053-plugin.md
  * decisions/068-risk-rated-commits.md
+ * decisions/093-unread-ratings-list.md
  */
 function changedLines(judged: Judged): string[] {
   const { since } = judged;
@@ -311,12 +314,15 @@ function changedLines(judged: Judged): string[] {
   }
   const rebased = since.ahead ? "" : ", rebased since";
   const more = since.complete ? "" : ", and possibly more";
+  // When the ratings were not read, list no commit: one shown as not rated
+  // would ask for a rating, which changes nothing until they are.
+  const rated = since.unread === undefined ? since.commits : undefined;
   return [
     `Changed since the full review of ${since.commit.slice(0, 7)}${rebased}${more}:`,
     ...since.paths.map((path) => `  ${kindOf(path)}: ${path}`),
     ...(since.unread === undefined ? [] : [`Ratings not read: ${since.unread}.`]),
-    ...(since.commits === undefined ? [] : ["Commits since, as their author rated them:"]),
-    ...(since.commits ?? []).map(
+    ...(rated === undefined ? [] : ["Commits since, as their author rated them:"]),
+    ...(rated ?? []).map(
       (commit) => `  ${since.ratings?.[commit] ?? "not rated"}: ${commit.slice(0, 7)}`
     ),
   ];

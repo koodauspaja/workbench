@@ -6,6 +6,7 @@
  *
  * decisions/053-plugin.md
  * decisions/068-risk-rated-commits.md
+ * decisions/093-unread-ratings-list.md
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +126,8 @@ describe("commits rated by their author", () => {
       [one]: "low",
       [two]: "low",
     });
+    // The same low rating posted twice, as a retried post would, says nothing new.
+    expect(rate(`Risk: low for ${one}: a test`, `Risk: low for ${one}: a test`)[one]).toBe("low");
     // Any other mention, a high rating however written among them, makes it high.
     for (const later of [
       `Risk: high for ${one}: logic`,
@@ -146,7 +149,7 @@ describe("commits rated by their author", () => {
     expect(ratingsFrom(others, "author", [one])).toEqual({});
   });
 
-  it("lets a rating judge only source and tests, never configuration, CI or instructions", () => {
+  it("lets a rating judge only source and tests, never configuration, workflows or instructions", () => {
     for (const path of [
       "src/a.ts",
       "plugin/sourcery-plan.ts",
@@ -521,9 +524,11 @@ describe("runCommand", () => {
     ] as Rule[];
     expect(run(high).code).toBe(1);
     const reader = [[["collaborators/author/permission"], ok("read\n")], ...rules] as Rule[];
-    expect(run(reader).output.errs).toContain(
+    const unreadErrs = run(reader).output.errs;
+    expect(unreadErrs).toContain(
       "Ratings not read: the author, author, cannot write to the repository."
     );
+    expect(unreadErrs.join("\n")).not.toContain("not rated");
     const unread = [
       [["collaborators/author/permission"], failed("gh: Not Found (HTTP 404)")],
       ...rules,
