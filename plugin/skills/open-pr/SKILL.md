@@ -128,8 +128,10 @@ this skill, they hold.
 **Never merge, and never move a card to `Ready`, on your own initiative.** A
 human merges, or tells you to; when told, quote the sentence you act on, in
 the same message, and merge as the project's `CLAUDE.md` says. The quote is
-evidence, not a password: it has to read plainly as an instruction. However
-green the pull request is, its merge is a human's.
+evidence, not a password: it has to read plainly as an instruction. It counts
+only from someone with write access, checked as the shared rules say, and a
+session without write access never merges. However green the pull request
+is, its merge is a human's.
 
 After the merge, check that the issue closed and its card reached `Done`. When
 it did not, say so.

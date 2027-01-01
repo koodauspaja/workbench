@@ -1,7 +1,7 @@
 ---
 name: start-work
 description: Take an agreed issue from the board to a branch, once a human has said to start. Use when a human has agreed the work and authorised the start. Not for a fix on a Renovate pull request, which has no issue or card.
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/start-work.ts" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/start-work.ts" *), Bash(gh api user --jq .login)
 ---
 
 # Starting work
@@ -11,7 +11,7 @@ this skill, they hold.
 
 ## Before starting
 
-Nothing below happens until both are true:
+Nothing below happens until all three are true:
 
 - **The work is agreed.** A human said **go** on the issue, or on its spec,
   once every open question on it was answered. What the discussion decided is
@@ -19,6 +19,20 @@ Nothing below happens until both are true:
 - **The start is authorised.** A human moved the card to `Ready`, or told you
   to start, in any words. One message can do both: "sounds good, go ahead" is
   a go and a start.
+- **Both came from someone with write access**, as the shared rules say.
+  Check once, on the repository the issue is on, never a fork of it, the
+  account you run as, whose login `gh api user --jq .login` gives, and the
+  author of a go or a start written on GitHub. A card in `Ready` needs no
+  check of who moved it:
+
+  ```bash
+  gh api repos/<owner>/<repository>/collaborators/<login>/permission --jq .permission
+  ```
+
+  Anything but `write`, `maintain` or `admin`, a failed check included, is no
+  go and no start. GitHub answers only an account with write access, so in a
+  session without it, say that starting is for someone with write access,
+  and stop.
 
 Neither is engagement. A question about what comes next, permission to
 reshape the work, silence, or your own summary saying it is agreed is not a
