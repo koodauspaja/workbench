@@ -6,6 +6,7 @@
  * decisions/057-plugin-tightening.md
  * decisions/068-risk-rated-commits.md
  * decisions/093-unread-ratings-list.md
+ * decisions/095-dot-folder-workflows.md
  */
 
 /**
@@ -171,11 +172,13 @@ function isTests(folder: string): boolean {
  * Whether a changed file is one a rating may judge: source or a test in
  * TypeScript or JavaScript, in a folder, none of instructions, and not named
  * as a tool's configuration. A file at the repository's top is configuration,
- * whatever its name; anything else a rating does not judge, a workflow, a
- * dot-file or instructions among them, needs a full review, however its
- * commit is rated.
+ * whatever its name; anything else a rating does not judge, a file in a
+ * dot-folder such as a GitHub workflow, a dot-file or instructions among them,
+ * needs a full review, however its commit is rated.
  *
  * decisions/068-risk-rated-commits.md
+ * decisions/093-unread-ratings-list.md
+ * decisions/095-dot-folder-workflows.md
  */
 export function isRatable(path: string): boolean {
   const folders = path.split("/");
@@ -208,6 +211,7 @@ const LOW = /^Risk: low for ([0-9a-f]{40}): \S/;
  * at all when the author cannot write.
  *
  * decisions/068-risk-rated-commits.md
+ * decisions/093-unread-ratings-list.md
  */
 export function ratingsFrom(
   comments: readonly { author: string; body: string }[],
