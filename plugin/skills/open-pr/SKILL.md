@@ -54,8 +54,11 @@ this skill, they hold.
    Documentation is a `README` or `CHANGELOG`, or Markdown under the
    repository's own `docs/` or `decisions/`, never in a dot-folder such as
    `.github/`, in a skill's, a command's, an agent's or a hook's folder, or
-   named `CLAUDE` or `AGENTS`; any other
+   named `CLAUDE`, `AGENTS` or `SKILL`; any other
    Markdown counts as code, since it says what a tool does or what may merge.
+   Ratings decide only over source and tests in TypeScript or JavaScript, in
+   a folder: configuration, any file at the repository's top among it, CI, a
+   dot-file or instructions need a full review however their commit is rated.
    Instructions kept under `docs/` would pass as documentation, so they are
    kept elsewhere. And it passes only with none of Sourcery's threads
    left unanswered; an unresolved thread with
@@ -87,29 +90,35 @@ this skill, they hold.
    | Documentation as the verdict counts it, comments, formatting | Logic, anything that writes data |
    | A rename that changes no behaviour | Access, secrets, a migration |
    | A test that weakens no test | A big change to what a page shows |
-   | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI |
+   | A small fix to copy | The rules that decide what may merge, whatever their file type: `CLAUDE.md`, review rules, branch protection, CI, a tool's configuration |
    | | Any other Markdown that tells a tool what to do: a skill's files, an agent's instructions |
+   | | A comment that turns a check off: `biome-ignore`, `@ts-expect-error`, `v8 ignore`, `NOSONAR` |
 
    In doubt, it is high, and a commit holding both is high. A commit is low
    only when a line rates it low exactly as above, with its full commit id
-   and its reason, and no other line of the author's comments names it, by
-   its id or seven of its first characters at least; any other mention of it
-   counts as high. Only ratings by
+   and its reason, and no other line of the author's comments holds its first
+   seven characters, wherever they stand; any other mention of it
+   counts as high, so in the pull request's own comments a commit's id
+   appears only in its rating; replies in review threads are not read. Only
+   ratings by
    the pull request's author count, and only when GitHub gives them write
    access to the repository, so an outside contributor cannot rate their own
    commits low.
 6. **When the verdict asks for a full review**, rate first any commit it
-   shows not rated, and read it again. When a commit is still rated high, or
-   a rebase came after the last full review, ask for one with
+   shows not rated, and read it again. When it still fails, whether a commit
+   is rated high, a file is marked for a full review, the ratings were not
+   read, or a rebase came after the last full review, ask for one with
    `@sourcery-ai review` alone in a comment, once every thread is answered,
-   and read the verdict again when it comes. A push gets only the
+   and read the verdict again when it comes; rating again changes none of
+   those. A push gets only the
    quick check by itself; over documentation alone, or commits all rated low,
    the verdict takes that.
 
 ## Keeping it current
 
 - **Behind the main branch:** rebase, never merge it in, and push with
-  `--force-with-lease`. A rebase after a full review needs a new full review.
+  `--force-with-lease`. A rebase after a full review needs a new full review,
+  and so would a merge of the main branch, whose commits no one here rates.
 - **A fix pushed while the review runs** restarts the round.
 
 ## Merging

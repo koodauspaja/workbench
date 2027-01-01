@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isDocumentation,
+  isRatable,
   type Judged,
   ratingsFrom,
   reviewKind,
@@ -131,6 +132,8 @@ describe("commits rated by their author", () => {
       `**Risk:** high for ${one}`,
       `Risk for ${one}: high`,
       `Risk: low for ${two}: and ${one} too`,
+      `Risk: high, decade${one}`,
+      `${two}${one.slice(0, 7)}`,
     ]) {
       expect(rate(`Risk: low for ${one}: a test`, later)[one], later).toBe("high");
     }
@@ -141,6 +144,36 @@ describe("commits rated by their author", () => {
     // Nobody else's comments count.
     const others = [{ author: "someone", body: `Risk: high for ${one}: says so` }];
     expect(ratingsFrom(others, "author", [one])).toEqual({});
+  });
+
+  it("lets a rating judge only source and tests, never configuration, CI or instructions", () => {
+    for (const path of [
+      "src/a.ts",
+      "plugin/sourcery-plan.ts",
+      "tests/a.test.ts",
+      "web/App.tsx",
+      "lib/x.mjs",
+    ]) {
+      expect(isRatable(path), path).toBe(true);
+    }
+    const guarded = [
+      "packages/web/.eslintrc.cjs",
+      "karma.conf.js",
+      "gulpfile.ts",
+      "vitest.workspace.ts",
+      "packages/e2e/wdio.conf.ts",
+      "vitest.config.ts",
+      "biome.json",
+      "package.json",
+      "tsconfig.json",
+      ".github/workflows/ci.yml",
+      ".github/scripts/x.js",
+      ".eslintrc.js",
+      "plugin/skills/x/helper.ts",
+      "sonar-project.properties",
+      "README.md",
+    ];
+    for (const path of guarded) expect(isRatable(path), path).toBe(false);
   });
 
   it("passes the quick check over code only when every commit since is rated low", () => {
@@ -178,6 +211,7 @@ describe("commits rated by their author", () => {
       "plugin/skills/open-pr/SKILL.md",
       "plugin/skills/open-pr/README.md",
       "plugin/skills/x/docs/rules.md",
+      "docs/skills-src/open-pr/SKILL.md",
       "plugin/commands/README.md",
       "plugin/agents/CHANGELOG.md",
       "docs/CLAUDE.md",
@@ -456,7 +490,7 @@ describe("runCommand", () => {
         ["api repos/", "compare/"],
         ok({ status: "ahead", files: [{ filename: "src/a.ts" }], total_commits: 2 }),
       ],
-      [["compare/", ".commits[]"], ok(`"${one}"\n"${two}"\n`)],
+      [["compare/", ".commits[]"], ok(`["${one}",1]\n["${two}",1]\n`)],
       [
         ["issues/9/comments"],
         ok(
@@ -476,7 +510,10 @@ describe("runCommand", () => {
     const range = calls.find((call) => call.join(" ").includes(".commits[]"));
     expect(range?.join(" ")).toContain(`compare/${BEFORE}...${HEAD}?per_page=100`);
     // Pages that repeat a commit do not make up for one never listed.
-    const repeated = [[["compare/", ".commits[]"], ok(`"${one}"\n"${one}"\n`)], ...rules] as Rule[];
+    const repeated = [
+      [["compare/", ".commits[]"], ok(`["${one}",1]\n["${one}",1]\n`)],
+      ...rules,
+    ] as Rule[];
     expect(run(repeated).code).toBe(1);
     const high = [
       [["issues/9/comments"], ok(comment("author", `Risk: high for ${two}: logic`))],
@@ -484,12 +521,16 @@ describe("runCommand", () => {
     ] as Rule[];
     expect(run(high).code).toBe(1);
     const reader = [[["collaborators/author/permission"], ok("read\n")], ...rules] as Rule[];
-    expect(run(reader).code).toBe(1);
+    expect(run(reader).output.errs).toContain(
+      "Ratings not read: the author, author, cannot write to the repository."
+    );
     const unread = [
       [["collaborators/author/permission"], failed("gh: Not Found (HTTP 404)")],
       ...rules,
     ] as Rule[];
-    expect(run(unread).code).toBe(1);
+    expect(run(unread).output.errs).toContain(
+      "Ratings not read: the author, author, has a permission GitHub did not say."
+    );
     // A comparison with more commits than GitHub listed is not read as rated.
     const truncated = [
       [
@@ -498,7 +539,43 @@ describe("runCommand", () => {
       ],
       ...rules,
     ] as Rule[];
-    expect(run(truncated).code).toBe(1);
+    expect(run(truncated).output.errs).toContain(
+      "Ratings not read: GitHub listed 2 of the 300 commits since the full review."
+    );
+    // A file no rating may judge needs a full review, however low its commit is rated.
+    const config = [
+      [
+        ["api repos/", "compare/"],
+        ok({
+          status: "ahead",
+          files: [{ filename: "src/a.ts" }, { filename: "biome.json" }],
+          total_commits: 2,
+        }),
+      ],
+      ...rules,
+    ] as Rule[];
+    // No file listed for commits that are there is not read as no change.
+    const unlisted = [
+      [["api repos/", "compare/"], ok({ status: "ahead", files: [], total_commits: 2 })],
+      ...rules,
+    ] as Rule[];
+    expect(run(unlisted).output.errs).toContain(
+      "Changed since the full review of aaaaaaa, and possibly more:"
+    );
+    const nameless = [[["pulls/9 --jq .user.login"], ok("\n")], ...rules] as Rule[];
+    expect(run(nameless).output.errs).toContain(
+      "Ratings not read: GitHub named no author's login."
+    );
+    const merged = [
+      [["compare/", ".commits[]"], ok(`["${one}",1]\n["${two}",2]\n`)],
+      ...rules,
+    ] as Rule[];
+    expect(run(merged).output.errs).toContain(
+      "Ratings not read: a merge came after the full review."
+    );
+    const judgedConfig = run(config);
+    expect(judgedConfig.code).toBe(1);
+    expect(judgedConfig.output.errs).toContain("  code for a full review: biome.json");
   });
 
   it("judges a renamed file by its old path too", () => {
