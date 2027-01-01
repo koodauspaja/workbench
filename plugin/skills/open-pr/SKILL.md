@@ -58,8 +58,8 @@ this skill, they hold.
    `SKILL`; any other Markdown counts as code, since it says what a tool does
    or what may merge. Ratings decide only over source and tests in TypeScript
    or JavaScript, in a folder: configuration, any file at the repository's top
-   among it, workflows, a dot-file or instructions need a full review however
-   their commit is rated. A check or a CI script kept anywhere else is source
+   among it, a file in a dot-folder such as a GitHub workflow, a dot-file or
+   instructions need a full review however their commit is rated. A check or a CI script kept anywhere else is source
    the verdict cannot tell from other code, so its commit is rated high
    (step 5): a low rating would let it through without a full review.
    Instructions kept under `docs/` would pass as documentation, so they are

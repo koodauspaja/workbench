@@ -149,8 +149,10 @@ describe("commits rated by their author", () => {
     expect(ratingsFrom(others, "author", [one])).toEqual({});
   });
 
-  it("lets a rating judge only source and tests, never configuration, workflows or instructions", () => {
+  it("lets a rating judge only source and tests, never configuration, a dot-folder or instructions", () => {
+    // A script in a plain folder is source, whatever the folder's name; a GitHub workflow sits in a dot-folder.
     for (const path of [
+      "ci/workflows/build.ts",
       "src/a.ts",
       "plugin/sourcery-plan.ts",
       "tests/a.test.ts",
