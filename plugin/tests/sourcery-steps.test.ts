@@ -528,7 +528,14 @@ describe("runCommand", () => {
     expect(unreadErrs).toContain(
       "Ratings not read: the author, author, cannot write to the repository."
     );
-    expect(unreadErrs.join("\n")).not.toContain("not rated");
+    // Ratings not read list no commit, under any label.
+    const listsNone = (errs: string[]) =>
+      errs.every(
+        (line) =>
+          !line.startsWith("Commits since") &&
+          ![one, two].some((id) => line.includes(id.slice(0, 7)))
+      );
+    expect(listsNone(unreadErrs)).toBe(true);
     const unread = [
       [["collaborators/author/permission"], failed("gh: Not Found (HTTP 404)")],
       ...rules,
@@ -577,7 +584,7 @@ describe("runCommand", () => {
     ] as Rule[];
     const mergedErrs = run(merged).output.errs;
     expect(mergedErrs).toContain("Ratings not read: a merge came after the full review.");
-    expect(mergedErrs.join("\n")).not.toContain("not rated");
+    expect(listsNone(mergedErrs)).toBe(true);
     const judgedConfig = run(config);
     expect(judgedConfig.code).toBe(1);
     expect(judgedConfig.output.errs).toContain("  code for a full review: biome.json");
