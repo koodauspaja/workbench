@@ -6,6 +6,7 @@
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
  * decisions/061-plugin-anywhere.md
+ * decisions/068-risk-rated-commits.md
  */
 
 import { type Output, processOutput } from "../shared/command.ts";
@@ -15,9 +16,11 @@ import {
   COMPARISON_FILE_LIMIT,
   dismissedFull,
   headReview,
+  isDocumentation,
   type Judged,
   lastFullReview,
   type Review,
+  ratingsFrom,
   type Since,
   SOURCERY_APP,
   SOURCERY_LOGIN,
@@ -76,6 +79,7 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 export function judge(gh: Gh, repository: string, pull: number): Judged {
   const base = `repos/${repository}`;
@@ -105,19 +109,29 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
   if (kind !== "full" && reviewed !== undefined) {
     // With a paging parameter, GitHub lists the comparison's files whole, up to its limit.
     const compare = `${base}/compare/${commitId(reviewed)}...${head}?per_page=1`;
-    const { status, files = [] } = ghJson(gh, ["api", compare]) as {
+    const {
+      status,
+      files = [],
+      total_commits: total,
+    } = ghJson(gh, ["api", compare]) as {
       status: string;
       files?: { filename: string; previous_filename?: string }[];
+      total_commits: number;
     };
     since = {
       commit: reviewed,
       ahead: status === "ahead",
-      complete: files.length < COMPARISON_FILE_LIMIT,
+      // No file listed for commits that are there is a list not read, not no change.
+      complete: files.length < COMPARISON_FILE_LIMIT && (files.length > 0 || total === 0),
       // A renamed file is judged by its old path too: code renamed to Markdown is still code.
       paths: files
         .flatMap((file) => [file.previous_filename ?? [], file.filename].flat())
         .map(printable),
     };
+    const documentation = since.paths.length > 0 && since.paths.every(isDocumentation);
+    if (since.ahead && since.complete && !documentation) {
+      Object.assign(since, rated(gh, base, pull, `${commitId(reviewed)}...${head}`, total));
+    }
   }
   const unanswered = unansweredThreads(gh, repository, pull);
   // A push while the verdict was read would have it judge a head no longer there.
@@ -133,6 +147,57 @@ export function judge(gh: Gh, repository: string, pull: number): Judged {
     since,
     unanswered,
   };
+}
+
+/**
+ * The commits of `range` and their ratings in the pull request author's
+ * comments, read only when more than documentation changed.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+function rated(
+  gh: Gh,
+  base: string,
+  pull: number,
+  range: string,
+  total: number
+): Pick<Since, "commits" | "ratings" | "unread"> {
+  // In pages of a fixed size, since GitHub's unpaged answer is a window of its own.
+  const path = `${base}/compare/${range}?per_page=100`;
+  const listed = lines(gh, path, ".commits[] | [.sha, (.parents | length)] | tojson") as [
+    string,
+    number,
+  ][];
+  const ids = [...new Set(listed.map(([sha]) => sha))].map(commitId);
+  const none = (unread: string) => ({ commits: ids, ratings: {}, unread });
+  // A merge, of the base branch or any other, brings commits nobody here rates.
+  if (listed.some(([, parents]) => parents > 1)) return none("a merge came after the full review");
+  // GitHub lists at most 250 commits of a comparison; one not listed is one not rated.
+  if (ids.length !== total) {
+    return none(`GitHub listed ${ids.length} of the ${total} commits since the full review`);
+  }
+  const login = ["--jq", '.user.login // ""'];
+  const author = ghText(gh, ["api", `${base}/pulls/${pull}`, ...login]).trim();
+  // A login from GitHub chooses the next request only if it is one.
+  if (!/^[A-Za-z0-9-]+(?:\[bot\])?$/.test(author)) return none("GitHub named no author's login");
+  // An author who cannot write, such as a fork's, rates nothing; a permission not read counts as none.
+  const permission = gh([
+    "api",
+    `${base}/collaborators/${author}/permission`,
+    "--jq",
+    ".permission",
+  ]);
+  if (!permission.ok || !["admin", "maintain", "write"].includes(permission.stdout.trim())) {
+    const why = permission.ok
+      ? "cannot write to the repository"
+      : "has a permission GitHub did not say";
+    return none(`the author, ${printable(author)}, ${why}`);
+  }
+  type ApiComment = { user: { login: string } | null; body: string | null };
+  const comments = (lines(gh, `${base}/issues/${pull}/comments`, ".[]") as ApiComment[]).map(
+    (row) => ({ author: row.user?.login ?? "", body: row.body ?? "" })
+  );
+  return { commits: ids, ratings: ratingsFrom(comments, author, ids) };
 }
 
 /**

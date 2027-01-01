@@ -4,6 +4,7 @@
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 
 /**
@@ -126,28 +127,124 @@ export function lastFullReview(reviews: readonly Review[], head: string): string
 }
 
 /**
- * Whether a changed file is documentation: Markdown outside any test folder,
- * whatever its common name, other than a skill, whose text is what a plugin does.
+ * Whether a changed file is documentation: a `README` or `CHANGELOG`, or
+ * Markdown under the repository's own `docs/` or `decisions/`. Never inside a
+ * test folder, a dot-folder such as `.github/` or `.claude/`, or a folder a
+ * plugin loads as instructions, and never `CLAUDE` or `AGENTS` instructions:
+ * any other Markdown says what a tool does or what may merge, so it is code.
  *
  * decisions/053-plugin.md
  * decisions/057-plugin-tightening.md
+ * decisions/068-risk-rated-commits.md
  */
 export function isDocumentation(path: string): boolean {
-  const tests = /(?:^|\/)(?:__tests?__|tests?|specs?)\//i;
-  return /\.md$/i.test(path) && !tests.test(path) && !/(?:^|\/)SKILL\.md$/.test(path);
+  const folders = path.split("/");
+  const name = folders.pop() as string;
+  if (!/\.md$/i.test(name) || /^(?:CLAUDE|AGENTS|SKILL)/i.test(name)) return false;
+  if (folders.some((folder) => instructions(folder) || isTests(folder))) return false;
+  return /^(?:README|CHANGELOG)/i.test(name) || ["docs", "decisions"].includes(folders[0] ?? "");
+}
+
+/**
+ * A folder of instructions: a dot-folder such as `.github/` or `.claude/`, or
+ * one a plugin loads every file of as instructions, a skill's, a command's,
+ * an agent's, an output style's or a hook's.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+function instructions(folder: string): boolean {
+  return folder.startsWith(".") || /^(?:skills|commands|agents|output-styles|hooks)$/i.test(folder);
+}
+
+/**
+ * A folder of tests, by the names projects give one.
+ *
+ * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
+ */
+function isTests(folder: string): boolean {
+  return /^(?:__tests?__|tests?|specs?)$/i.test(folder);
+}
+
+/**
+ * Whether a changed file is one a rating may judge: source or a test in
+ * TypeScript or JavaScript, in a folder, none of instructions, and not named
+ * as a tool's configuration. A file at the repository's top is configuration,
+ * whatever its name; anything else a rating does not judge, CI, a dot-file or
+ * instructions among them, needs a full review, however its commit is rated.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+export function isRatable(path: string): boolean {
+  const folders = path.split("/");
+  const name = folders.pop() as string;
+  if (folders.length === 0 || name.startsWith(".") || !/\.(?:[cm]?[jt]sx?)$/i.test(name))
+    return false;
+  return !/\.(?:config|conf)\./i.test(name) && !folders.some(instructions);
+}
+
+/**
+ * A commit's risk, as the author rates it after the first full review.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+export type Risk = "low" | "high";
+
+/**
+ * A low rating, the one form that counts: `Risk: low for <full commit id>: why`.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+const LOW = /^Risk: low for ([0-9a-f]{40}): \S/;
+
+/**
+ * Each of `commits`' rating in the comments of `author`, the pull request's, as
+ * they stand: low only when a line rates it low exactly and no other line
+ * names it, by its first seven characters, as git shortens ids, wherever they
+ * stand; any other mention, a high rating however written among them, makes
+ * it high. Nobody else's counts; the steps
+ * give no ratings at all when the author cannot write.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+export function ratingsFrom(
+  comments: readonly { author: string; body: string }[],
+  author: string,
+  commits: readonly string[]
+): Record<string, Risk> {
+  const lines = comments
+    .filter((each) => each.author === author)
+    .flatMap((each) => each.body.split("\n"));
+  const names = (line: string, commit: string) => line.toLowerCase().includes(commit.slice(0, 7));
+  const ratings: Record<string, Risk> = {};
+  for (const commit of commits) {
+    const low = (line: string) => LOW.exec(line)?.[1] === commit;
+    const named = lines.filter((line) => names(line, commit));
+    if (named.length === 0) continue;
+    ratings[commit] = named.every((line) => low(line) && !names(line.replace(commit, ""), commit))
+      ? "low"
+      : "high";
+  }
+  return ratings;
 }
 
 /**
  * What changed since the last full review: whether the head is ahead of it,
- * whether GitHub listed every file, and the files.
+ * whether GitHub listed every file, the files, and, when not all documentation,
+ * the commits and their author's ratings.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 export interface Since {
   commit: string;
   ahead: boolean;
   complete: boolean;
   paths: string[];
+  commits?: string[];
+  ratings?: Record<string, Risk>;
+  /** Why no rating was read, when none was. */
+  unread?: string;
 }
 
 /**
@@ -169,10 +266,11 @@ export interface Judged {
 
 /**
  * Whether the review is enough. The quick check, or silence beside a green
- * check-run, stands in for a full review only over documentation alone since
- * one the head is ahead of.
+ * check-run, stands in for a full review only over documentation alone, or
+ * commits all rated low, since one the head is ahead of.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 export function enough(judged: Judged): boolean {
   if (judged.unanswered > 0) return false;
@@ -180,13 +278,31 @@ export function enough(judged: Judged): boolean {
   if (judged.kind === "budget" || judged.kind === "skip") return false;
   if (judged.kind === "nothing" && (judged.check !== "success" || judged.dismissed)) return false;
   const since = judged.since;
-  return since?.ahead === true && since.complete && since.paths.every(isDocumentation);
+  if (since?.ahead !== true || !since.complete) return false;
+  // No file changed at all, as when code was changed and changed back, is not documentation.
+  if (since.paths.length > 0 && since.paths.every(isDocumentation)) return true;
+  if (!since.paths.every((path) => isDocumentation(path) || isRatable(path))) return false;
+  const { commits = [], ratings = {} } = since;
+  return commits.length > 0 && commits.every((commit) => ratings[commit] === "low");
 }
 
 /**
- * What changed since the last full review, as lines a person reads.
+ * What a changed file is, as the verdict reads it: documentation, code a
+ * rating may judge, or a file only a full review passes.
+ *
+ * decisions/068-risk-rated-commits.md
+ */
+function kindOf(path: string): string {
+  if (isDocumentation(path)) return "documentation";
+  return isRatable(path) ? "code" : "code for a full review";
+}
+
+/**
+ * What changed since the last full review, and each commit's rating, as lines
+ * a person reads.
  *
  * decisions/053-plugin.md
+ * decisions/068-risk-rated-commits.md
  */
 function changedLines(judged: Judged): string[] {
   const { since } = judged;
@@ -197,7 +313,12 @@ function changedLines(judged: Judged): string[] {
   const more = since.complete ? "" : ", and possibly more";
   return [
     `Changed since the full review of ${since.commit.slice(0, 7)}${rebased}${more}:`,
-    ...since.paths.map((path) => `  ${isDocumentation(path) ? "documentation" : "code"}: ${path}`),
+    ...since.paths.map((path) => `  ${kindOf(path)}: ${path}`),
+    ...(since.unread === undefined ? [] : [`Ratings not read: ${since.unread}.`]),
+    ...(since.commits === undefined ? [] : ["Commits since, as their author rated them:"]),
+    ...(since.commits ?? []).map(
+      (commit) => `  ${since.ratings?.[commit] ?? "not rated"}: ${commit.slice(0, 7)}`
+    ),
   ];
 }
 
@@ -224,7 +345,7 @@ export function verdict(judged: Judged): { passed: boolean; lines: string[] } {
         : []),
       passed
         ? "Enough to hand off."
-        : "Not enough to hand off: it needs a full review, every thread answered.",
+        : "Not enough to hand off: it needs a full review, or every commit since one rated low, and every thread answered.",
     ],
   };
 }
