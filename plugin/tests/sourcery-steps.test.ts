@@ -575,9 +575,9 @@ describe("runCommand", () => {
       [["compare/", ".commits[]"], ok(`["${one}",1]\n["${two}",2]\n`)],
       ...rules,
     ] as Rule[];
-    expect(run(merged).output.errs).toContain(
-      "Ratings not read: a merge came after the full review."
-    );
+    const mergedErrs = run(merged).output.errs;
+    expect(mergedErrs).toContain("Ratings not read: a merge came after the full review.");
+    expect(mergedErrs.join("\n")).not.toContain("not rated");
     const judgedConfig = run(config);
     expect(judgedConfig.code).toBe(1);
     expect(judgedConfig.output.errs).toContain("  code for a full review: biome.json");
