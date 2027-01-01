@@ -41,8 +41,8 @@ this skill, they hold.
 
 ## Its review
 
-1. **Wait for every check**, post the ratings of any commits pushed since
-   the last full review (step 5), then read Sourcery's verdict:
+1. **Wait for every check**, then read Sourcery's verdict; a commit it lists
+   as `not rated` gets its rating (step 5), and the verdict is read again:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/plugin/sourcery.ts" <pull request>
@@ -52,13 +52,16 @@ this skill, they hold.
    the head is ahead of, over nothing but documentation or over commits all
    rated low, a quick check or no review with a successful check.
    Documentation is a `README` or `CHANGELOG`, or Markdown under the
-   repository's own `docs/` or `decisions/`, never in a dot-folder such as
-   `.github/`, in a skill's, a command's, an agent's or a hook's folder, or
-   named `CLAUDE`, `AGENTS` or `SKILL`; any other
-   Markdown counts as code, since it says what a tool does or what may merge.
-   Ratings decide only over source and tests in TypeScript or JavaScript, in
-   a folder: configuration, any file at the repository's top among it, CI, a
-   dot-file or instructions need a full review however their commit is rated.
+   repository's own `docs/` or `decisions/`, never in a test folder, a
+   dot-folder such as `.github/`, or a skill's, a command's, an agent's, an
+   output style's or a hook's folder, and never named `CLAUDE`, `AGENTS` or
+   `SKILL`; any other Markdown counts as code, since it says what a tool does
+   or what may merge. Ratings decide only over source and tests in TypeScript
+   or JavaScript, in a folder: configuration, any file at the repository's top
+   among it, workflows, a dot-file or instructions need a full review however
+   their commit is rated. A check or a CI script kept anywhere else is source
+   the verdict cannot tell from other code, so its commit is rated high
+   (step 5): a low rating would let it through without a full review.
    Instructions kept under `docs/` would pass as documentation, so they are
    kept elsewhere. And it passes only with none of Sourcery's threads
    left unanswered; an unresolved thread with
@@ -77,9 +80,9 @@ this skill, they hold.
    `code-review` again, on what it changes.
 4. **At most three rounds.** When a third round still finds something, stop
    and ask the human how to go on.
-5. **Rate each commit pushed after the first full review**, in a comment on
-   the pull request, one line a commit, the full commit id, the level, and
-   why:
+5. **Rate each commit the verdict lists as `not rated`**, and no other, in a
+   comment on the pull request, one line a commit, the full commit id, the
+   level, and why:
 
    ```text
    Risk: low for <full commit id>: a test for the empty case, weakening none
@@ -95,18 +98,17 @@ this skill, they hold.
    | | A comment that turns a check off: `biome-ignore`, `@ts-expect-error`, `v8 ignore`, `NOSONAR` |
 
    In doubt, it is high, and a commit holding both is high. A commit is low
-   only when a line rates it low exactly as above, with its full commit id
-   and its reason, and no other line of the author's comments holds its first
-   seven characters, wherever they stand; any other mention of it
-   counts as high, so in the pull request's own comments a commit's id
-   appears only in its rating; replies in review threads are not read. Only
-   ratings by
-   the pull request's author count, and only when GitHub gives them write
-   access to the repository, so an outside contributor cannot rate their own
-   commits low.
+   only when every line of the author's comments that holds its first seven
+   characters, wherever they stand, rates it low exactly as above, with its
+   full commit id and its reason; any other mention of it counts as high, so
+   in the pull request's own comments a commit's id appears only in its
+   rating. Replies in review threads are not read. Only ratings by the pull
+   request's author count, and only when GitHub gives them write access to
+   the repository, so an outside contributor cannot rate their own commits
+   low.
 6. **When the verdict asks for a full review**, rate first any commit it
-   shows not rated, and read it again. When it still fails, whether a commit
-   is rated high, a file is marked for a full review, the ratings were not
+   lists as `not rated`, and read it again. When it still fails, whether a
+   commit is rated high, a file is marked for a full review, the ratings were not
    read, or a rebase came after the last full review, ask for one with
    `@sourcery-ai review` alone in a comment, once every thread is answered,
    and read the verdict again when it comes; rating again changes none of
