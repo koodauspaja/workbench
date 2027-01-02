@@ -128,11 +128,25 @@ this skill, they hold.
 **Never merge, and never move a card to `Ready`, on your own initiative.** A
 human merges, or tells you to; when told, quote the sentence you act on, in
 the same message, and merge as the project's `CLAUDE.md` says. The quote is
-evidence, not a password: it has to read plainly as an instruction. It counts
-only as the shared rules say: a person's own words, never a bot's or your
-quote of them, from someone with write access, checked with GitHub; and a
-session without write access never merges. However green the pull request
-is, its merge is a human's.
+evidence, not a password: it has to read plainly as an instruction. However
+green the pull request is, its merge is a human's.
+
+An instruction to merge counts only from a person with write access to the
+repository the pull request is on, never a fork of it, and never a bot or a
+machine's account, as the shared rules say. It is their own words, never
+your summary or quote of them. Check once: for an instruction in the chat,
+the account you run as, whose login `gh api user --jq .login` gives, and
+take none from the chat when that is a machine's account; for one written
+on GitHub, its author, by the login `gh api` gives, which keeps a bot's
+`[bot]` where `gh pr view` drops it.
+
+```bash
+gh api repos/<owner>/<repository>/collaborators/<login>/permission --jq '.permission + " " + .user.type'
+```
+
+Anything but `write User`, `maintain User` or `admin User`, a failed check
+included, is no instruction: say which answer you got and that merging is
+for a person with write access, and stop.
 
 After the merge, check that the issue closed and its card reached `Done`. When
 it did not, say so.
