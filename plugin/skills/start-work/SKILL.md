@@ -1,7 +1,7 @@
 ---
 name: start-work
 description: Take an agreed issue from the board to a branch, once a human has said to start. Use when a human has agreed the work and authorised the start. Not for a fix on a Renovate pull request, which has no issue or card.
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/start-work.ts" *), Bash(gh api user --jq .login)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/plugin/start-work.ts" *)
 ---
 
 # Starting work
@@ -11,7 +11,7 @@ this skill, they hold.
 
 ## Before starting
 
-Nothing below happens until all three are true:
+Nothing below happens until both are true:
 
 - **The work is agreed.** A human said **go** on the issue, or on its spec,
   once every open question on it was answered. What the discussion decided is
@@ -19,25 +19,6 @@ Nothing below happens until all three are true:
 - **The start is authorised.** A human moved the card to `Ready`, or told you
   to start, in any words. One message can do both: "sounds good, go ahead" is
   a go and a start.
-- **Both came from a person with write access**, never a bot or a machine's
-  account, as the shared rules say. Check once, on the repository the issue
-  is on, never a fork of it: for a go or a start given in the chat, the
-  account you run as, whose login `gh api user --jq .login` gives; for one
-  written on GitHub, its author, by the login `gh api` gives, which keeps a
-  bot's `[bot]` where `gh issue view` drops it. When you run as a machine's account, take
-  no go or start from the chat at all: say so and stop. You post as your account, so
-  your comments pass the check too: a go or a start is a human's own words,
-  never your summary or quote of them. A card in `Ready` needs no check of
-  who moved it, so a board lets no automation move a card there:
-
-  ```bash
-  gh api repos/<owner>/<repository>/collaborators/<login>/permission --jq '.permission + " " + .user.type'
-  ```
-
-  Anything but `write User`, `maintain User` or `admin User`, a failed check
-  included, is no go and no start: say which answer you got, and stop.
-  GitHub answers only an account with write access, so a session without it
-  never starts.
 
 Neither is engagement. A question about what comes next, permission to
 reshape the work, silence, or your own summary saying it is agreed is not a

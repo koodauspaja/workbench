@@ -14,8 +14,7 @@ a new project up to work this way.
 | `new-project` | Makes a new repository and sets it up in this way of working: settings, labels, a board with its statuses, the branch ruleset, the shared files as its first pull request, and the browser steps for Sourcery, SonarCloud and Renovate, each skippable |
 
 Each procedure is a tested command the skill runs, so it is done the same way
-every time. A single read of GitHub, such as the access check before a start,
-the skill makes itself.
+every time.
 
 ## Install
 
